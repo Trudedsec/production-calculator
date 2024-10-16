@@ -1,42 +1,37 @@
+import sys
+import os
 import math
-from beacons import Beacons 
-from root.data.upgrades import TechUpgrades
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from root.data.recipes import Production_Chain
+from root.resources.beacons import Beacons
+from root.data.upgrades import TechUpgrades
 
 class Extractors:
-    # Define all extracted resources
     EXTRACTED_RESOURCES = [
-        'stone',
-        'coal',
-        'iron_ore',
-        'copper_ore',
-        'quartz',
-        'oil_barrel',
-        'bauxite_ore',
-        'graphite',
-        'titanium_ore',
-        'hafnium_ore'
+        'stone', 'coal', 'iron_ore', 'copper_ore', 'quartz', 'oil_barrel',
+        'bauxite_ore', 'graphite', 'titanium_ore', 'hafnium_ore' ,'cobalt_ore'
     ]
+    
+    TOTAL_SLOTS = 16  # Fixed total slots for extractors and beacons
+    
     def __init__(self, product, target_amount, min_yield):
         """
         Initializes the Extractor class with product, target amount, and base yield.
         """
-        self.product = product  # Product being extracted (e.g., Iron Ore, Copper Ore)
-        self.target_amount = target_amount  # Target amount to be extracted
-        self.min_yield = min_yield  # Minimum yield per extractor (from user input)
-        self.product = product  # Product being extracted (e.g., Iron Ore, Copper Ore)
-        self.target_amount = target_amount  # Target amount to be extracted
-        self.min_yield = min_yield  # Minimum yield per extractor (from user input)
+        self.product = product
+        self.target_amount = target_amount
+        self.min_yield = min_yield
         
         # Initialize the production chain to access the recipes
         self.production_chain = Production_Chain()
+        
         # These will be populated by data from the Beacons and TechUpgrades modules
         self.beacon_type = None
         self.beacon_tier = None
         self.efficiency_bonus = None
         self.consumption_penalty = None
         self.energy_cost = None
-        self.num_beacons = None
+        self.num_beacons = 0
         
         self.extraction_tech_level = None
         self.extraction_bonus = None
@@ -48,6 +43,12 @@ class Extractors:
         Sets the beacon-related settings for the extractors.
         This data comes from the Beacons module.
         """
+        if num_beacons < 0 or num_beacons > 15:
+            raise ValueError("Number of beacons must be between 0 and 15.")
+        
+        if self.TOTAL_SLOTS - num_beacons < 1:
+            raise ValueError("At least one slot must be allocated for extractors. Reduce the number of beacons.")
+        
         self.beacon_type = beacon_type
         self.beacon_tier = beacon_tier
         self.efficiency_bonus = efficiency_bonus
@@ -65,10 +66,23 @@ class Extractors:
         self.node_output_multiplier = node_output_multiplier
         self.edge_throughput_limit = edge_throughput_limit
 
-    def calculate_max_output(self, num_extractors):
+    def calculate_max_output(self):
         """
         Calculates the max output of the extractors based on the current settings.
+        Assumes the remaining slots after beacons are filled with extractors.
         """
+        # Ensure the tech settings have been properly initialized
+        if self.extraction_bonus is None:
+            raise ValueError("Extraction bonus is not set. Ensure `set_tech_settings` is called before this method.")
+        
+        if self.efficiency_bonus is None:
+            raise ValueError("Efficiency bonus is not set. Ensure `set_beacon_settings` is called before this method.")
+        
+        # Rule: Minimum of 1 extractor must be present
+        num_extractors = self.TOTAL_SLOTS - self.num_beacons
+        if num_extractors < 1:
+            raise ValueError("There must be at least 1 extractor. Adjust the number of beacons.")
+
         # Step 1: Calculate the output threshold per extractor (base yield * tech bonus)
         output_threshold = self.min_yield * self.extraction_bonus
 
@@ -82,7 +96,6 @@ class Extractors:
         final_max_output = max_output_threshold * beacon_boost
         
         return final_max_output
-
 
     def calculate_total_extractors_needed(self):
         """
@@ -102,30 +115,34 @@ class Extractors:
 
         return extractors_needed, data_tracker
 
+    def calculate_required_extractors(self, material, amount_needed):
+        """
+        Calculates how many extractors are needed to produce the required amount of a given material.
+        """
+        extractors_needed = amount_needed / self.min_yield
+        return math.ceil(extractors_needed)
+
     def breakdown_product(self, product, amount):
         """
         Recursively breaks down a product into its raw materials.
         If the product is not an extracted resource, the recipe is broken down into its components.
         Returns a dictionary of raw extracted resources needed and a tracking log of where they are used.
         """
+        # Attempt to retrieve the recipe from the production chain
         recipe = self.production_chain.get_recipe(product)
 
         if not recipe:
             raise ValueError(f"No recipe found for {product}")
 
-        
         raw_materials = {}
-
         data_tracker = {}
 
         # Loop through the recipe ingredients
         for ingredient, quantity in recipe.items():
-
             if ingredient == 'output':
                 continue
-            
-            total_quantity_needed = quantity * amount
 
+            total_quantity_needed = quantity * amount
 
             if ingredient in self.EXTRACTED_RESOURCES:
                 if ingredient in raw_materials:
@@ -161,11 +178,3 @@ class Extractors:
                         data_tracker[sub_material].extend(tracker_info)
 
         return raw_materials, data_tracker
-
-    def calculate_required_extractors(self, material, amount_needed):
-        """
-        Calculates how many extractors are needed to produce the required amount of a given material.
-        """
-        # Use the base yield and other settings to calculate how many extractors are needed
-        extractors_needed = amount_needed / self.min_yield
-        return math.ceil(extractors_needed)
