@@ -1,6 +1,9 @@
 import sys
 import os
 
+
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+
 from PyQt5.QtWidgets import (
     QMainWindow, QVBoxLayout, QWidget, QLabel, QComboBox, 
     QLineEdit, QPushButton, QProgressBar, QGridLayout, 
@@ -9,10 +12,9 @@ from PyQt5.QtWidgets import (
 import subprocess 
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QFont
-
 from root.data.recipes import Production_Chain
 from root.data.calculations import Calculator
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
 
 
 class Style:
@@ -250,7 +252,7 @@ class MainWindow(QMainWindow):
 
     def configure_beacons(self):
         """
-        Sets up and configures Beacons using the inputs collected from the GUI.
+        Prepares and collects Beacons configuration data using the inputs collected from the GUI.
         """
         try:
             if not hasattr(self, 'user_inputs'):
@@ -263,21 +265,23 @@ class MainWindow(QMainWindow):
             extractor_qty = self.user_inputs.get('extractor_beacon_quantity', 0)
             producer_qty = self.user_inputs.get('producer_beacon_quantity', 0)
 
-            # Create and configure the Beacons instance
-            self.beacons = Beacons()  # Ensure `Beacons` is imported and used correctly
-            self.beacons.set_beacon_settings(
-            beacon_tier=beacon_tier,
-            extractor_type=extractor_type,
-            producer_type=producer_type,
-            extractor_qty=extractor_qty,
-            producer_qty=producer_qty
-            )
+            # Prepare the configuration dictionary and return it
+            beacon_settings = {
+                "beacon_tier": beacon_tier,
+                "extractor_type": extractor_type,
+                "producer_type": producer_type,
+                "extractor_qty": extractor_qty,
+                "producer_qty": producer_qty
+            }
 
-            print("Beacons configured successfully.")
+            print("Beacons configuration prepared successfully:", beacon_settings)
+            return beacon_settings
 
         except Exception as e:
-            print(f"Error configuring beacons: {e}")
-            QMessageBox.critical(self, "Beacon Configuration Error", f"Error configuring beacons: {e}")
+            print(f"Error preparing beacon configuration: {e}")
+            QMessageBox.critical(self, "Beacon Configuration Error", f"Error preparing beacon configuration: {e}")
+            return None
+
 
     def start_calculation(self):
         try:

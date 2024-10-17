@@ -3,136 +3,78 @@ import os
 import math
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from root.data.recipes import Production_Chain
-from root.resources.beacons import Beacons
-from root.data.upgrades import TechUpgrades
 
 class Extractors:
+    TOTAL_SLOTS = 16  # Fixed total slots for extractors and beacons
     EXTRACTED_RESOURCES = [
         'stone', 'coal', 'iron_ore', 'copper_ore', 'quartz', 'oil_barrel',
-        'bauxite_ore', 'graphite', 'titanium_ore', 'hafnium_ore' ,'cobalt_ore'
+        'bauxite_ore', 'graphite', 'titanium_ore', 'hafnium_ore', 'cobalt_ore'
     ]
-    
-    TOTAL_SLOTS = 16  # Fixed total slots for extractors and beacons
-    
-    def __init__(self, product, target_amount, min_yield):
-        """
-        Initializes the Extractor class with product, target amount, and base yield.
-        """
+
+    def __init__(self, product, target_amount, min_yield, beacons_instance):
+
         self.product = product
         self.target_amount = target_amount
         self.min_yield = min_yield
-        
-        # Initialize the production chain to access the recipes
+        self.beacons = beacons_instance  # Store the Beacons instance
         self.production_chain = Production_Chain()
         
-        # These will be populated by data from the Beacons and TechUpgrades modules
-        self.beacon_type = None
-        self.beacon_tier = None
-        self.efficiency_bonus = None
-        self.consumption_penalty = None
-        self.energy_cost = None
-        self.num_beacons = 0
-        
-        self.extraction_tech_level = None
         self.extraction_bonus = None
-        self.node_output_multiplier = None
-        self.edge_throughput_limit = None
+        self.settings = {}
+        self.results_log = {}
 
-    def set_beacon_settings(self, beacon_type, beacon_tier, efficiency_bonus, consumption_penalty, energy_cost, num_beacons):
-        """
-        Sets the beacon-related settings for the extractors.
-        This data comes from the Beacons module.
-        """
-        if num_beacons < 0 or num_beacons > 15:
-            raise ValueError("Number of beacons must be between 0 and 15.")
-        
-        if self.TOTAL_SLOTS - num_beacons < 1:
-            raise ValueError("At least one slot must be allocated for extractors. Reduce the number of beacons.")
-        
-        self.beacon_type = beacon_type
-        self.beacon_tier = beacon_tier
-        self.efficiency_bonus = efficiency_bonus
-        self.consumption_penalty = consumption_penalty
-        self.energy_cost = energy_cost
-        self.num_beacons = num_beacons
+    def set_beacon_settings_from_data(self, settings):
 
-    def set_tech_settings(self, extraction_tech_level, extraction_bonus, node_output_multiplier, edge_throughput_limit):
-        """
-        Sets the tech-related settings for the extractors.
-        This data comes from the TechUpgrades module.
-        """
-        self.extraction_tech_level = extraction_tech_level
-        self.extraction_bonus = extraction_bonus
-        self.node_output_multiplier = node_output_multiplier
-        self.edge_throughput_limit = edge_throughput_limit
+        self.settings.update(settings)
+        self.efficiency_bonus = settings.get('efficiency_bonus', 0)
+        self.energy_cost = settings.get('energy_cost', 0)
+        self.extractor_beacon_quantity = settings.get('extractor_beacon_quantity', 0)
+
+        
+    def set_tech_settings_from_data(self, settings):
+
+        self.settings.update(settings)
+        self.extraction_bonus = settings.get('extraction_bonus',)
+    
 
     def calculate_max_output(self):
-        """
-        Calculates the max output of the extractors based on the current settings.
-        Assumes the remaining slots after beacons are filled with extractors.
-        """
-        # Ensure the tech settings have been properly initialized
-        if self.extraction_bonus is None:
-            raise ValueError("Extraction bonus is not set. Ensure `set_tech_settings` is called before this method.")
-        
-        if self.efficiency_bonus is None:
-            raise ValueError("Efficiency bonus is not set. Ensure `set_beacon_settings` is called before this method.")
-        
-        # Rule: Minimum of 1 extractor must be present
-        num_extractors = self.TOTAL_SLOTS - self.num_beacons
-        if num_extractors < 1:
-            raise ValueError("There must be at least 1 extractor. Adjust the number of beacons.")
+
+        # Calculate the number of extractors available
+        num_extractors = self.TOTAL_SLOTS - self.extractor_beacon_quantity
 
         # Step 1: Calculate the output threshold per extractor (base yield * tech bonus)
         output_threshold = self.min_yield * self.extraction_bonus
 
-        # Step 2: Multiply by the number of extractors to get the max output threshold
-        max_output_threshold = output_threshold * num_extractors
+        # Step 2: Multiply by the number of extractors to get the N_rate (non-boosted rate)
+        n_rate = output_threshold * num_extractors
 
-        # Step 3: Calculate the beacon boost (1 + (efficiency bonus * number of beacons))
-        beacon_boost = 1 + (self.efficiency_bonus / 100) * self.num_beacons
+        # Step 3: Calculate the boosted rate by adding efficiency bonus
+        boosted_rate = n_rate * (1 + (self.efficiency_bonus / 100))
 
-        # Step 4: Apply the beacon boost to the max output threshold
-        final_max_output = max_output_threshold * beacon_boost
-        
-        return final_max_output
+        # Step 4: Return the max output and store in results log
+        self.results_log['max_output'] = boosted_rate
+        return boosted_rate
+
+    def find_extracted_resources(self):
+
+        raw_materials, data_tracker = self.breakdown_product(self.product, self.target_amount)
+        extracted_resources = {key: value for key, value in raw_materials.items() if key in self.EXTRACTED_RESOURCES}
+        self.results_log['extracted_resources'] = extracted_resources
+        return extracted_resources
 
     def calculate_total_extractors_needed(self):
-        """
-        Calculates the total number of extractors required for the target product.
-        If the product is not an extracted resource, break it down until all raw extracted resources are found.
-        Also tracks which recipe the resources belong to.
-        """
-        # Recursively break down the product and its components
-        total_materials, data_tracker = self.breakdown_product(self.product, self.target_amount)
+        extracted_resources = self.results_log['extracted_resources']
 
         extractors_needed = {}
-
-        # Calculate extractors needed for the raw materials that are in the extracted resources list
-        for material, amount_needed in total_materials.items():
-            if material in self.EXTRACTED_RESOURCES:
-                extractors_needed[material] = self.calculate_required_extractors(material, amount_needed)
-
-        return extractors_needed, data_tracker
-
-    def calculate_required_extractors(self, material, amount_needed):
-        """
-        Calculates how many extractors are needed to produce the required amount of a given material.
-        """
-        extractors_needed = amount_needed / self.min_yield
-        return math.ceil(extractors_needed)
+        for material, amount_needed in extracted_resources.items():
+            extractors_needed[material] = math.ceil(amount_needed / self.results_log['max_output'])
+        self.results_log['extractors_needed'] = extractors_needed
+        return extractors_needed
 
     def breakdown_product(self, product, amount):
-        """
-        Recursively breaks down a product into its raw materials.
-        If the product is not an extracted resource, the recipe is broken down into its components.
-        Returns a dictionary of raw extracted resources needed and a tracking log of where they are used.
-        """
+
         # Attempt to retrieve the recipe from the production chain
         recipe = self.production_chain.get_recipe(product)
-
-        if not recipe:
-            raise ValueError(f"No recipe found for {product}")
 
         raw_materials = {}
         data_tracker = {}

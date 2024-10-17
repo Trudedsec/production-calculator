@@ -8,6 +8,7 @@ from root.data.upgrades import TechUpgrades
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 
+
 class Calculator:
     def __init__(self, inputs, progress_callback=None, debug_mode=False):
         """
@@ -70,7 +71,15 @@ class Calculator:
     def apply_beacons(self):
         """Send inputs to `beacons.py` for processing."""
         beacons = Beacons()
-        beacons.set_beacon_settings(self.inputs)
+        # Explicitly pass the required parameters from `self.inputs`
+        beacons.set_beacon_settings(
+            beacon_tier=self.inputs.get('beacon_tier'),
+            extractor_type=self.inputs.get('extractor_beacon_type'),
+            producer_type=self.inputs.get('producer_beacon_type'),
+            extractor_qty=self.inputs.get('extractor_beacon_quantity'),
+            producer_qty=self.inputs.get('producer_beacon_quantity')
+        )
+
 
     def get_extractor_data(self):
         """Request data from `extractors.py`."""

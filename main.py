@@ -109,9 +109,12 @@ class ExtractorDebugWindow(MainWindow):
             # Step 1: Collect inputs from the GUI
             self.collect_inputs()
 
-            # Explicitly check if `self.user_inputs` is available
-            if not hasattr(self, 'user_inputs'):
-                raise RuntimeError("Failed to collect user inputs. Make sure inputs are properly collected.")
+            # Validate inputs before proceeding
+            expected_keys = ['product', 'target_amount', 'min_yield', 'beacon_tier', 'extractor_beacon_type', 
+                            'extraction_tech', 'node_output_tech', 'edge_throughput', 'energy_efficiency', 'extractor_beacon_quantity']
+            missing_keys = [key for key in expected_keys if key not in self.user_inputs or self.user_inputs[key] is None]
+            if missing_keys:
+                raise ValueError(f"Missing required inputs: {', '.join(missing_keys)}")
 
             inputs = self.user_inputs
 
@@ -137,24 +140,34 @@ class ExtractorDebugWindow(MainWindow):
             tech_upgrades = TechUpgrades()
 
             # Apply beacon settings from GUI inputs
-            beacons.set_beacon_settings(
-                beacon_tier=inputs.get('beacon_tier'),
-                extractor_type=inputs.get('extractor_beacon_type'),
-                producer_type=None,
-                extractor_qty=inputs.get('extractor_beacon_quantity'),
-                producer_qty=0
-            )
-            # Send beacon configuration to Extractors
-            beacons.send_beacon_data_to_modules(extractors, None)
+            try:
+                beacons.set_beacon_settings(
+                    beacon_tier=inputs.get('beacon_tier'),
+                    extractor_type=inputs.get('extractor_beacon_type'),
+                    producer_type=None,
+                    extractor_qty=inputs.get('extractor_beacon_quantity'),
+                    producer_qty=0  # Not needed for this configuration
+                )
+                beacons.send_beacon_data_to_modules(extractors, None)
+            except Exception as beacon_error:
+                raise RuntimeError(f"Failed to set beacon settings: {str(beacon_error)}")
 
             # **Apply tech upgrades based on GUI selections**
-            tech_upgrades.set_tech_levels_from_gui(inputs)  # Pass the `inputs` dictionary
-            extractors.set_tech_settings(
-                extraction_tech_level=tech_upgrades.extraction_tech_level,
-                extraction_bonus=tech_upgrades.get_extraction_bonus(),
-                node_output_multiplier=tech_upgrades.get_node_output_multiplier(),
-                edge_throughput_limit=tech_upgrades.get_edge_throughput_limit()
-            )
+            try:
+                # Adding explicit set up call
+                tech_upgrades.set_tech_levels_from_gui(inputs)
+                extraction_bonus = tech_upgrades.get_extraction_bonus()
+                if extraction_bonus is None:
+                    raise ValueError("Extraction bonus is not correctly set from TechUpgrades.")
+
+                extractors.set_tech_settings(
+                    extraction_tech_level=tech_upgrades.extraction_tech_level,
+                    extraction_bonus=extraction_bonus,
+                    node_output_multiplier=tech_upgrades.get_node_output_multiplier(),
+                    edge_throughput_limit=tech_upgrades.get_edge_throughput_limit()
+                )
+            except Exception as tech_error:
+                raise RuntimeError(f"Failed to apply tech settings to Extractors: {str(tech_error)}")
 
             # Debug Tracking & Execution
             log_data = {
@@ -170,7 +183,7 @@ class ExtractorDebugWindow(MainWindow):
 
             # **Run Calculations**
             try:
-                max_output = extractors.calculate_max_output(5)
+                max_output = extractors.calculate_max_output()
                 extractors_needed, data_tracker = extractors.calculate_total_extractors_needed()
 
                 # Log details
@@ -193,6 +206,8 @@ class ExtractorDebugWindow(MainWindow):
             print(f"Calculation Error: {traceback.format_exc()}")
         except Exception as e:
             print(f"Unexpected Error: {traceback.format_exc()}")
+
+
 
 class LiveUpdateWindow(QMainWindow):
     def __init__(self):
