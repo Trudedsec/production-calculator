@@ -1,19 +1,15 @@
-import sys
 import os
-
-
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-
 from PyQt5.QtWidgets import (
     QMainWindow, QVBoxLayout, QWidget, QLabel, QComboBox, 
     QLineEdit, QPushButton, QProgressBar, QGridLayout, 
     QHBoxLayout, QSlider, QMessageBox, QCheckBox
 )
-import subprocess 
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 from root.data.recipes import Production_Chain
-from root.data.calculations import Calculator
+from root.Calculators.calculations import Calculator
+from root.gui.live_update_window import LiveUpdateWindow
 
 
 
@@ -36,37 +32,23 @@ class Style:
     slider_handle_color = "#FF4500"
     slider_groove_color = "#808080"
 
-
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Production Calculator")
         self.setGeometry(100, 100, 800, 600)
-        
+        self.live_update_window = LiveUpdateWindow()
         # Use the centralized style for background color
         self.setStyleSheet(f"background-color: {Style.primary_background};")
         self.setup_ui()
-        self.progress_value = 0  # Initial progress value
 
     def setup_ui(self):
         self.container = QWidget(self)
         self.setCentralWidget(self.container)
         main_layout = QVBoxLayout(self.container)
-    
-        self.output_display = QLabel("Output will be shown here", self)
-        self.output_display.setWordWrap(True)
-        self.apply_styles(self.output_display, font_size=12, color=Style.white_text)
-        main_layout.addWidget(self.output_display)
 
-     
         # Section 1: Product Selection and Target Input
         grid = QGridLayout()
-
-        # Create the checkbox for Debug Mode
-        self.debug_mode_checkbox = QCheckBox("Enable Debug Mode", self)
-        self.apply_styles(self.debug_mode_checkbox, 12)
-        self.debug_mode_checkbox.stateChanged.connect(self.toggle_debug_mode)
-        main_layout.addWidget(self.debug_mode_checkbox)
 
         production_chain_instance = Production_Chain()
         products = production_chain_instance.production_chain.keys()
@@ -90,7 +72,7 @@ class MainWindow(QMainWindow):
         grid.addWidget(target_label, 1, 0)
 
         self.target_input = QLineEdit(self)
-        self.apply_styles(self.target_input, bg_color=Style.primary_background)
+        self.new_method()
         grid.addWidget(self.target_input, 1, 1)
 
         # Min Yield Input
@@ -107,7 +89,7 @@ class MainWindow(QMainWindow):
         # Section 2: Calculate Button and Progress Bar
         self.calculate_button = QPushButton("Calculate", self)
         self.apply_styles(self.calculate_button, bg_color=Style.button_background, color=Style.white_text)
-        self.calculate_button.clicked.connect(self.start_calculation)
+        self.calculate_button.clicked.connect(self.handle_calculation)
         main_layout.addWidget(self.calculate_button, alignment=Qt.AlignCenter)
 
         self.progress_bar = QProgressBar(self)
@@ -118,16 +100,11 @@ class MainWindow(QMainWindow):
         )
         main_layout.addWidget(self.progress_bar, alignment=Qt.AlignCenter)
 
-        # Timer setup for progress updates
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.update_progress)
-
         # Section 3: Tech Dropdowns, Sliders for Beacons, etc.
         self.create_tech_dropdowns(main_layout)
 
-    def toggle_debug_mode(self):
-        """Toggle debug mode on or off."""
-        self.debug_mode = self.debug_mode_checkbox.isChecked()
+    def new_method(self):
+        self.apply_styles(self.target_input, bg_color=Style.primary_background)
 
     def apply_styles(self, widget, font_size=12, color=Style.default_text_color, bg_color=Style.widget_background):
         widget.setFont(QFont('Arial', font_size))
@@ -183,27 +160,6 @@ class MainWindow(QMainWindow):
 
         main_layout.addLayout(grid)
 
-    def create_label_and_input(self, grid, label_text, row):
-        label = QLabel(label_text, self)
-        self.apply_styles(label)
-        grid.addWidget(label, row, 0)
-
-        input_field = QLineEdit(self)
-        self.apply_styles(input_field, bg_color=Style.primary_background)
-        grid.addWidget(input_field, row, 1)
-
-        setattr(self, f"{label_text.lower().replace(' ', '_').replace('%', '')}_input", input_field)
-
-    def apply_styles(self, widget, font_size=12, color=Style.default_text_color, bg_color=Style.widget_background):
-        widget.setFont(QFont('Arial', font_size))
-        widget.setStyleSheet(f"color: {color}; background-color: {bg_color};")
-
-
-
-    def toggle_debug_mode(self):
-        """Toggle debug mode on or off."""
-        self.debug_mode = self.debug_mode_checkbox.isChecked()
-
     def collect_inputs(self):
         try:
             # Validate and parse Target Amount
@@ -244,84 +200,46 @@ class MainWindow(QMainWindow):
                 'producer_beacon_quantity': producer_beacon_quantity,
             }
 
-            # Configure Beacons based on these inputs
-            self.configure_beacons()
-
         except ValueError as ve:
             QMessageBox.warning(self, "Input Error", str(ve))
 
-    def configure_beacons(self):
-        """
-        Prepares and collects Beacons configuration data using the inputs collected from the GUI.
-        """
+    def handle_calculation(self):
+        # Collect inputs from the UI
+        self.collect_inputs()
+
+        # Create an instance of Calculator and start the calculation
+
         try:
-            if not hasattr(self, 'user_inputs'):
-                raise RuntimeError("User inputs have not been properly set up.")
+            calculator = Calculator(self.user_inputs, progress_callback=self.update_progress_bar)
+            result = calculator.start_calculation()
 
-            # Extract relevant information from user inputs
-            beacon_tier = self.user_inputs.get('beacon_tier')
-            extractor_type = self.user_inputs.get('extractor_beacon_type')
-            producer_type = self.user_inputs.get('producer_beacon_type')
-            extractor_qty = self.user_inputs.get('extractor_beacon_quantity', 0)
-            producer_qty = self.user_inputs.get('producer_beacon_quantity', 0)
-
-            # Prepare the configuration dictionary and return it
-            beacon_settings = {
-                "beacon_tier": beacon_tier,
-                "extractor_type": extractor_type,
-                "producer_type": producer_type,
-                "extractor_qty": extractor_qty,
-                "producer_qty": producer_qty
-            }
-
-            print("Beacons configuration prepared successfully:", beacon_settings)
-            return beacon_settings
-
-        except Exception as e:
-            print(f"Error preparing beacon configuration: {e}")
-            QMessageBox.critical(self, "Beacon Configuration Error", f"Error preparing beacon configuration: {e}")
-            return None
-
-
-    def start_calculation(self):
-        try:
-            debug_mode = self.debug_mode_checkbox.isChecked()
-            if debug_mode:
-                self.collect_inputs()
-                
-                # Define which debug script to run
-                script_name = "Ext_T.py"
-                zebug_command = os.path.abspath(f"zebug/{script_name}")
-                
-                # Run the script using Python
-                process = subprocess.Popen(["python", zebug_command], stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True)
-                stdout, stderr = process.communicate()
-                
-                if process.returncode == 0:
-                    self.output_display.setText("Debug mode enabled. Running test scripts.")
-                    print(stdout.decode())
-                else:
-                    self.output_display.setText(f"Error in debug mode: {stderr.decode()}")
-                    print(stderr.decode())
-            else:
-                # Normal calculation logic
-                self.collect_inputs()
-                calculator = Calculator(self.user_inputs, self.update_progress, debug_mode=False)
-                result = calculator.start_calculation()
-                self.output_display.setText(f"Calculation Result: {result}")
+            # Display the result in the LiveUpdateWindow
+            self.display_results(result)
         except ValueError as ve:
-            QMessageBox.warning(self, "Input Error", f"Invalid input: {str(ve)}")
-            self.output_display.setText(f"Invalid input: {str(ve)}")
+            QMessageBox.warning(self, "Input Error", str(ve))
         except Exception as e:
             QMessageBox.critical(self, "Error", f"An unexpected error occurred: {str(e)}")
-            self.output_display.setText(f"Error: {str(e)}")
 
+    def display_results(self, result):
+        # Show the LiveUpdateWindow to the user
+        self.live_update_window.show()
 
-    def update_progress(self, status):
-        if self.progress_value < 100:
-            self.progress_value += 20
-            self.progress_bar.setValue(self.progress_value)
+        # Display max output
+        if 'max_output' in result:
+            self.live_update_window.update_variable("Max Output", result['max_output'])
 
-        if self.progress_value >= 100:
-            self.output_display.setText(status)
-            self.progress_value = 0  # Reset progress for next calculation
+        # Display extracted resources
+        if 'extracted_resources' in result:
+            for resource, amount in result['extracted_resources'].items():
+                self.live_update_window.update_variable(f"Extracted {resource}", amount)
+
+        # Display total extractors needed
+        if 'extractors_needed' in result:
+            for resource, num_extractors in result['extractors_needed'].items():
+                self.live_update_window.update_variable(f"Extractors Needed for {resource}", num_extractors)
+
+        # Display hierarchical recipe breakdown if available
+        if 'hierarchical_breakdown' in result:
+            for recipe, details in result['hierarchical_breakdown'].items():
+                breakdown_details = " -> ".join(details)
+                self.live_update_window.update_variable(f"Recipe: {recipe}", breakdown_details)

@@ -1,16 +1,4 @@
-import sys
-import os
-
-# Adjust sys.path to include the base directory containing 'root'
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
-from root.resources.extractors import Extractors
-from root.resources.beacons import Beacons
-from root.data.upgrades import TechUpgrades
-
 class BeaconMaxX:
-    TOTAL_SLOTS = 16  # Fixed total slots for extractors and beacons
-
     def __init__(self, product, target_amount, min_yield, num_beacons, efficiency_bonus, extraction_bonus):
         """
         Initializes the BeaconMaxX class with the product, target amount, yield, number of beacons, 
@@ -45,33 +33,32 @@ class BeaconMaxX:
             beacons_instance=beacons_instance
         )
 
-        # Set beacon settings in Extractors using the instance from Beacons
+        # Set beacon and tech settings using the Extractors instance
         extractor_instance.set_beacon_settings_from_data({
-            'efficiency_bonus': beacons_instance.efficiency_bonus(),
-            'extractor_beacon_quantity': beacons_instance.extractor_beacon_quantity(),
-            'energy_cost': beacons_instance.energy_cost()
+            'efficiency_bonus': self.efficiency_bonus,
+            'extractor_beacon_quantity': beacons_instance.extractor_beacon_quantity,
+            'energy_cost': beacons_instance.energy_cost
         })
 
-        # Set tech settings in Extractors
         extractor_instance.set_tech_settings_from_data({
             'extraction_bonus': self.extraction_bonus
         })
 
-        # **Calculate Max Output**
+        # **Calculate Max Output and debug**
         max_output = extractor_instance.calculate_max_output()
         print(f"[DEBUG] Max Output for {self.product}: {max_output}")
 
-        # **Find Extracted Resources**
+        # **Find Extracted Resources and debug**
         extracted_resources = extractor_instance.find_extracted_resources()
         print(f"[DEBUG] Extracted Resources: {extracted_resources}")
 
-        # **Calculate Total Extractors Needed**
+        # **Calculate Total Extractors Needed and debug**
         extractors_needed = extractor_instance.calculate_total_extractors_needed()
         print(f"[DEBUG] Extractors Needed: {extractors_needed}")
 
 if __name__ == "__main__":
     # Parameters provided by the user
-    product = "Batteries"
+    product = "batteries"
     target_amount = 200
     min_yield = 0.5  # 50% yield
     num_beacons = 2  # 2 beacons

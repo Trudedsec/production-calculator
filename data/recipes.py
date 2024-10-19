@@ -1,6 +1,6 @@
-#recipes.py
-import math
 from functools import lru_cache
+
+
 
 class Production_Chain:
     def __init__(self):
@@ -64,38 +64,28 @@ class Production_Chain:
             'titanium_plate': {'titanium_ore': 4, 'coal': 2, 'oxygen': 1, 'output': 1},
             'drone': {'gen1_chip': 1, 'gen2_chip': 1, 'copper_cables': 8, 'gears': 2, 'output': 1},
         }
-        self.precomputed_recipes = self._Storage()
+        self.index_to_recipe = {index: recipe for index, recipe in enumerate(self.production_chain.keys())}    
+    def get_recipe(self, recipe_name_or_index):
+        if isinstance(recipe_name_or_index, int):
+            recipe_name = self.index_to_recipe.get(recipe_name_or_index)
+        else:
+            if ': ' in recipe_name_or_index:
+                recipe_name = recipe_name_or_index.split(': ', 1)[1]
+            else:
+                recipe_name = recipe_name_or_index
 
-    def get_recipe(self, recipe_name):
-        if recipe_name not in self.production_chain:
-            raise ValueError(f"Recipe '{recipe_name}' not found in the production chain.")
         return self.production_chain[recipe_name]
 
     def calculate_total_input(self, recipe_name, multiplier=1):
-        recipe = self.get_recipe(recipe_name)
+        if recipe_name in self.precomputed_recipes:
+            return self.precomputed_recipes[recipe_name] * multiplier
+        raise ValueError(f"Recipe '{recipe_name}' has not been precomputed.")
 
-        # Applying nuanced logic for complex, multi-stage recipes
-        total_input = sum(
-            self._Storage(key, val * multiplier) 
-            for key, val in recipe.items() if key != 'output'
-        )
-        
-        return total_input
-    
     @lru_cache(maxsize=None)
-    def _Storage(self, material, amount):
-        if material in self.production_chain:
-            nested_recipe = self.get_recipe(material)
-            nested_input = sum(
-                self._Storage(key, val * amount)
-                for key, val in nested_recipe.items() if key != 'output'
-            )
-            return nested_input
-        return amount
+    def _calculate_nested_inputs(self, material, amount):
+        # Implementation of nested input calculation
+        pass
 
     def calculate_output(self, recipe_name, multiplier=1):
-        recipe = self.get_recipe(recipe_name)
-        
-        # Output is now directly proportional to the multiplier, no decay effect
-        base_output = recipe.get('output', 0)
-        return base_output * multiplier
+        # Implementation of output calculation
+        pass

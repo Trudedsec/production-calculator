@@ -16,7 +16,7 @@ class Extractors:
         self.product = product
         self.target_amount = target_amount
         self.min_yield = min_yield
-        self.beacons = beacons_instance  # Store the Beacons instance
+        self.beacons = beacons_instance  
         self.production_chain = Production_Chain()
         
         self.extraction_bonus = None
@@ -24,11 +24,16 @@ class Extractors:
         self.results_log = {}
 
     def set_beacon_settings_from_data(self, settings):
-
+        # Update settings from the passed beacon data
         self.settings.update(settings)
-        self.efficiency_bonus = settings.get('efficiency_bonus', 0)
-        self.energy_cost = settings.get('energy_cost', 0)
+        
+        # Retrieve the efficiency bonus per beacon
+        single_beacon_bonus = settings.get('efficiency_bonus', 0)
         self.extractor_beacon_quantity = settings.get('extractor_beacon_quantity', 0)
+
+        # Calculate the total efficiency bonus from all beacons
+        self.efficiency_bonus = single_beacon_bonus * self.extractor_beacon_quantity
+        self.energy_cost = settings.get('energy_cost', 0)
 
         
     def set_tech_settings_from_data(self, settings):
@@ -38,22 +43,26 @@ class Extractors:
     
 
     def calculate_max_output(self):
-
         # Calculate the number of extractors available
         num_extractors = self.TOTAL_SLOTS - self.extractor_beacon_quantity
+        print(f"[DEBUG] Number of Extractors: {num_extractors}")
 
-        # Step 1: Calculate the output threshold per extractor (base yield * tech bonus)
+        # Step 1: Calculate the output threshold per extractor (extraction)
         output_threshold = self.min_yield * self.extraction_bonus
+        print(f"[DEBUG] Output Threshold per Extractor: {output_threshold}")
 
-        # Step 2: Multiply by the number of extractors to get the N_rate (non-boosted rate)
+        # Step 2: Calculate the non-boosted rate (n_rate)
         n_rate = output_threshold * num_extractors
+        print(f"[DEBUG] Non-Boosted Rate (N_rate): {n_rate}")
 
-        # Step 3: Calculate the boosted rate by adding efficiency bonus
-        boosted_rate = n_rate * (1 + (self.efficiency_bonus / 100))
+        # Step 3: Calculate the boosted rate using the new formula
+        boosted_rate = n_rate * ((self.efficiency_bonus + 100) / 100)
+        print(f"[DEBUG] Boosted Rate: {boosted_rate}")
 
-        # Step 4: Return the max output and store in results log
+        # Step 4: Store the max output in results log and return
         self.results_log['max_output'] = boosted_rate
         return boosted_rate
+
 
     def find_extracted_resources(self):
 
@@ -72,14 +81,14 @@ class Extractors:
         return extractors_needed
 
     def breakdown_product(self, product, amount):
-
-        # Attempt to retrieve the recipe from the production chain
-        recipe = self.production_chain.get_recipe(product)
+        try:
+            recipe = self.production_chain.get_recipe(product)
+        except KeyError as e:
+            raise KeyError(f"Error in breakdown_product: {str(e)}")
 
         raw_materials = {}
         data_tracker = {}
 
-        # Loop through the recipe ingredients
         for ingredient, quantity in recipe.items():
             if ingredient == 'output':
                 continue
@@ -92,27 +101,22 @@ class Extractors:
                 else:
                     raw_materials[ingredient] = total_quantity_needed
 
-                # Track which recipe this resource is part of
                 if ingredient not in data_tracker:
                     data_tracker[ingredient] = []
                 data_tracker[ingredient].append(f"Used in {product} for {total_quantity_needed}")
 
             else:
-                # Recursively break down non-extracted resources
                 sub_materials, sub_tracker = self.breakdown_product(ingredient, total_quantity_needed)
-                # Add sub-materials to the raw materials dictionary
                 for sub_material, sub_quantity in sub_materials.items():
                     if sub_material in raw_materials:
                         raw_materials[sub_material] += sub_quantity
                     else:
                         raw_materials[sub_material] = sub_quantity
 
-                    # Add tracking info
                     if sub_material not in data_tracker:
                         data_tracker[sub_material] = []
                     data_tracker[sub_material].append(f"Used in {ingredient} for {sub_quantity} (as part of {product})")
 
-                # Merge the sub-trackers into the main tracker
                 for sub_material, tracker_info in sub_tracker.items():
                     if sub_material not in data_tracker:
                         data_tracker[sub_material] = tracker_info
