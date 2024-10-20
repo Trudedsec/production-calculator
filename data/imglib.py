@@ -1,7 +1,7 @@
 import sys
 import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-from PyQt5.QtWidgets import QApplication, QLabel, QMainWindow, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QApplication, QLabel, QMainWindow, QVBoxLayout, QWidget, QGridLayout
 from PyQt5.QtGui import QPixmap, QIcon
 from root.data.recipes import Production_Chain
 
@@ -10,6 +10,7 @@ class ImageLibrary:
     def __init__(self):
         self.game_directory = None
         self.image_mapping = {}
+        self.special_case_mapping = self.generate_special_case_mapping()
         self.generate_image_mapping()
 
     def set_game_directory(self, base_directory):
@@ -21,6 +22,30 @@ class ImageLibrary:
             print(f"Assets directory does not exist: {self.game_directory}")
             self.game_directory = None
 
+    def generate_special_case_mapping(self):
+        """
+        Defines the special case mappings for image files that do not follow the standard naming convention.
+        """
+        return {
+            'aluminium': 'aluminium-48.png',
+            'ap_material': 'apMaterial-96.png',
+            'batteries': 'battery-48.png',
+            'drone': 'drone-96.png',
+            'germanium': 'germanium-96.png',
+            'germanium_sulfide': 'germaniumSulfide-96.png',
+            'graphene': 'graphene-96.png',
+            'heat_sink': 'heatsink-96.png',
+            'hg_copper_cables': 'hgCopperCables-96.png',
+            'hg_copper_plates': 'hgCopperPlate-96.png',
+            'metal_gate': 'metalGate-96.png',
+            'nanowires': 'nanowires-96.png',
+            'oxygen': 'oxygen-96.png',
+            'rocket_control_units': 'rocketControlUnit-48.png',
+            'satellite': 'satelite-48.png',
+            'silicon_dioxide': 'siliconDioxide-96.png',
+            'silicon_germanium': 'siliconGermanium-96.png'
+        }
+
     def generate_image_mapping(self):
         """
         Generates the image mapping based on the recipes in recipes.py.
@@ -28,8 +53,9 @@ class ImageLibrary:
         """
         production_chain = Production_Chain().production_chain
         for recipe in production_chain.keys():
-            # Normalize the recipe name: remove underscores and capitalize words
-            normalized_name = ''.join([word.capitalize() for word in recipe.split('_')])
+            # Normalize the recipe name: remove underscores, capitalize the first letter of the second word
+            words = recipe.split('_')
+            normalized_name = words[0] + ''.join([word.capitalize() for word in words[1:]])
             image_file = f"{normalized_name}-48.png"
             self.image_mapping[recipe.lower()] = image_file
 
@@ -42,9 +68,14 @@ class ImageLibrary:
             print("Game directory not set.")
             return None
 
-        # Normalize image name to match the mapped format
-        normalized_name = ''.join([word.capitalize() for word in image_name.split('_')])
-        image_file = self.image_mapping.get(image_name.lower())
+        # Check if the image is a special case
+        if image_name in self.special_case_mapping:
+            image_file = self.special_case_mapping[image_name]
+        else:
+            # Normalize image name to match the mapped format
+            words = image_name.split('_')
+            normalized_name = words[0] + ''.join([word.capitalize() for word in words[1:]])
+            image_file = self.image_mapping.get(image_name.lower())
 
         if image_file:
             image_path = os.path.join(self.game_directory, image_file)
@@ -68,30 +99,46 @@ class ImageLibrary:
 class ImageWindow(QMainWindow):
     def __init__(self, image_library):
         super().__init__()
+        self.load_styles()
         self.setWindowTitle("Image Display Window")
         self.setGeometry(100, 100, 800, 600)
 
         # Create a central widget and layout
         central_widget = QWidget(self)
-        layout = QVBoxLayout(central_widget)
+        layout = QGridLayout(central_widget)
 
         # Set the central widget
         self.setCentralWidget(central_widget)
 
         # Add images to the layout
-        for image_name in image_library.image_mapping.keys():
-            pixmap = image_library.get_image(image_name)
-            if pixmap:
+        row, col = 0, 0
+        for idx, image_name in enumerate(image_library.image_mapping.keys()):
+            col = idx % 5
+            row = idx // 5
+            icon = image_library.get_image(image_name)
+            pixmap = icon.pixmap(48, 48) if isinstance(icon, QIcon) else None
+
+            if pixmap and not pixmap.isNull():
                 label = QLabel(self)
-                label.setPixmap(pixmap.pixmap(48, 48))
-                layout.addWidget(label)
+                label.setPixmap(pixmap)
+                layout.addWidget(label, row, col)
+
+    def load_styles(self):
+        """Loads the CSS file and sets it as the stylesheet."""
+        css_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'gui', 'style.css'))
+        if os.path.exists(css_path):
+            with open(css_path, 'r') as file:
+                self.setStyleSheet(file.read())
+        else:
+            print(f"CSS file not found at {css_path}")
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
 
     # Create an instance of ImageLibrary and set the directory
     image_library = ImageLibrary()
-    image_library.set_game_directory(os.path.abspath(os.path.join(os.path.dirname(__file__), 'assets')))
+    assets_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data', 'assets'))
+    image_library.set_game_directory(assets_path)
 
     # Create and show the window
     window = ImageWindow(image_library)

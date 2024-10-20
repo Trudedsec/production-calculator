@@ -35,10 +35,13 @@ class ImageWindow(QMainWindow):
 
     def load_styles(self):
         """Loads the CSS file and sets it as the stylesheet."""
-        css_path = os.path.abspath(os.path.join(os.path.dirname(__file__), 'style.css'))
+        css_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'root', 'gui', 'style.css'))
         if os.path.exists(css_path):
             with open(css_path, 'r') as file:
-                self.setStyleSheet(file.read())
+                css_content = file.read()
+                print("Loaded CSS Content:")
+                print(css_content)  # To verify the contents
+                self.setStyleSheet(css_content)
         else:
             print(f"CSS file not found at {css_path}")
 
