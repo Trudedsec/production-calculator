@@ -1,3 +1,17 @@
+import sys
+import os
+import logging
+import pandas as pd
+import json
+from collections import defaultdict
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Dict, List, Tuple
+from root.data.recipes import Production_Chain, EXTRACTED_RESOURCES
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+# Set up logging with enhanced configuration
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
 class BreakdownBase:
     def __init__(self, production_chain: Production_Chain, target_recipe=None):
         self.target_recipe = target_recipe

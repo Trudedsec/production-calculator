@@ -1,0 +1,103 @@
+digraph TechUpgradesDetailed {
+    rankdir=LR; // Set direction left-to-right for better flow
+
+    // Node styles
+    node [shape=box, style="rounded,filled", color=lightblue2, fontname="Arial"];
+    edge [arrowhead=vee, color=black];
+
+    // Start and End nodes
+    start [label="Start", shape=ellipse, color=green];
+    end [label="End", shape=ellipse, color=red];
+
+    // Tech Initialization Section
+    subgraph cluster_init {
+        label="Initialization";
+        color=lightgrey;
+        
+        set_tech_levels_from_gui [label="set_tech_levels_from_gui(inputs)"];
+        set_edge_throughput_level [label="set_edge_throughput_level(tier_text)"];
+        set_energy_efficiency_level [label="set_energy_efficiency_level(tier_text)"];
+        map_node_output_tier [label="map_node_output_tier(tier_text)"];
+
+        start -> set_tech_levels_from_gui;
+        set_tech_levels_from_gui -> set_edge_throughput_level;
+        set_tech_levels_from_gui -> set_energy_efficiency_level;
+        set_tech_levels_from_gui -> map_node_output_tier;
+    }
+
+    // Edge Throughput Section
+    subgraph cluster_edge_throughput {
+        label="Edge Throughput Tiers";
+        color=lightgrey;
+
+        tier1 [label="Tier 1: 16"];
+        tier2 [label="Tier 2: 24"];
+        tier3 [label="Tier 3: 32"];
+        tier0 [label="Tier 0: 0"];
+    }
+
+    set_edge_throughput_level -> tier1;
+    set_edge_throughput_level -> tier2;
+    set_edge_throughput_level -> tier3;
+    set_edge_throughput_level -> tier0;
+
+    // Energy Efficiency Section
+    subgraph cluster_energy_efficiency {
+        label="Energy Efficiency Tiers";
+        color=lightgrey;
+
+        tier5 [label="Tier 5: 5"];
+        tier4 [label="Tier 4: 4"];
+        tier3_ee [label="Tier 3: 3"];
+        tier2 [label="Tier 2: 2"];
+        tier1_ee [label="Tier 1: 1"];
+    }
+
+    set_energy_efficiency_level -> tier5;
+    set_energy_efficiency_level -> tier4;
+    set_energy_efficiency_level -> tier3_ee;
+    set_energy_efficiency_level -> tier2;
+    set_energy_efficiency_level -> tier1_ee;
+
+    // ND Limits Matrix Section
+    subgraph cluster_nd_limits {
+        label="ND Limits Matrix";
+        color=lightgrey;
+
+        T5 [label="T5: 160, 320, 480, 640"];
+        T4 [label="T4: 128, 256, 384, 512"];
+        T3 [label="T3: 96, 192, 288, 384"];
+        T2 [label="T2: 64, 128, 192, 256"];
+        T1 [label="T1: 32, 64, 96, 128"];
+        T0 [label="T0: 16, 32, 48, 64"];
+    }
+
+    // Connections
+    tier0 -> T0;
+    tier1 -> T1;
+    tier2 -> T2;
+    tier3 -> T3;
+
+    // Node Output Tech Section
+    subgraph cluster_node_output {
+        label="Node Output Tech Tiers";
+        color=lightgrey;
+
+        tech5 [label="Tech 5: x32"];
+        tech4 [label="Tech 4: x24"];
+        tech3 [label="Tech 3: x12"];
+        tech2 [label="Tech 2: x8"];
+        tech1 [label="Tech 1: x4"];
+        tech0 [label="Tech 0: x2"];
+    }
+
+    map_node_output_tier -> tech5;
+    map_node_output_tier -> tech4;
+    map_node_output_tier -> tech3;
+    map_node_output_tier -> tech2;
+    map_node_output_tier -> tech1;
+    map_node_output_tier -> tech0;
+
+    // Final Return Section
+    ND_Lim -> end;
+}

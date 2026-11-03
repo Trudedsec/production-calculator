@@ -1,0 +1,68 @@
+digraph ProductionChain {
+    rankdir=LR;
+    node [shape=box, style="filled,rounded", fontname="Arial", color=lightblue2];
+    edge [arrowhead=vee, color=black];
+
+    // Start node
+    start [label="Initialize Production_Chain", shape=ellipse, color=green];
+
+    // Initialization
+    init [label="Load Recipes by Complexity\n(COMP_0 to COMP_6, SPECIAL)"];
+    start -> init;
+
+    // Complexity levels definitions
+    EXTRACTED_RESOURCES [label="EXTRACTED_RESOURCES: COMPLEXITY_0", shape=box3d, color=gold];
+    COMPLEXITY_1 [label="COMPLEXITY_1: Raw Material Recipes"];
+    COMPLEXITY_2 [label="COMPLEXITY_2: Mixed Resource Recipes"];
+    COMPLEXITY_3 [label="COMPLEXITY_3"];
+    COMPLEXITY_4 [label="COMPLEXITY_4"];
+    COMPLEXITY_5 [label="COMPLEXITY_5"];
+    COMPLEXITY_6 [label="COMPLEXITY_6"];
+    COMPLEXITY_SPECIAL [label="COMPLEXITY_SPECIAL"];
+    UNKNOWN [label="COMPLEXITY_UNKNOWN"];
+
+    // Relationships between complexity levels
+    COMPLEXITY_1 -> COMPLEXITY_2 -> COMPLEXITY_3 -> COMPLEXITY_4 -> COMPLEXITY_5 -> COMPLEXITY_6;
+    COMPLEXITY_6 -> COMPLEXITY_SPECIAL;
+
+    // categorize_recipe Method Flow
+    categorize_recipe [label="categorize_recipe(recipe_name)"];
+    init -> categorize_recipe;
+
+    // Decision: All ingredients in EXTRACTED_RESOURCES?
+    all_raw_materials [label="All Ingredients in EXTRACTED_RESOURCES?"];
+    categorize_recipe -> all_raw_materials;
+
+    // Complexity Assignment based on ingredients
+    all_raw_materials -> COMPLEXITY_1 [label="Yes"];
+    all_raw_materials -> mixed_resources [label="No"];
+
+    mixed_resources [label="Any Ingredient in EXTRACTED_RESOURCES?"];
+    mixed_resources -> COMPLEXITY_2 [label="Yes"];
+    mixed_resources -> check_intermediates [label="No"];
+
+    check_intermediates [label="Check Complexity of Ingredients\n(Recursive)"];
+    check_intermediates -> highest_complexity [label="Determine Highest Complexity"];
+
+    // Assign highest found complexity
+    highest_complexity -> complexity_assignment [label="Assign Highest Complexity\nFrom Ingredient List"];
+
+    complexity_assignment -> COMPLEXITY_3;
+    complexity_assignment -> COMPLEXITY_4;
+    complexity_assignment -> COMPLEXITY_5;
+    complexity_assignment -> COMPLEXITY_6;
+    complexity_assignment -> COMPLEXITY_SPECIAL;
+
+    // Get recipe complexity and other methods
+    get_recipe_complexity [label="get_recipe_complexity(recipe_name)"];
+    get_recipe [label="get_recipe(recipe_name)"];
+    get_all_recipes_by_complexity [label="get_all_recipes_by_complexity(complexity_level)"];
+
+    categorize_recipe -> get_recipe_complexity;
+    init -> get_recipe;
+    init -> get_all_recipes_by_complexity;
+
+    // End node
+    end [label="End", shape=ellipse, color=red];
+    COMPLEXITY_SPECIAL -> end;
+}

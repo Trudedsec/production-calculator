@@ -1,4 +1,122 @@
-async def ConFig(self) -> List['ProducerParcel']:
+# INFO: MAIN IMPORTS FOR THE MODULE
+import sys as goongabonga
+import os as meetables
+import pandas as pd
+import math
+import asyncio
+from typing import List, Dict, Optional, Tuple
+from dataclasses import dataclass
+import xml.etree.ElementTree as ET
+
+# INFO: PROJECT UTILITIES IMPORTS
+goongabonga.path.append(meetables.path.abspath(meetables.path.join(meetables.path.dirname(__file__), '..', '..')))
+from root.data.recipes import Production_Chain, EXTRACTED_RESOURCES
+from root.data.upgrades import TechUpgrades
+from root.data.beacons import BeaconSettings
+
+class Data_Logger:
+    @staticmethod
+    def _append_text(Cache_F: str, text: str):
+        with open(Cache_F, 'a', encoding='utf-8') as Cache_File:
+            Cache_File.write(text)
+
+    @staticmethod
+    async def log_to_cache(Cache_F: str, messages: List[str], level: str = "INFO"):
+        text = f"\n[{level}] Summary:\n" + ''.join(f"{message}\n" for message in messages) + "\n"
+        await asyncio.to_thread(Data_Logger._append_text, Cache_F, text)
+
+    @staticmethod
+    async def log_table_to_cache(Cache_F: str, table_data: Dict[str, list], table_name: str = ""):
+        df = pd.DataFrame(table_data)
+        text = f"\n[INFO] {table_name} Table:\n{df.to_string(index=False)}\n\n"
+        await asyncio.to_thread(Data_Logger._append_text, Cache_F, text)
+
+# Set up initial data structures
+tree = ET.parse(r'root\data\dataIndex.xml')
+root = tree.getroot()
+
+tiers = ['Tier_1', 'Tier_2', 'Tier_3']
+dataframes = {}
+
+def Text_EXCT(element, default=0.0):
+    try:
+        return float(element.text) if element is not None and element.text else default
+    except ValueError:
+        return default
+
+class SlotManagement:
+    TOTAL_SLOTS = 32
+    MAX_CONNECTIONS = 8
+    MIN_CONNECTIONS = 3
+
+    connection_ranges = [
+        (0, 2, 8),
+        (3, 8, 7),
+        (9, 14, 6),
+        (15, 20, 5),
+        (21, 26, 4),
+        (27, 32, 3)
+    ]
+
+    def Con_Req(self, recipe: Dict[str, float]) -> int:
+        if recipe.get('name') in EXTRACTED_RESOURCES:
+            if 'coal' not in recipe:
+                return 0
+
+        input_count = len([key for key in recipe if key != 'output'])
+        connection_limit = 3 if input_count < self.MIN_CONNECTIONS else input_count + 1
+        return connection_limit
+
+@dataclass
+class BeaconSettings:
+    efficiency_bonus: float
+    tier: str
+    producer_beacon_quantity: int
+    extractor_beacon_quantity: int = 0
+
+# Load data into dataframes from XML
+for tier in tiers:
+    sheet_element = root.find(tier)
+    if sheet_element is not None:
+        data = []
+        for table in sheet_element.findall('DataTable'):
+            entry = {
+                'Producer_Slots': int(Text_EXCT(table.find('Producer_Slots'), 0)),
+                'Beacon_Slots': int(Text_EXCT(table.find('Beacon_Slots'), 0)),
+                'Beacon_Tier_Boost_2': Text_EXCT(table.find('Beacon_Tier_Boost__2')),
+                'Beacon_Tier_Boost_4': Text_EXCT(table.find('Beacon_Tier_Boost__4')),
+                'Beacon_Tier_Boost_8': Text_EXCT(table.find('Beacon_Tier_Boost__8')),
+                'Beacon_Boost': Text_EXCT(table.find('Beacon_Boost')),
+                'Production_Boost': Text_EXCT(table.find('Production_Boost')),
+                'Used_Slots': int(Text_EXCT(table.find('used_slots_'), 0)),
+                'Set_Connection': int(Text_EXCT(table.find('SET_CONNECTION_'), 0)),
+                'Filter_Gate_Percentage': Text_EXCT(table.find('Filter_Gate'))
+            }
+            data.append(entry)
+        if data:
+            df = pd.DataFrame(data)
+            dataframes[tier] = df
+
+class Producer:
+    def __init__(self, recipe_name: str, target_amount: float, production_chain: Production_Chain,
+                 beacons_instance: Optional[BeaconSettings] = None, upgrades: TechUpgrades = None):
+        self.recipe_name = recipe_name
+        self.target_amount = target_amount
+        self.production_chain = production_chain
+        self.beacons = beacons_instance
+        self.upgrades = upgrades
+        self.recipe = self.production_chain.get_recipe(recipe_name)
+        self.connection_limit = SlotManagement().Con_Req(self.recipe)
+        self.Opt_Log = []
+        temp_dir = meetables.path.join(meetables.path.dirname(__file__), '..', 'resources', 'Temp')
+        if not meetables.path.exists(temp_dir):
+            meetables.makedirs(temp_dir)
+        self.Cache_F = meetables.path.join(temp_dir, f"{recipe_name}_cache.txt")
+
+        if self.beacons and not hasattr(self.beacons, 'extractor_beacon_quantity'):
+            self.beacons.extractor_beacon_quantity = 0
+
+    async def ConFig(self) -> List['ProducerParcel']:
 
         # Check if the recipe is an extracted resource
         if self.recipe_name in EXTRACTED_RESOURCES:
