@@ -1,0 +1,6 @@
+# Everything above plus testing, type checking and .exe building
+-r requirements.txt
+pytest==9.2.0
+mypy==2.4.1
+pandas-stubs==3.1.2.261202
+pyinstaller==6.22.3

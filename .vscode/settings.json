@@ -1,0 +1,332 @@
+{
+    "files.exclude": {
+        "**/__pycache__": true,
+        "**/.mypy_cache": true,
+        "**/.pytest_cache": true
+    },
+    "cSpell.words": [
+        "aand",
+        "addrinfo",
+        "addrinfos",
+        "agen",
+        "agens",
+        "aiofiles",
+        "aluminium",
+        "anchorlayout",
+        "ANDG",
+        "Antialiasing",
+        "asyncgen",
+        "asyncgens",
+        "bottomnavigation",
+        "boxlayout",
+        "BRUTEFORCESEARCH",
+        "canonname",
+        "conmade",
+        "coro",
+        "dataframe",
+        "dataframes",
+        "datagram",
+        "Datagram",
+        "defaultdicts",
+        "DGRAM",
+        "drawio",
+        "dropna",
+        "Erecipes",
+        "estimatorinator",
+        "Estimatorinator",
+        "EXCT",
+        "expansionpanel",
+        "extcal",
+        "Extr",
+        "finalizer",
+        "firstiter",
+        "floatlayout",
+        "flowinfo",
+        "Flowmap",
+        "getaddr",
+        "goongabonga",
+        "Gquee",
+        "graphene",
+        "gridlayout",
+        "heatsink",
+        "hostnames",
+        "idxmax",
+        "idxmin",
+        "iloc",
+        "imglib",
+        "ipaddr",
+        "IPPROTO",
+        "isin",
+        "iterrows",
+        "kivymd",
+        "laddr",
+        "levelname",
+        "lfamily",
+        "logicgates",
+        "maxx",
+        "meetables",
+        "motionevent",
+        "NAND",
+        "nanowires",
+        "navigationdrawer",
+        "Nnot",
+        "nodelay",
+        "NODELAY",
+        "NOTG",
+        "pathing",
+        "phantomknight",
+        "pixmap",
+        "popleft",
+        "Precipes",
+        "pton",
+        "pyqt",
+        "qmlproject",
+        "QNTY",
+        "quantile",
+        "rawsock",
+        "relativelayout",
+        "REUSEADDR",
+        "reuseport",
+        "REUSEPORT",
+        "Rnge",
+        "satelite",
+        "scopeid",
+        "scrollview",
+        "selectioncontrol",
+        "Sheeet",
+        "simpy",
+        "sockaddr",
+        "socktype",
+        "stacklayout",
+        "stencilview",
+        "structlog",
+        "subproduct",
+        "subproducts",
+        "syscall",
+        "teasmack",
+        "throughputs",
+        "togglebutton",
+        "UNSPEC",
+        "urlrequest",
+        "vmargs",
+        "xlabel",
+        "XNOR",
+        "ylabel",
+        "zebug"
+    ],
+    "todohighlight.isEnable": true,
+    "todohighlight.isCaseSensitive": true,
+    "todohighlight.keywords": [
+        {
+            "text": "FIXME:",
+            "color": "#FF6347",
+            "backgroundColor": "rgba(255, 99, 71, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "REVIEW:",
+            "color": "#32CD32",
+            "backgroundColor": "rgba(50, 205, 50, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "INFO:",
+            "color": "#008080",
+            "backgroundColor": "rgba(0, 20, 20, 0.8)",
+            "border": "1px solid #008080",
+            "borderRadius": "2px",
+            "isWholeLine": true
+        },
+        {
+            "text": "WARNING_FIX:",
+            "color": "#D2691E",
+            "backgroundColor": "rgba(210, 105, 30, 0.2)",
+            "border": "2px solid #8B0000",
+            "borderRadius": "2px",
+            "diagnosticSeverity": "warning",
+            "isWholeLine": true
+        },
+        {
+            "text": "WARNING:",
+            "before": {
+                "contentText": "⚠️"
+            },
+            "after": {
+                "contentText": "⚠️"
+            },
+            "color": "#210F04",
+            "border": "2px solid #902A02",
+            "borderRadius": "4px",
+            "backgroundColor": "rgba(255, 69, 0, 0.6)",
+            "diagnosticSeverity": "warning",
+            "isWholeLine": true
+        },
+        {
+            "text": "TODO:",
+            "color": "#FFD700",
+            "border": "1px solid gold",
+            "borderRadius": "2px",
+            "backgroundColor": "rgba(255, 215, 0, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "NOTE:",
+            "color": "#a5430a",
+            "border": "1px groove #a5430a",
+            "borderRadius": "1px",
+            "backgroundColor": "rgba(3,25,39, 0.644)",
+            "overviewRulerColor": "lightgrey",
+            "isWholeLine": true
+        },
+        {
+            "text": "OPTIMIZE:",
+            "color": "#FFB6C1",
+            "backgroundColor": "rgba(128, 0, 128, 0.1)",
+            "border": "1px inset #FF69B4",
+            "isWholeLine": true
+        },
+        {
+            "text": "QUESTION:",
+            "color": "#1E90FF",
+            "backgroundColor": "rgba(30, 144, 255, 0.2)",
+            "border": "1px dotted blue",
+            "isWholeLine": true
+        },
+        {
+            "text": "CALC_MATH:",
+            "color": "#FFDAB9",
+            "backgroundColor": "rgba(255, 218, 185, 0.2)",
+            "border": "1px solid peachpuff",
+            "isWholeLine": true
+        },
+        {
+            "text": "CODE_INTERACT:",
+            "color": "#87CEFA",
+            "backgroundColor": "rgba(135, 206, 250, 0.2)",
+            "border": "1px solid lightskyblue",
+            "isWholeLine": true
+        },
+        {
+            "text": "SPECIAL_CASE:",
+            "color": "#FF69B4",
+            "backgroundColor": "rgba(255, 105, 180, 0.2)",
+            "border": "1px solid hotpink",
+            "isWholeLine": true
+        },
+        {
+            "text": "COMPLEXITY_0:",
+            "color": "#E0E0E0",
+            "backgroundColor": "rgba(224, 224, 224, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "COMPLEXITY_1:",
+            "color": "#C0C0FF",
+            "backgroundColor": "rgba(192, 192, 255, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "COMPLEXITY_2:",
+            "color": "#A0A0FF",
+            "backgroundColor": "rgba(160, 160, 255, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "COMPLEXITY_3:",
+            "color": "#8080FF",
+            "backgroundColor": "rgba(128, 128, 255, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "COMPLEXITY_4:",
+            "color": "#6060FF",
+            "backgroundColor": "rgba(96, 96, 255, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "COMPLEXITY_5:",
+            "color": "#4040FF",
+            "backgroundColor": "rgba(64, 64, 255, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "COMPLEXITY_6:",
+            "color": "#2020FF",
+            "backgroundColor": "rgba(32, 32, 255, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "COMPLEXITY_SPECIAL:",
+            "color": "#FF2020",
+            "backgroundColor": "rgba(255, 32, 32, 0.2)",
+            "isWholeLine": true
+        },
+        {
+            "text": "EDGE_CASE:",
+            "color": "#FF4500",
+            "backgroundColor": "rgba(255, 69, 0, 0.3)",
+            "border": "1px solid #FF4500",
+            "isWholeLine": true
+        },
+        {
+            "text": "CONFIG_CHECK:",
+            "color": "#2E8B57",
+            "backgroundColor": "rgba(46, 139, 87, 0.3)",
+            "border": "1px solid #2E8B57",
+            "isWholeLine": true
+        },
+        {
+            "text": "EFFICIENCY_TUNING:",
+            "color": "#8A2BE2",
+            "backgroundColor": "rgba(138, 43, 226, 0.3)",
+            "border": "1px solid #8A2BE2",
+            "isWholeLine": true
+        },
+        {
+            "text": "RESOURCE_LIMIT:",
+            "color": "#DC143C",
+            "backgroundColor": "rgba(220, 20, 60, 0.3)",
+            "border": "1px solid #DC143C",
+            "isWholeLine": true
+        }
+    ],
+    "todohighlight.include": [
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.html",
+        "**/*.php",
+        "**/*.css",
+        "**/*.scss",
+        "**/*.py"
+    ],
+    "todohighlight.exclude": [
+        "**/node_modules/**",
+        "**/bower_components/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/.vscode/**",
+        "**/.github/**",
+        "**/_output/**",
+        "**/*.min.*",
+        "**/*.map",
+        "**/.next/**"
+    ],
+    "cSpell.customDictionaries": {
+        "custom-dictionary-workspace": {
+            "name": "custom-dictionary-workspace",
+            "path": "${workspaceFolder:Factory CalcMk2}/.cspell/custom-dictionary-workspace.txt",
+            "addWords": true,
+            "scope": "workspace"
+        }
+    },
+    "python.testing.pytestArgs": [
+        "."
+    ],
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestEnabled": true,
+    "python.defaultInterpreterPath": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+    "python-envs.defaultEnvManager": "ms-python.python:venv",
+    "python-envs.pythonProjects": []
+}

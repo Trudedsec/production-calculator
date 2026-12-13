@@ -1,0 +1,11 @@
+{
+    "recommendations": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.debugpy",
+        "ms-python.vscode-python-envs",
+        "battlebas.kivy-vscode",
+        "wayou.vscode-todo-highlight",
+        "streetsidesoftware.code-spell-checker"
+    ]
+}

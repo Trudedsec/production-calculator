@@ -1,0 +1,96 @@
+{
+    "TechManagerSettings": {
+      "Metadata": {
+        "Description": "Optimized Technology Manager Configuration Settings",
+        "Version": "1.2",
+        "LastUpdated": "2025 10 31"
+      },
+      "Mappings": {
+        "EdgeThroughput": {
+          "Tiers": {
+            "tier 0": 0,
+            "Tier 1": 1,
+            "Tier 2": 2,
+            "Tier 3": 3
+          }
+        },
+        "EnergyEfficiency": {
+          "Tiers": {
+            "Tier 0": 0,
+            "Tier 1": 1,
+            "Tier 2": 2,
+            "Tier 3": 3,
+            "Tier 4": 4,
+            "Tier 5": 5,
+            "Tier 6": 6,
+            "Tier 7": 7,
+            "Tier 8": 8,
+            "Tier 9": 9,
+            "Tier 10": 10
+          }
+        },
+        "NodeOutput": {
+          "Tiers": {
+            "Tier 1": 1,
+            "Tier 2": 2,
+            "Tier 3": 3,
+            "Tier 4": 4,
+            "Tier 5": 5
+          }
+        },
+        "ExtractionTier": {
+          "Tiers": {
+            "Tier 1": 1.3,
+            "Tier 2": 1.6,
+            "Tier 3": 2.0,
+            "Tier 4": 2.5,
+            "Tier 5": 3.0,
+            "Tier 6": 3.5,
+            "Tier 7": 4.0,
+            "Tier 8": 4.5,
+            "Tier 9": 5.0,
+            "Tier 10": 5.5
+          }
+        }
+      },
+      "Limits": {
+        "NDLimits": [
+          { "techTier":  2, "throughput": [ 16,  32,  48,  64] },
+          { "techTier":  4, "throughput": [ 32,  64,  96, 128] },
+          { "techTier":  8, "throughput": [ 64, 128, 192, 256] },
+          { "techTier": 12, "throughput": [ 96, 192, 288, 384] },
+          { "techTier": 24, "throughput": [192, 384, 576, 768] },
+          { "techTier": 40, "throughput": [320, 640, 960, 1280] }
+        ],
+        "EdgeThroughputLimits": [
+          { "throughput": 0, "limitValue": 8 },
+          { "throughput": 1, "limitValue": 16 },
+          { "throughput": 2, "limitValue": 24 },
+          { "throughput": 3, "limitValue": 32 }
+        ]
+      },
+      "Multipliers": {
+        "NodeOutput": [
+          { "techTier": 0, "value": 2 },
+          { "techTier": 1, "value": 4 },
+          { "techTier": 2, "value": 8 },
+          { "techTier": 3, "value": 12 },
+          { "techTier": 4, "value": 24 },
+          { "techTier": 5, "value": 40 }
+        ],
+        "EnergyEfficiency": [
+          { "techTier":  0, "value": 1 },
+          { "techTier":  1, "value": 0.96 },
+          { "techTier":  2, "value": 0.92 },
+          { "techTier":  3, "value": 0.88 },
+          { "techTier":  4, "value": 0.85 },
+          { "techTier":  5, "value": 0.82 },
+          { "techTier":  6, "value": 0.78 },
+          { "techTier":  7, "value": 0.75 },
+          { "techTier":  8, "value": 0.72 },
+          { "techTier":  9, "value": 0.69 },
+          { "techTier": 10, "value": 0.66 }
+        ]
+      }
+    }
+  }
