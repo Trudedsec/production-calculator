@@ -1,3 +1,4 @@
+from Core.Data.modes import EMPIRE, INFINITE, find_mode
 from Core.errors import RecipeNotFound, lookup
 
 # COMPLEXITY_0: Extracted Resources
@@ -7,9 +8,10 @@ EXTRACTED_RESOURCES = [
 ]
 
 # Recipe keys that describe the recipe instead of naming an ingredient.
-# 'Yield': False means the output ignores the resource's yield (oxygen).
+# 'Yield':the output ignores the resource's yield.
 # 'Energy': power one building uses per tick, before beacons and the efficiency upgrade.
-RECIPE_TAGS = {'output', 'Yield', 'Energy'}
+# 'Byproduct':what one building makes, on top of 'output'.
+RECIPE_TAGS = {'output', 'Yield', 'Energy', 'Byproduct'}
 
 
 def ingredients_of(recipe):
@@ -17,8 +19,54 @@ def ingredients_of(recipe):
 
 
 
+# What Infinite makes differently from Factory Empire, and what only Infinite has.
+# Anything not listed here is the same in both modes.
+INFINITE_RECIPES = {
+    # COMPLEXITY_1: Direct Processing
+    'petroleum_barrel': {'oil_barrel': 10, 'output': 1, 'Byproduct': {'sulfur': 1}, 'Energy': 3},
+
+    # COMPLEXITY_2: Intermediate Products
+    'insulated_wire': {'copper_cables': 2, 'plastics': 1, 'output': 4, 'Energy': 2},
+    'electrolyte': {'sulfur': 6, 'plastics': 2, 'output': 6, 'Energy': 2},
+    'batteries': {'copper_plates': 1, 'iron_plates': 1, 'electrolyte': 6, 'output': 2, 'Energy': 6},
+    'hg_copper_ore': {'copper_ore': 1, 'sulfur': 1, 'output': 1, 'Energy': 8},
+    'hg_copper_plates': {'hg_copper_ore': 1, 'output': 1, 'Energy': 8},
+    'heat_sink': {'aluminum': 4, 'output': 8, 'Energy': 8},
+
+    # COMPLEXITY_3: Advanced Intermediate Products
+    'gate_array': {'metal_gate': 1, 'nanowires': 2, 'germanium_sulfide': 3, 'output': 2, 'Energy': 8},
+    'circuit_board': {'insulated_wire': 2, 'plastics': 2, 'output': 12, 'Energy': 6},
+    'relay': {'circuit_board': 12, 'copper_cables': 2, 'output': 12, 'Energy': 6},
+    'servo': {'relay': 6, 'output': 2, 'Energy': 6},
+
+    # COMPLEXITY_4: Chips and Specialized Components
+    'gen1_chip': {'silicon': 2, 'copper_cables': 3, 'output': 6, 'Energy': 8},
+    'gen2_chip': {'silicon_dioxide': 1, 'insulated_wire': 5, 'aluminum': 1, 'output': 1, 'Energy': 8},
+    'gen3_chip': {'low_k_dielectric': 1, 'insulated_wire': 7, 'aluminum': 3, 'phenolic_resin': 1, 'output': 2, 'Energy': 8},
+    'gen4_chip': {'high_k_dielectric': 1, 'hg_copper_cables': 3, 'heat_sink': 1, 'phenolic_resin': 1, 'silicon_germanium': 1, 'output': 2, 'Energy': 8},
+    'gen5_chip': {'gate_array': 2, 'hg_copper_cables': 5, 'heat_sink': 3, 'ap_material': 2, 'output': 2, 'Energy': 32},
+
+    # COMPLEXITY_5: High-Level Assemblies and Final Products
+    'rocket_control_units': {'gen5_chip': 1, 'gen4_chip': 4, 'gen3_chip': 12, 'gen2_chip': 30, 'gen1_chip': 60, 'output': 1, 'Energy': 6},
+    'satellite': {'copper_plates': 300, 'plastics': 300, 'gen5_chip': 100, 'fuel_cell': 50, 'steel': 360, 'output': 1, 'Energy': 20},
+
+    # COMPLEXITY_6: Science Packs
+    'red_science': {'gears': 0.5, 'output': 1.6, 'Energy': 3},
+    'green_science': {'copper_cables': 14, 'bricks': 4, 'output': 16, 'Energy': 3},
+    'blue_science': {'silicon': 8, 'gen1_chip': 12, 'output': 16, 'Energy': 3},
+    'purple_science': {'sulfur': 20, 'gen2_chip': 4, 'output': 16, 'Energy': 3},
+    'yellow_science': {'gen3_chip': 2, 'gen2_chip': 4, 'sulfur': 8, 'output': 16, 'Energy': 3},
+    'white_science': {'satellite': 1, 'rocket_parts': 100, 'output': 6400, 'Energy': 16},
+    'dark_science': {'red_science': 16, 'green_science': 16, 'blue_science': 16, 'purple_science': 16, 'yellow_science': 16, 'white_science': 16, 'output': 16, 'Energy': 6},
+
+    # COMPLEXITY_SPECIAL: Additive's
+    'drone': {'gen2_chip': 1, 'servo': 1, 'gears': 4, 'output': 1, 'Energy': 16},
+}
+
+
 class Production_Chain:
-    def __init__(self):
+    def __init__(self, mode=EMPIRE):
+        self.mode = find_mode(mode).name
         self.production_chain = {
             # COMPLEXITY_0: Level 0 Resources
             'iron_ore': {'output': 1, 'Energy': 1},
@@ -38,7 +86,7 @@ class Production_Chain:
             'iron_plates': {'iron_ore': 2, 'coal': 0.2, 'output': 1, 'Energy': 0},
             'copper_plates': {'copper_ore': 2, 'coal': 0.2, 'output': 1, 'Energy': 0},
             'hg_copper_plates': {'copper_ore': 10, 'coal': 2, 'oxygen': 0.5, 'output': 1, 'Energy': 8},
-            'bricks': {'stone': 2, 'coal': 0.2, 'output': 1, 'Energy': 0},
+            'bricks': {'stone': 2, 'coal': 0.1, 'output': 1, 'Energy': 0},
             'coal_ash': {'coal': 4, 'output': 0.5, 'Energy': 4},
             'petroleum_barrel': {'oil_barrel': 10, 'output': 1, 'Energy': 3},
             'silicon': {'quartz': 3, 'coal': 0.25, 'output': 1, 'Energy': 8},
@@ -73,7 +121,7 @@ class Production_Chain:
             # COMPLEXITY_4: Chips and Specialized Components
             'gen1_chip': {'silicon': 2, 'copper_cables': 3, 'output': 1, 'Energy': 8},
             'gen2_chip': {'silicon_dioxide': 1, 'copper_cables': 5, 'aluminum': 1, 'output': 1, 'Energy': 8},
-            'gen3_chip': {'low_k_dielectric': 1, 'copper_cables': 7, 'aluminum': 3, 'phenolic_resin': 1, 'output': 1, 'Energy': 8},
+            'gen3_chip': {'low_k_dielectric': 1, 'copper_cables': 7, 'aluminum': 3, 'phenolic_resin': 1, 'output': 2, 'Energy': 8},
             'gen4_chip': {'high_k_dielectric': 1, 'hg_copper_cables': 3, 'heat_sink': 1, 'phenolic_resin': 1, 'silicon_germanium': 1, 'output': 1, 'Energy': 8},
             'gen5_chip': {'metal_gate': 1, 'hg_copper_cables': 5, 'heat_sink': 3, 'ap_material': 2, 'nanowires': 2, 'germanium_sulfide': 3, 'output': 1, 'Energy': 32},
             'fuel_cell': {'coal': 10, 'petroleum_barrel': 10, 'output': 1, 'Energy': 6},
@@ -86,7 +134,7 @@ class Production_Chain:
 
             # COMPLEXITY_6: Science Packs
             'red_science': {'gears': 0.5, 'output': 0.1, 'Energy': 3},
-            'green_science': {'copper_cables': 12, 'bricks': 4, 'output': 1, 'Energy': 3},
+            'green_science': {'copper_cables': 14, 'bricks': 4, 'output': 1, 'Energy': 3},
             'blue_science': {'silicon': 8, 'gen1_chip': 4, 'output': 1, 'Energy': 3},
             'purple_science': {'sulfur': 20, 'gen2_chip': 4, 'output': 1, 'Energy': 3},
             'yellow_science': {'gen3_chip': 2, 'gen2_chip': 4, 'sulfur': 8, 'output': 1, 'Energy': 3},
@@ -95,6 +143,8 @@ class Production_Chain:
             # COMPLEXITY_SPECIAL: Additive's
             'drone': {'gen1_chip': 1, 'gen2_chip': 1, 'copper_cables': 8, 'gears': 2, 'output': 1, 'Energy': 16},
         }
+        if self.mode == INFINITE:
+            self.production_chain.update(INFINITE_RECIPES)
 
     COMPLEXITY_UNKNOWN = "UNKNOWN"
     COMPLEXITY_1 = "COMPLEXITY_1"

@@ -1,11 +1,7 @@
 import pytest
 
-from Core.Data import Production_Chain
 from Core.errors import ConfigError, InvalidInput, UnknownOption
 from Core.Logic.ExtEng import ExtEng
-from Core.Logic.Nodes import NodeLimits
-from Core.Logic.Optimizer import Optimizer
-from Core.Logic.ProdEng import ProdEng
 
 CONFIG = {"df_raw": [("copper_ore", 3200)], "min_yield": 0.5, "ext_tier": 4.5, "ext_bec_tier": "Tier 3"}
 
@@ -80,11 +76,3 @@ def test_connections():
 def test_parcels_needed():
     assert engine().extractors_needed() == {
         "copper_ore": {"Most output": 72, "Near best": 74, "Least power": 89}}
-
-
-def test_whole_white_science_chain_on_real_numbers():
-    limits = NodeLimits(32, 40)
-    producer = ProdEng({"df_prod": [], "prod_bec_qty": 0, "prod_bec_tier": "Tier 3", "limits": limits})
-    plan = Optimizer(Production_Chain(), engine().Setups, producer.Setups, limits).plan("white_science", 250)
-    assert plan.is_valid()
-    assert all(step.spare >= -1e-3 for step in plan.steps.values())

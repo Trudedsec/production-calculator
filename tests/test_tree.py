@@ -1,0 +1,101 @@
+import json
+import re
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from Core.Data.modes import EMPIRE, INFINITE
+from Core.Data.names import GAME_ICONS, find_icon, icon_file, shown_name
+from Core.Data.recipes import Production_Chain
+from Core.errors import InvalidInput
+from Core.Gui.TreeView import TreeView
+from Core.Logic.Factory import Factory
+from Core.Logic.Selector import OWN_POWER, Selector
+from Core.Logic.Tree import MADE, ON_THE_SIDE, OUT, RAW, FactoryTree
+
+CASES = [
+    (EMPIRE, "coal", "drone", 200), (EMPIRE, "coal", "yellow_science", 200), (INFINITE, "coal", "white_science", 200),
+    (INFINITE, "solar", "satellite", 1), (INFINITE, OWN_POWER, "gen5_chip", 10),
+]
+
+
+@pytest.fixture(scope="module", params=CASES, ids=lambda case: f"{case[2]}-{case[1]}")
+def tree(request):
+    mode, power, product, rate = request.param
+    return FactoryTree(Factory(Selector(mode, power=power)).Build(product, rate))
+
+
+@pytest.fixture(scope="module")
+def drones():
+    return Factory(Selector()).Projected()
+
+
+def test_all_of_an_item_is_accounted_for(tree):
+    for branch in tree.branches.values():
+        assert sum(branch.goes_to.values()) + branch.spare == pytest.approx(branch.needed), branch.item
+
+
+def test_the_places_in_the_tree_add_up_to_the_whole_item(tree):
+    places = tree.Walk()
+    assert {twig.item for twig in places} == set(tree.branches)
+    for branch in tree.branches.values():
+        here = [twig for twig in places if twig.item == branch.item]
+        total = sum(twig.amount for twig in here)
+        assert total <= branch.needed - branch.spare + 1e-6, branch.item
+        if not any(other.spare > 1e-9 for other in tree.branches.values()):  # spare items take ingredients too
+            assert total == pytest.approx(branch.needed), branch.item
+        assert sum(twig.share for twig in here) <= 1 + 1e-9
+
+
+def test_it_says_the_same_as_the_plan(tree):
+    plan = tree.plan
+    assert sum(branch.energy for branch in tree.branches.values()) == pytest.approx(plan.energy)
+    for item, option in plan.supply.items():
+        branch = tree.branches[item]
+        assert (branch.kind, branch.needed) == (RAW, option.needed)
+        assert branch.used.count * branch.used.gives == pytest.approx(option.rate)
+    for item, step in plan.steps.items():
+        branch = tree.branches[item]
+        assert (branch.kind, branch.used.count) == (MADE, step.parcels)
+        assert branch.needed == pytest.approx(step.needed + sum(branch.on_the_side.values()))
+
+
+def test_ash_comes_on_the_side_from_the_power():
+    tree = FactoryTree(Factory(Selector()).Build("yellow_science", 50))
+    ash = tree.branches["coal_ash"]
+    assert ash.kind == ON_THE_SIDE and ash.used is None
+    assert ash.on_the_side == {"power": pytest.approx(ash.needed)}
+
+
+def test_the_tree_can_stop_early(drones):
+    tree = FactoryTree(drones["Fewest parcels"])
+    assert [twig.item for twig in tree.Walk(0)] == ["drone", "power"]
+    assert max(twig.level for twig in tree.Walk(1)) == 1
+    assert tree.branches["drone"].goes_to == {OUT: 200}
+
+
+def test_the_page_holds_every_plan_and_needs_nothing_else(drones):
+    view = TreeView(drones)
+    page = view.Page()
+    data = json.loads(re.search(r"const DATA = (.*);\n", page).group(1))
+    assert [plan["goal"] for plan in data["plans"]] == list(drones)
+    assert data == json.loads(json.dumps(view.Data()))
+    assert not re.search(r"""(src|href)=["']?http""", page)
+    with tempfile.TemporaryDirectory() as folder:
+        assert view.Save(Path(folder) / "new" / "tree.html").read_text(encoding="utf-8") == page
+    with pytest.raises(InvalidInput):
+        TreeView({})
+
+
+def test_names_are_the_games_own():
+    assert shown_name("aluminum") == "Aluminium"
+    assert shown_name("gen1_chip") == "Gen1 Chip"
+    assert icon_file("satellite") == "satelite-96.png"
+    assert find_icon("gears", [Path("nowhere")]) is None
+
+
+@pytest.mark.skipif(not any(folder.is_dir() for folder in GAME_ICONS), reason="the game isn't installed")
+@pytest.mark.parametrize("mode", [EMPIRE, INFINITE])
+def test_every_item_has_a_picture(mode):
+    assert [item for item in [*Production_Chain(mode).production_chain, "power"] if not find_icon(item)] == []

@@ -3,7 +3,7 @@
       "Metadata": {
         "Description": "Optimized Technology Manager Configuration Settings",
         "Version": "1.2",
-        "LastUpdated": "2025 10 31"
+        "LastUpdated": "2026 12 12"
       },
       "Mappings": {
         "EdgeThroughput": {
@@ -26,7 +26,17 @@
             "Tier 7": 7,
             "Tier 8": 8,
             "Tier 9": 9,
-            "Tier 10": 10
+            "Tier 10": 10,
+            "Tier 11": 11,
+            "Tier 12": 12,
+            "Tier 13": 13,
+            "Tier 14": 14,
+            "Tier 15": 15,
+            "Tier 16": 16,
+            "Tier 17": 17,
+            "Tier 18": 18,
+            "Tier 19": 19,
+            "Tier 20": 20
           }
         },
         "NodeOutput": {
@@ -89,7 +99,17 @@
           { "techTier":  7, "value": 0.75 },
           { "techTier":  8, "value": 0.72 },
           { "techTier":  9, "value": 0.69 },
-          { "techTier": 10, "value": 0.66 }
+          { "techTier": 10, "value": 0.66 },
+          { "techTier": 11, "value": 0.64 },
+          { "techTier": 12, "value": 0.61 },
+          { "techTier": 13, "value": 0.59 },
+          { "techTier": 14, "value": 0.56 },
+          { "techTier": 15, "value": 0.54 },
+          { "techTier": 16, "value": 0.52 },
+          { "techTier": 17, "value": 0.5 },
+          { "techTier": 18, "value": 0.48 },
+          { "techTier": 19, "value": 0.46 },
+          { "techTier": 20, "value": 0.44 }
         ]
       }
     }

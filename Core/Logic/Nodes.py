@@ -5,20 +5,27 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from Core.Data.parcels import NODE as NODE_PARCEL
 from Core.errors import ConfigError, LinkError, require_number
 
+# The two ends of a factory, besides the parcels with buildings in them
 NODE = "node"
-MAX_CONNECTIONS = 20
-STORAGE = 1250.0
+SOURCE = "source"          # Infinite: raw materials. Can only link to nodes.
+HUB_OUTPUT = "hub_output"  # Factory Empire: raw materials. Links to anything.
+HUB_INPUT = "hub_input"    # Factory Empire: where the product leaves
+WAREHOUSE = "warehouse"    # Infinite: where the product leaves. Fed by nodes.
+
+MAX_CONNECTIONS = NODE_PARCEL.connections
 TOLERANCE = 1e-6
 
 
 @dataclass(frozen=True)
 class NodeLimits:
+    """What one link carries per tick. Patch cables multiply every link that has a limit."""
     edge_throughput: float
     node_multiplier: float
     max_connections: int = MAX_CONNECTIONS
-    storage: float = STORAGE
+    patch_cable: float = 1
 
     @classmethod
     def from_tech(cls, tech) -> NodeLimits:
@@ -28,14 +35,20 @@ class NodeLimits:
 
     @property
     def output_limit(self) -> float:
-        return self.edge_throughput * self.node_multiplier
+        """Node -> parcel with buildings."""
+        return self.edge_throughput * self.node_multiplier * self.patch_cable
+
+    @property
+    def parcel_limit(self) -> float:
+        """Parcel with buildings -> node, or straight to another parcel."""
+        return self.edge_throughput * self.patch_cable
 
     def link_limit(self, source_type: str, target_type: str) -> float:
-        if target_type == NODE:
+        if source_type in (SOURCE, HUB_OUTPUT) or target_type == HUB_INPUT:
             return math.inf
         if source_type == NODE:
-            return self.output_limit
-        return self.edge_throughput
+            return math.inf if target_type in (NODE, WAREHOUSE) else self.output_limit
+        return self.parcel_limit
 
 
 @dataclass(frozen=True)
@@ -48,7 +61,7 @@ class Link:
 
 @dataclass(frozen=True)
 class Problem:
-    kind: str  # "connections" | "link" | "storage" | "shortage"
+    kind: str  # "connections" | "link" | "shortage" | "supply" | "ports" | "output"
     message: str
     needed: float
     available: float
@@ -62,6 +75,7 @@ class Problem:
 
 @dataclass
 class Node:
+    """Passes one kind of item on in the same tick. It holds nothing, so there is no limit on the total."""
     name: str
     limits: NodeLimits
     inputs: list[Link] = field(default_factory=list)
@@ -77,11 +91,18 @@ class Node:
         rate = require_number(f"Rate for '{resource}'", rate, above=0)
         if parcel == self.name:
             raise LinkError(f"'{self.name}' can't be linked to itself.")
-        if any(link.parcel == parcel and link.resource == resource for link in links):
+        if self.resource not in (None, resource):
+            raise LinkError(f"'{self.name}' already carries '{self.resource}'. A node can only carry one kind of item.")
+        if any(link.parcel == parcel for link in links):
             raise LinkError(f"'{parcel}' and '{self.name}' are already linked for '{resource}'.")
         link = Link(parcel, resource, rate, parcel_type)
         links.append(link)
         return link
+
+    @property
+    def resource(self) -> str | None:
+        """What this node carries. Nothing yet until the first link is made."""
+        return next((link.resource for link in [*self.inputs, *self.outputs]), None)
 
     @property
     def connections_used(self) -> int:
@@ -91,16 +112,18 @@ class Node:
     def connections_free(self) -> int:
         return self.limits.max_connections - self.connections_used
 
-    def supply(self) -> dict[str, float]:
-        return _totals(self.inputs)
+    @property
+    def supply(self) -> float:
+        return sum(link.rate for link in self.inputs)
 
-    def demand(self) -> dict[str, float]:
-        return _totals(self.outputs)
+    @property
+    def demand(self) -> float:
+        return sum(link.rate for link in self.outputs)
 
-    def balance(self) -> dict[str, float]:
+    @property
+    def balance(self) -> float:
         """Supply minus demand. Positive is spare, negative is short."""
-        supply, demand = self.supply(), self.demand()
-        return {r: supply.get(r, 0.0) - demand.get(r, 0.0) for r in sorted({*supply, *demand})}
+        return self.supply - self.demand
 
     def problems(self) -> list[Problem]:
         """Worst first."""
@@ -114,56 +137,41 @@ class Node:
                 self.connections_used, limits.max_connections,
             ))
 
-        for link in self.outputs:
-            cap = limits.link_limit(NODE, link.parcel_type)
-            if link.rate > cap + TOLERANCE:
+        ends = [(link, limits.link_limit(link.parcel_type, NODE), link.parcel, self.name) for link in self.inputs]
+        ends += [(link, limits.link_limit(NODE, link.parcel_type), self.name, link.parcel) for link in self.outputs]
+        for link, cap, source, target in ends:
+            if link.rate > cap + TOLERANCE * max(1.0, link.rate):
                 found.append(Problem(
                     "link",
-                    f"{self.name} -> {link.parcel} needs {link.rate:g} {link.resource}, but the link carries {cap:g}.",
+                    f"{source} -> {target} needs {link.rate:g} {link.resource}, but the link carries {cap:g}.",
                     link.rate, cap, link.resource,
                 ))
 
-        supply, demand = self.supply(), self.demand()
-        for resource, needed in demand.items():
-            arriving = supply.get(resource, 0.0)
-            if needed > arriving + TOLERANCE:
-                found.append(Problem(
-                    "shortage",
-                    f"{self.name} needs {needed:g} {resource}, but only {arriving:g} arrives.",
-                    needed, arriving, resource,
-                ))
-            # Only what leaves has to pass through. Extra supply just backs up.
-            if needed > limits.storage + TOLERANCE:
-                found.append(Problem(
-                    "storage",
-                    f"{self.name} must pass {needed:g} {resource}, but a node can pass {limits.storage:g}.",
-                    needed, limits.storage, resource,
-                ))
-
+        if self.demand > self.supply + TOLERANCE * max(1.0, self.demand):
+            found.append(Problem(
+                "shortage",
+                f"{self.name} needs {self.demand:g} {self.resource}, but only {self.supply:g} arrives.",
+                self.demand, self.supply, self.resource,
+            ))
         return sorted(found, key=lambda p: p.severity, reverse=True)
 
     def is_valid(self) -> bool:
         return not self.problems()
 
 
-def _totals(links: Iterable[Link]) -> dict[str, float]:
-    totals: defaultdict[str, float] = defaultdict(float)
-    for link in links:
-        totals[link.resource] += link.rate
-    return dict(totals)
+def nodes_needed(links: int, limits: NodeLimits) -> int:
+    """Nodes in a row that give this many links for one kind of item.
+
+    Every node you add to the row spends 2 connections on linking it to the one before.
+    """
+    if links == 0:
+        return 0
+    return max(1, math.ceil((links - 2) / (limits.max_connections - 2)))
 
 
 def minimum_nodes(inputs: Iterable[Link], outputs: Iterable[Link], limits: NodeLimits) -> int:
-    """Fewest nodes that could possibly handle these links.
-
-    This is a lower bound for planning. The real layout can need more, because
-    splitting a supplier across nodes or chaining nodes uses extra connections.
-    """
-    inputs, outputs = list(inputs), list(outputs)
-    links = len(inputs) + len(outputs)
-    if links == 0:
-        return 0
-    by_connections = math.ceil(links / limits.max_connections)
-    busiest = max(_totals(outputs).values(), default=0.0)
-    by_storage = math.ceil(busiest / limits.storage - TOLERANCE)
-    return max(1, by_connections, by_storage)
+    """Fewest nodes that could possibly handle these links. Every kind of item needs its own."""
+    links: defaultdict[str, int] = defaultdict(int)
+    for link in [*inputs, *outputs]:
+        links[link.resource] += 1
+    return sum(nodes_needed(count, limits) for count in links.values())

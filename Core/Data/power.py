@@ -2,13 +2,17 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Dict
 
+from Core.Data.modes import EMPIRE, INFINITE
+from Core.Data.parcels import PARCELS, ParcelType
 from Core.errors import InvalidInput, require_whole
-
-PARCEL_SLOTS = 32
 
 # The game uses them in this order. Coal plants slow down to fill what is left,
 # reactors always run at full power.
 SUPPLY_ORDER = ("solar", "nuclear", "coal")
+
+# What you have without building anything. It drops once the gear press is unlocked.
+FREE_ENERGY = 0.001
+FREE_ENERGY_AT_START = 16
 
 
 @dataclass(frozen=True)
@@ -19,13 +23,22 @@ class PowerSource:
     inputs: Dict[str, float] = field(default_factory=dict)
     outputs: Dict[str, float] = field(default_factory=dict)
 
-    @property
-    def parcel_energy(self) -> float:
-        return self.energy * PARCEL_SLOTS
+    def parcel_energy(self, parcel: ParcelType) -> float:
+        return self.energy * parcel.slots
 
 
 COAL_PLANT = PowerSource("coal", 16, {"coal": 0.5}, {"coal_ash": 0.1})
-SOLAR_ARRAY = PowerSource("solar", 6)
+SOLAR_ARRAY = PowerSource("solar", 16)
+
+# INFO: Power you can build inside the factory
+POWER_SOURCES: Dict[str, Dict[str, PowerSource]] = {
+    EMPIRE: {"coal": COAL_PLANT},
+    INFINITE: {"coal": COAL_PLANT, "solar": SOLAR_ARRAY},
+}
+
+# INFO: Factory Empire's solar hub takes a hex of its own. The bonus is per solar hub next to it.
+SOLAR_HUB_ENERGY = 1000
+SOLAR_HUB_BONUS = 0.25
 
 # The buildings around a reactor, written like the recipes.
 # Not in recipes.py because it is a loop: coolant has three makers, and two of
@@ -47,21 +60,25 @@ class Reactor:
     cores: int
     exchangers: int
     turbines: int
+    parcel: ParcelType = PARCELS[EMPIRE]["production"]
 
-    COOLANT = 80          # per exchanger
+    COOLANT = 80          # per exchanger. The parcel has to hold it for all of them at once.
     USED_COOLANT = 2      # per exchanger
     USED_FUEL = 0.15      # per fuel
-    MAX_EXCHANGERS = 15   # 16 would need more coolant than a parcel stores
-    LOOP_SLOTS = 26       # exchangers bring it to 4 links, which allows 26 slots
+    LOOP_LINKS = 4        # fuel and coolant in, used fuel and used coolant out
 
     def __post_init__(self):
         require_whole("Cores", self.cores, minimum=1)
         require_whole("Heat exchangers", self.exchangers, minimum=0)
         require_whole("Turbines", self.turbines, minimum=0)
-        if self.exchangers > self.MAX_EXCHANGERS:
-            raise InvalidInput(f"A reactor can feed {self.MAX_EXCHANGERS} heat exchangers, got {self.exchangers}.")
+        most = int(self.parcel.storage // self.COOLANT)
+        if self.exchangers > most:
+            raise InvalidInput(
+                f"A {self.parcel.name} parcel holds coolant for {most} heat exchangers, got {self.exchangers}."
+            )
         used = self.cores + self.exchangers + self.turbines
-        slots = self.LOOP_SLOTS if self.exchangers else PARCEL_SLOTS
+        links = self.LOOP_LINKS if self.exchangers else 2
+        slots = self.parcel.room(links, connection_tech=True, extenders=True)
         if used > slots:
             raise InvalidInput(f"This reactor can use {slots} slots, got {used}.")
 
@@ -94,7 +111,7 @@ class Reactor:
 
     @property
     def support(self) -> Dict[str, float]:
-        """Buildings that keep the loop running. Miners are left out: they depend on yield and tier."""
+        """Buildings that keep the loop running. The thorium ore comes from a Source or a hub."""
         return {
             'thorium_refiner': self.fuel * NUCLEAR_LOOP['reactor_fuel_plant']['refined_thorium'],
             'reactor_fuel_plant': self.fuel,

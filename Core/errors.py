@@ -44,6 +44,10 @@ class NoUsableOption(CalcError):
     pass
 
 
+class NotAvailable(CalcError):
+    """The mode, your research or your own switch doesn't allow it."""
+
+
 class UnknownOption(InvalidInput):
     pass
 

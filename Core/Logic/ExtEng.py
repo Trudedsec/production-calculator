@@ -5,13 +5,14 @@ from Core.Data.recipes import EXTRACTED_RESOURCES, Production_Chain
 from Core.errors import InvalidInput, lookup, require_keys, require_number, require_whole
 from Core.Logic.Extraction import Extractor
 from Core.Logic.Nodes import TOLERANCE
-from Core.Logic.Optimizer import ParcelOption
+from Core.Logic.Options import ParcelOption
 
 MINED_PER_STEP = 50_000
 YIELD_STEP = 0.01
 
 
 class ExtEng:
+    """Parcels with miners. 0.9 has no research that unlocks them, so the factory plans use SupEng."""
     REQUIRED = ("df_raw", "min_yield", "ext_tier", "ext_bec_tier")
 
     # (connections, (from, to) used slots). Beacons use slots too.
@@ -88,6 +89,9 @@ class ExtEng:
             beacon_type=kind if beacons else None,
             energy=round(miners * miner_energy * speed + beacons * self.bec_energy, 6),
             mined=round(output / free, 6) if drains else 0.0,
+            parcel="extraction",
+            links={item: 1},
+            idle=beacons * self.bec_energy,
         )
 
     def Curve(self, item: str, beacon_type: str = "Speed") -> list[ParcelOption]:
@@ -95,7 +99,7 @@ class ExtEng:
         return [self.Setup(item, None, beacons, beacon_type) for beacons in range(self.B_slots)]
 
     def Setups(self, item: str) -> list[ParcelOption]:
-        """Every parcel that works. Can be given to the Optimizer as `extract`."""
+        """Every parcel that works."""
         return [
             self.Setup(item, miners, beacons, kind)
             for miners in range(1, self.B_slots + 1)

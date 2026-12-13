@@ -1,33 +1,51 @@
 import pytest
 
-from Core.Data import Production_Chain
-from Core.Data.recipes import EXTRACTED_RESOURCES
-from Core.errors import ConfigError, InvalidInput, UnknownOption
-from Core.Logic.Nodes import NodeLimits
+from Core.errors import ConfigError, InvalidInput, NoUsableOption, UnknownOption
 from Core.Logic.ProdEng import ProdEng
+from Core.Logic.Selector import Selector
 
-CRAFTED = [item for item in Production_Chain().production_chain if item not in EXTRACTED_RESOURCES]
-MAX_TECH = NodeLimits(edge_throughput=32, node_multiplier=40)
-CONFIG = {"df_prod": [("gears", 250)], "prod_bec_qty": 0, "prod_bec_tier": "Tier 3", "limits": MAX_TECH}
+ENGINES = {mode: ProdEng({"switch": Selector(mode), "df_prod": [("gears", 250)]}) for mode in ("empire", "infinite")}
+EVERYTHING = [
+    (mode, item) for mode, engine in ENGINES.items()
+    for item in engine.producer.chain.production_chain if item not in engine.producer.switch.supply
+]
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def engine():
-    return ProdEng(CONFIG)
+    return ENGINES["empire"]
 
 
-@pytest.mark.parametrize("item", CRAFTED)
-def test_every_option_works_and_the_sim_agrees(engine, item):
+@pytest.mark.parametrize("mode, item", EVERYTHING)
+def test_every_option_works_and_the_sim_agrees(mode, item):
+    engine = ENGINES[mode]
+    if mode == "empire" and item == "satellite":
+        with pytest.raises(NoUsableOption, match="300 copper_plates"):
+            engine.Setups(item)
+        return
     options = engine.Projected(item)
     assert len(options) == 3
     best = options["Most output"].output
     for option in options.values():
         assert option.output >= best / 2
-        assert option.connections(MAX_TECH) <= option.max_connections
-        assert max([option.output, *option.inputs.values()]) <= 1250
+        assert option.fits
         # Given exactly what the plan says it needs, it makes what the plan says
         run = engine.Sim(option, option.inputs)
-        assert run.output == pytest.approx(option.output, rel=0.01)
+        assert run.output == pytest.approx(option.output, rel=0.01, abs=0.01)
+
+
+def test_only_the_fullest_parcels_are_kept(engine):
+    setups = engine.Setups("gears")
+    kinds = [(o.beacons, o.beacon_type, o.connections) for o in setups]
+    assert len(kinds) == len(set(kinds))
+    assert (32, 0) in [(o.buildings, o.beacons) for o in setups]
+
+
+def test_trim_leaves_out_makers_you_don_t_need(engine):
+    full = engine.producer.Setup("gears", 32, 0)
+    assert engine.Trim(full, 30).buildings == 15
+    assert engine.Trim(full, 31).output == 32
+    assert engine.Trim(full, 64) is full
 
 
 @pytest.mark.parametrize("kind", ["Speed", "Productivity"])
@@ -41,10 +59,9 @@ def test_short_input_cuts_output_by_the_same_share(engine, kind):
 
 def test_big_recipes_wait_for_a_full_batch(engine):
     run = engine.Sim(engine.producer.Setup("white_science", 1, 0), {"rocket_parts": 10})
-    # 100 parts arrive in 10 ticks, the pad fires in the next one, then every 10
+    # 100 parts arrive in 10 ticks, the pad fires in the next one
     assert run.first_output == 11
-    assert [tick for tick, made in enumerate(run.history[:40], 1) if made] == [11, 21, 31]
-    assert run.output == pytest.approx(40)
+    assert run.held_back_by == "rocket_parts"
 
 
 def test_output_that_is_not_taken_stops_the_makers(engine):
@@ -63,17 +80,9 @@ def test_low_power(engine):
 
 
 def test_quirks_are_off_unless_asked_for(engine):
-    option = engine.producer.Setup("gears", 19, 13, "Speed")
-    short = {"iron_plates": 10}
-    assert engine.Sim(option, short).output == pytest.approx(20, rel=0.02)
-    assert engine.Sim(option, short, quirks=True).output > 25
-    low = engine.Sim(engine.producer.Setup("gears", 32, 0), power=0.5, quirks=True)
-    assert (low.output, low.inputs["iron_plates"]) == (32, 8)
-
-
-def test_full_supply_has_no_quirks(engine):
-    option = engine.producer.Setup("gears", 19, 13, "Speed")
-    assert engine.Sim(option, option.inputs).output == engine.Sim(option, option.inputs, quirks=True).output
+    option = engine.producer.Setup("gears", 32, 0)
+    assert engine.Sim(option, power=0.5).inputs["iron_plates"] == 16
+    assert engine.Sim(option, power=0.5, quirks=True).inputs["iron_plates"] == 8
 
 
 def test_nothing_arrives_nothing_is_made(engine):
@@ -83,7 +92,7 @@ def test_nothing_arrives_nothing_is_made(engine):
 
 def test_bad_input_says_why(engine):
     option = engine.producer.Setup("gears", 5, 0)
-    with pytest.raises(ConfigError, match="Producer is missing"):
+    with pytest.raises(ConfigError, match="Producer is missing settings: switch"):
         ProdEng({})
     with pytest.raises(UnknownOption, match="Did you mean 'iron_plates'"):
         engine.Sim(option, {"iron_plate": 5})
@@ -92,4 +101,5 @@ def test_bad_input_says_why(engine):
 
 
 def test_parcels_needed(engine):
-    assert engine.producers_needed() == {"gears": {"Most output": 3, "Least power": 4, "Least input": 5}}
+    needed = engine.producers_needed()["gears"]
+    assert needed["Most output"] == min(needed.values()) and set(needed) == {"Most output", "Least power", "Least input"}

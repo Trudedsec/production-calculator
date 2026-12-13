@@ -20,6 +20,9 @@ class Extractor:
         self.initial_Qty = require_number("initial_Qty", config["initial_Qty"], above=0)
         self.Initial_Bec_Qty = config["Initial_Ext_Bec_Qty"]
         self.extracted = recipes.EXTRACTED_RESOURCES
+        recipe = recipes.Production_Chain().get_recipe(self.initial_R)
+        self.base_output = recipe["output"]
+        self.uses_yield = recipe.get("Yield", True)
         self.tier = require_number("ext_tier", config["ext_tier"], above=0)
         self.beacon_efficiency = require_number("ext_eff_bonus", config["ext_eff_bonus"], minimum=0)
 
@@ -28,7 +31,8 @@ class Extractor:
 
     def Rate(self, used_slots=None, Bec_Qty=None):
         """Formula:
-            building_rate = miners * (1 + beacon_efficiency * beacons) * (tier * yield)
+            building_rate = miners * base_output * (1 + beacon_efficiency * beacons) * (tier * yield)
+        Resources tagged 'Yield': False always count as yield 1.
         """
         beacons = Bec_Qty if Bec_Qty is not None else self.Initial_Bec_Qty
         beacons = require_number("Beacons", beacons, minimum=0)
@@ -44,7 +48,8 @@ class Extractor:
             )
 
         beacon_bonus = 1 + self.beacon_efficiency * beacons
-        return round(miners * beacon_bonus * self.tier * self.yield_, 2)
+        yield_ = self.yield_ if self.uses_yield else 1
+        return round(miners * self.base_output * beacon_bonus * self.tier * yield_, 2)
 
     def optimize_binary(self, low=0, high=None):
         if high is None:

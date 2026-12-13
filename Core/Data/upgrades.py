@@ -36,6 +36,13 @@ _ENERGY_MULT_BY_TIER: Dict[int, float] = {
 }
 
 
+def energy_share(tier: Any) -> float:
+    """Share of the power buildings still use. Infinite keeps adding tiers after the last one listed."""
+    if tier not in _ENERGY_MULT_BY_TIER and isinstance(tier, int) and tier > max(_ENERGY_MULT_BY_TIER):
+        return round(0.96 ** tier, 2)
+    return lookup(_ENERGY_MULT_BY_TIER, tier, "energy efficiency tier")
+
+
 @dataclass
 class UpgradeSettings:
     connection_Tech: Optional[int] = None
@@ -95,7 +102,7 @@ class TechManager:
     @property
     def energy_multiplier(self) -> float:
         """Share of the power buildings still use (tier 5 is 0.82). No tier set means no upgrade."""
-        return lookup(_ENERGY_MULT_BY_TIER, self.energy_efficiency or 0, "energy efficiency tier")
+        return energy_share(self.energy_efficiency or 0)
 
     def ND_Lim(self) -> Optional[int]:
         """Select ND limit from tech tier row and edge throughput column.
