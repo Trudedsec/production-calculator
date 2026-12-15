@@ -3,22 +3,19 @@ from typing import Dict, List, Optional
 
 from Core.Data.modes import EMPIRE, INFINITE
 
-# A hub or Source parcel buffers this much of each item
 SUPPLY_STORAGE = 1250
 
 
 @dataclass(frozen=True)
 class SupplyLevel:
     level: int
-    rate: float  # items per tick
-    cost: Dict[str, float] = field(default_factory=dict)  # price of this step alone
-    research: Optional[str] = None  # has to be done before you can buy it
+    rate: float
+    cost: Dict[str, float] = field(default_factory=dict)
+    research: Optional[str] = None
 
 
-# INFO: Infinite. Every resource has one Source. Waking it is free and gives 4 per
-# tick, and every rank after that doubles it. The price stays in the same item.
 SOURCE_RANKS = 17
-SOURCE_PRICES = (30, 120, 600)  # rank 1 to 3. After that it doubles every rank.
+SOURCE_PRICES = (30, 120, 600)
 SOURCE_PAID_IN = {
     'stone': 'bricks',
     'coal': 'bricks',
@@ -33,7 +30,7 @@ SOURCE_PAID_IN = {
     'cobalt_ore': 'titanium_plate',
     'thorium_ore': 'gen5_chip',
 }
-FIRST_PRICE = {'stone': 15}  # the only rank that breaks the pattern
+FIRST_PRICE = {'stone': 15}
 LAST_RANK_RESEARCH = {
     'stone': 'Patch Cables',
     'coal': 'Energy Efficiency Tier 13',
@@ -52,7 +49,6 @@ def _source(item: str) -> List[SupplyLevel]:
     return levels
 
 
-# INFO: Factory Empire. An extraction hub gives this much of every resource its hex has.
 HUB_LEVELS = [
     SupplyLevel(0, 1),
     SupplyLevel(1, 2, {'iron_plates': 15}),
@@ -76,17 +72,15 @@ HUB_LEVELS = [
     SupplyLevel(19, 1250, {f'gen{tier}_chip': 10000 for tier in range(1, 6)}),
 ]
 
-# Oxygen is not in here. Both modes make it in a bioreactor, like any other recipe.
+# INFO: What every hub or Source level brings in, for each mode.
 SUPPLY: Dict[str, Dict[str, List[SupplyLevel]]] = {
     EMPIRE: {item: HUB_LEVELS for item in SOURCE_PAID_IN},
     INFINITE: {item: _source(item) for item in SOURCE_PAID_IN},
 }
-ONE_PER_ITEM = {EMPIRE: False, INFINITE: True}  # you can build more hubs, but not more Sources
+ONE_PER_ITEM = {EMPIRE: False, INFINITE: True}
 
-# INFO: Factory Empire. A production hub only lets this many items in and out of its
-# factory, by Input/Output Parcels Limit tier (0 to 9). Each one carries one item.
+# RESOURCE_LIMIT: Kinds of items a production hub lets in and out, by tier.
 HUB_PORTS = (7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
 
-# INFO: Factory Empire's other oxygen maker. Per ocean tile next to the hub, up to 6.
 ELECTROLYSIS_OXYGEN = 16
 ELECTROLYSIS_ENERGY = 6000

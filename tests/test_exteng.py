@@ -40,7 +40,7 @@ def test_only_raw_yield_is_drained():
     above = engine(yields={"copper_ore": 1.0})
     assert above.Setup("copper_ore", 10, 5).mined == pytest.approx(10 * 1.8)
     assert above.Setup("copper_ore", 10, 5, "Productivity").mined == pytest.approx(10)
-    assert engine().Setup("copper_ore", 10, 5).mined == 0  # already at min yield
+    assert engine().Setup("copper_ore", 10, 5).mined == 0
     assert engine(yields={"oxygen": 1.0}).Setup("oxygen").mined == 0
 
 

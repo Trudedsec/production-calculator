@@ -5,27 +5,23 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from Core.Data.power import COAL_PLANT, POWER_SOURCES
+from Core.Data.power import (
+    ASH_PER_ENERGY, COAL, COAL_ASH, COAL_PER_ENERGY, COAL_PLANT, OWN_POWER, POWER, POWER_SOURCES,
+)
 from Core.errors import InvalidInput, NoUsableOption, require_number
 from Core.Logic.Nodes import MAX_CONNECTIONS, TOLERANCE, Problem
 from Core.Logic.Options import ParcelOption
+from Core.Logic.Plan import Plan, Power, Step
 from Core.Logic.ProdEng import ProdEng
 from Core.Logic.RecipeBreakDown import BreakdownEngine
-from Core.Logic.Selector import OWN_POWER, Selector, Weights
+from Core.Logic.Selector import Selector, Weights
 from Core.Logic.SupEng import SupEng, SupplyOption
 
-COAL = "coal"
-COAL_ASH = "coal_ash"
-POWER = "power"  # its name in boost and held_back_by, next to the items
-COAL_PER_ENERGY = COAL_PLANT.inputs[COAL] / COAL_PLANT.energy
-ASH_PER_ENERGY = COAL_PLANT.outputs[COAL_ASH] / COAL_PLANT.energy
+ENERGY_UNIT = 512.0
+RAW_UNIT = 128.0
+TIE_BREAK = 0.01
 
-# What the weights compare: one parcel costs as much as this much power or raw material
-ENERGY_UNIT = 512.0  # 32 coal plants
-RAW_UNIT = 128.0     # what a level 10 hub brings in
-TIE_BREAK = 0.01     # the least a weight counts for, so equal plans still get the cheaper one
-
-# The 3 projected plans. Power plants count as parcels in all of them.
+# EFFICIENCY_TUNING: What each of the 3 plans saves on.
 GOALS = {
     "Fewest parcels": Weights(parcels=1, energy=0, raw_material=0),
     "Least power": Weights(parcels=0.1, energy=1, raw_material=0),
@@ -33,120 +29,59 @@ GOALS = {
 }
 
 MAX_ATTEMPTS = 30
-MAX_ROUNDS = 60  # for byproducts, see _settle
-MAX_PASSES = 50  # for swapping setups, see _swap. It takes about 5.
+MAX_ROUNDS = 60
+MAX_PASSES = 50
 ALTERNATIVES = 3
 
 
 @dataclass(frozen=True)
-class Step:
-    """One item the factory makes, and the parcels that make it. Rates are per tick."""
-    item: str
-    option: ParcelOption
-    needed: float
-    parcels: int
-    cost: float
-    alternatives: list[ParcelOption]
-
-    @property
-    def output(self) -> float:
-        return self.parcels * self.option.output
-
-    @property
-    def spare(self) -> float:
-        return self.output - self.needed
-
-    @property
-    def uptime(self) -> float:
-        """How much of the time the parcels have to work, 0 to 1."""
-        return self.needed / self.output
-
-    @property
-    def energy(self) -> float:
-        """At the rate the plan needs, before the energy efficiency upgrade."""
-        return self.parcels * (self.option.idle + (self.option.energy - self.option.idle) * self.uptime)
-
-
-@dataclass(frozen=True)
-class Power:
-    """What the factory runs on. The coal is already part of the plan's supply."""
-    source: str           # "coal" | "solar" | "own"
-    energy: float         # per tick, after the energy efficiency upgrade
-    parcels: int = 0
-    buildings: int = 0    # coal plants or solar arrays in each parcel
-    parcel: str = ""
-    coal: float = 0.0
-    coal_ash: float = 0.0
-
-
-@dataclass(frozen=True)
-class Plan:
-    """What to build for `rate` of `product` per tick."""
-    product: str
-    rate: float
-    steps: dict[str, Step]            # everything made in parcels, the product first
-    supply: dict[str, SupplyOption]   # everything a hub or Source brings in
-    byproducts: dict[str, float]      # made on the side and used, so no parcels needed for it
-    power: Power
-    cost: float
-    problems: list[Problem]
-
-    @property
-    def energy(self) -> float:
-        return self.power.energy
-
-    @property
-    def parcels(self) -> int:
-        """Without the nodes. The Layout knows how many of those it takes."""
-        return sum(step.parcels for step in self.steps.values()) + self.power.parcels
-
-    @property
-    def raw(self) -> float:
-        return sum(option.needed for option in self.supply.values())
-
-    def is_valid(self) -> bool:
-        return not self.problems
-
-
-@dataclass(frozen=True)
 class Ask:
-    """What the parcels of one item have to make."""
-    needed: float  # per tick, once everything runs
-    able: float    # what they should be able to make, so with the headroom
+    needed: float
+    able: float
 
 
 @dataclass(frozen=True)
 class Priced:
-    """A setup with what it costs, split so any amount is quick to work out."""
     option: ParcelOption
-    fixed: float  # every parcel, running or not
-    unit: float   # every item it makes, with ingredients out of parcels that are always full
-    size: int     # slots in the parcel
-    own: float    # every item it makes, without the ingredients
-    least: float  # every item it makes, when the ingredients' parcels are already there
-    takes: tuple[tuple[str, float], ...]  # ingredients for one
+    per_parcel: float
+    per_item: float
+    slots: int
+    own_per_item: float
+    least_per_item: float
+    takes: tuple[tuple[str, float], ...]
 
     def parcels(self, ask: Ask) -> int:
-        return max(1, math.ceil(ask.able / self.option.output - TOLERANCE))
+        return self.option.parcels_for(ask.able)
 
     def cost(self, ask: Ask) -> float:
-        return self.parcels(ask) * self.fixed + ask.needed * self.unit
+        return self.parcels(ask) * self.per_parcel + ask.needed * self.per_item
+
+    def own_cost(self, ask: Ask) -> float:
+        return self.parcels(ask) * self.per_parcel + ask.needed * self.own_per_item
 
     def rank(self, ask: Ask) -> tuple:
         option = self.option
-        return round(self.cost(ask), 9), self.parcels(ask), self.size, option.buildings + option.beacons
+        return round(self.cost(ask), 9), self.parcels(ask), self.slots, option.buildings + option.beacons
 
 
 Choice = tuple[Priced, Ask]
 
 
 @dataclass(frozen=True)
+class Case:
+    product: str
+    rate: float
+    order: list[str]
+    priced: dict[str, list[Priced]]
+    raw_prices: dict[str, float]
+
+
+@dataclass(frozen=True)
 class Draft:
-    """A setup for every item, with what the whole factory then costs."""
     chosen: dict[str, Choice]
     needs: dict[str, float]
-    used: dict[str, float]  # what comes on the side and gets used
-    free: dict[str, float]  # what comes on the side
+    byproducts_used: dict[str, float]
+    byproducts: dict[str, float]
     cost: float
 
     @property
@@ -154,9 +89,8 @@ class Draft:
         return {item: entry for item, (entry, _) in self.chosen.items()}
 
 
+# INFO: Picks the cheapest parcel setup for every item in the factory.
 class Optimizer:
-    """Picks a setup for every item. The switch says what it may use."""
-
     def __init__(self, switch: Selector, weights: Weights | None = None):
         self.switch = switch
         self.weights = weights or switch.weights
@@ -173,7 +107,6 @@ class Optimizer:
     def Projected(
         self, product: str, rate: float, supply_limits: Mapping[str, float] | None = None
     ) -> dict[str, Plan]:
-        """3 ways to build it, each saving on something else."""
         return {goal: self.plan(product, rate, supply_limits, weights) for goal, weights in GOALS.items()}
 
     def plan(
@@ -181,17 +114,6 @@ class Optimizer:
         weights: Weights | None = None, boost: Mapping[str, float] | None = None,
         at_least: Mapping[str, float] | None = None,
     ) -> Plan:
-        """Cheapest plan found for `rate` of `product` per tick.
-
-        `supply_limits` caps how much of an item the factory can get per tick.
-        If the plan goes over, that item is priced higher and the chain is
-        planned again. If it never fits, the closest plan is returned with its
-        `problems`.
-
-        `boost` gives an item (or "power") extra capacity on top of the
-        headroom: 1.25 is a quarter more. `at_least` plans for this much of an
-        item per tick, for makers that take more than the factory needs.
-        """
         rate = require_number("Rate", rate, above=0)
         weights = weights or self.weights
         self.boost = {name: require_number(f"Boost of '{name}'", size, minimum=1) for name, size in (boost or {}).items()}
@@ -204,7 +126,7 @@ class Optimizer:
         if self.burns_coal:
             order = [item for item in order if item != COAL] + [COAL]
         caps = self._caps(order, supply_limits or {})
-        linked = self._linked_byproducts(order)
+        linked = self._with_byproducts(order)
         options = {}
         for item in order:
             if item in self.switch.supply:
@@ -223,12 +145,11 @@ class Optimizer:
             plans.append(plan)
             over = [problem.resource for problem in plan.problems if problem.resource is not None]
             if not over:
-                break  # pricing things higher won't help
+                break
             for item in over:
                 scarcity[item] *= 2
         return min(plans, key=lambda p: (max(x.severity for x in p.problems), p.cost))
 
-    # ------------------------------------------------------------ what it has to work with
     def _caps(self, order: list[str], limits: Mapping[str, float]) -> dict[str, float]:
         caps = {}
         for item, cap in limits.items():
@@ -239,8 +160,7 @@ class Optimizer:
                 caps[item] = min(caps.get(item, math.inf), self.supplier.Most(item))
         return {item: cap for item, cap in caps.items() if cap < math.inf}
 
-    def _linked_byproducts(self, order: list[str]) -> set[str]:
-        """Items whose byproduct the plan needs somewhere."""
+    def _with_byproducts(self, order: list[str]) -> set[str]:
         if not self.switch.will("byproducts"):
             return set()
         return {
@@ -249,10 +169,11 @@ class Optimizer:
             and any(name in order for name in self.switch.chain.get_recipe(item).get("Byproduct", {}))
         }
 
+    # CALC_MATH: What every setup costs in parcels, power and raw material.
     def _price(
-        self, order: list[str], options: dict[str, list[ParcelOption]], scarcity: dict[str, float], weights: Weights
-    ) -> tuple[dict[str, list[Priced]], dict[str, float]]:
-        """What every setup costs, and what one of every raw material does."""
+        self, product: str, rate: float, order: list[str], options: dict[str, list[ParcelOption]],
+        scarcity: dict[str, float], weights: Weights,
+    ) -> Case:
         per_parcel = max(weights.parcels, TIE_BREAK)
         per_raw = max(weights.raw_material, TIE_BREAK) / RAW_UNIT
         per_energy = max(weights.energy, TIE_BREAK) / ENERGY_UNIT
@@ -282,155 +203,130 @@ class Optimizer:
                     own + sum(qty * lowest[name] for name, qty in takes),
                     takes,
                 ))
-            prices[item] = min(entry.fixed / entry.option.output + entry.unit for entry in priced[item])
-            lowest[item] = min(entry.least for entry in priced[item])
-        return priced, {item: prices[item] for item in order if item in self.switch.supply}
+            prices[item] = min(entry.per_parcel / entry.option.output + entry.per_item for entry in priced[item])
+            lowest[item] = min(entry.least_per_item for entry in priced[item])
+        return Case(product, rate, order, priced, {item: prices[item] for item in order if item in self.switch.supply})
 
-    # ------------------------------------------------------------ putting a plan together
     def _build(
         self, product: str, rate: float, order: list[str], options: dict[str, list[ParcelOption]],
         caps: dict[str, float], scarcity: dict[str, float], weights: Weights,
     ) -> Plan:
-        priced, raw = self._price(order, options, scarcity, weights)
-        draft = self._swap(product, rate, order, priced, raw)
-        chosen, needs, used = draft.chosen, draft.needs, draft.used
+        case = self._price(product, rate, order, options, scarcity, weights)
+        draft = self._swap(case)
+        chosen, needs = draft.chosen, draft.needs
 
         steps = {}
         for item, (entry, ask) in chosen.items():
             parcels = entry.parcels(ask)
             option = self.producer.Trim(entry.option, ask.able / parcels, last=item == product)
-            steps[item] = Step(item, option, ask.needed, parcels, entry.cost(ask), self._alternatives(priced[item], entry, ask))
+            steps[item] = Step(item, option, ask.needed, parcels, entry.cost(ask), self._alternatives(case.priced[item], entry, ask))
 
         energy = self._energy(chosen)
         supply = {}
         for item in order:
             if item in self.switch.supply and needs[item] > TOLERANCE:
-                enough = min(needs[item] * self._room(item), self.supplier.Most(item))
+                enough = min(needs[item] * self._headroom(item), self.supplier.Most(item))
                 supply[item] = replace(self.supplier.Best(item, enough), needed=needs[item])
 
         power = self._power(energy)
         cost = weights.parcels * (sum(step.parcels for step in steps.values()) + power.parcels)
         cost += weights.energy * energy / ENERGY_UNIT
         cost += weights.raw_material * sum(option.needed for option in supply.values()) / RAW_UNIT
-        return Plan(product, rate, steps, supply, used, power, cost, self._problems(needs, caps, supply))
+        return Plan(product, rate, steps, supply, draft.byproducts_used, power, cost, self._problems(needs, caps, supply))
 
-    def _swap(
-        self, product: str, rate: float, order: list[str], priced: dict[str, list[Priced]], raw: Mapping[str, float]
-    ) -> Draft:
-        """Works like a bubble sort: go past every item, swap its setup when that makes the
-        whole factory cheaper, and start over until nothing gets swapped anymore.
-
-        The first draft prices ingredients as if their parcels are always full. With a
-        beacon running in a parcel that mostly waits, they cost a lot more than that.
-        """
-        best = self._settle(product, rate, order, priced, raw)
+    # EFFICIENCY_TUNING: Swaps setups like a bubble sort until the factory stops getting cheaper.
+    def _swap(self, case: Case) -> Draft:
+        best = self._settle(case)
         for _ in range(MAX_PASSES):
-            picked = self._pass(product, rate, order, priced, raw, best)
+            picked = self._one_pass(case, best)
             if picked == best.picked:
                 break
-            draft = self._settle(product, rate, order, priced, raw, picked)
+            draft = self._settle(case, picked)
             if draft.cost >= best.cost - TOLERANCE:
-                break  # it only looked better with what came on the side before
+                break
             best = draft
         return best
 
-    def _pass(
-        self, product: str, rate: float, order: list[str], priced: dict[str, list[Priced]], raw: Mapping[str, float],
-        draft: Draft,
-    ) -> dict[str, Priced]:
-        """Past every item once, the product first."""
+    # EFFICIENCY_TUNING: Goes past every item once and skips the setups that can't win, like a quick sort.
+    def _one_pass(self, case: Case, draft: Draft) -> dict[str, Priced]:
         picked = draft.picked
-        made = [item for item in order if item in picked]
-        needs: defaultdict[str, float] = defaultdict(float, {product: rate})
-        spent = 0.0  # on the items it already went past
+        made = [item for item in case.order if item in picked]
+        needs: defaultdict[str, float] = defaultdict(float, {case.product: case.rate})
+        spent = 0.0
 
-        def build(item: str, entry: Priced, needs: defaultdict[str, float]) -> float:
-            """Adds what the item takes to `needs`, and gives what its parcels cost."""
-            ask = self._ask(item, product, needs[item], draft.free)
+        def add(item: str, entry: Priced, needs: defaultdict[str, float]) -> float:
+            ask = self._ask(item, case.product, needs[item], draft.byproducts)
             if ask.needed <= TOLERANCE:
                 return 0.0
             for name, qty in entry.takes:
                 needs[name] += qty * ask.needed
-            return entry.parcels(ask) * entry.fixed + ask.needed * entry.own
+            return entry.own_cost(ask)
 
-        def rest(number: int, needs: defaultdict[str, float], cost: float, limit: float) -> float:
-            """The whole factory, from this item down. Stops counting above the limit."""
+        def whole_factory(number: int, needs: defaultdict[str, float], cost: float, limit: float) -> float:
             for item in made[number:]:
-                cost += build(item, picked[item], needs)
+                cost += add(item, picked[item], needs)
                 if cost >= limit:
                     return cost
-            return cost + sum(needs[item] * price for item, price in raw.items())
+            return cost + sum(needs[item] * price for item, price in case.raw_prices.items())
 
         for number, item in enumerate(made):
-            ask = self._ask(item, product, needs[item], draft.free)
+            ask = self._ask(item, case.product, needs[item], draft.byproducts)
             if ask.needed > TOLERANCE:
-                # Like a quick sort, put aside what can't beat the current setup before trying the others
-                without = rest(number + 1, needs.copy(), spent, math.inf)
+                without = whole_factory(number + 1, needs.copy(), spent, math.inf)
                 trial = needs.copy()
-                lowest = rest(number + 1, trial, spent + build(item, picked[item], trial), math.inf)
+                lowest = whole_factory(number + 1, trial, spent + add(item, picked[item], trial), math.inf)
                 tries = sorted(
-                    ((without + entry.parcels(ask) * entry.fixed + ask.needed * entry.least, place)
-                     for place, entry in enumerate(priced[item])),
+                    (without + entry.parcels(ask) * entry.per_parcel + ask.needed * entry.least_per_item, place)
+                    for place, entry in enumerate(case.priced[item])
                 )
                 for at_best, place in tries:
                     if at_best >= lowest - TOLERANCE:
                         break
-                    entry = priced[item][place]
+                    entry = case.priced[item][place]
                     trial = needs.copy()
-                    cost = rest(number + 1, trial, spent + build(item, entry, trial), lowest)
+                    cost = whole_factory(number + 1, trial, spent + add(item, entry, trial), lowest)
                     if cost < lowest - TOLERANCE:
                         lowest, picked[item] = cost, entry
-            spent += build(item, picked[item], needs)
+            spent += add(item, picked[item], needs)
         return picked
 
-    def _cost(self, chosen: Mapping[str, Choice], needs: Mapping[str, float], raw: Mapping[str, float]) -> float:
-        """What the whole factory really costs, half empty parcels included."""
-        cost = sum(needs[item] * price for item, price in raw.items())
-        for item, (entry, ask) in chosen.items():
-            cost += entry.parcels(ask) * entry.fixed + ask.needed * entry.own
-        return cost
-
-    def _settle(
-        self, product: str, rate: float, order: list[str], priced: dict[str, list[Priced]], raw: Mapping[str, float],
-        picked: Mapping[str, Priced] | None = None,
-    ) -> Draft:
-        """Choose setups until what is made on the side matches what the plan counts on.
-
-        Sulfur from the refineries saves sulfur plants, which then need less
-        petroleum, which makes less sulfur. Going round a few times settles it.
-        """
-        free: dict[str, float] = {}
+    # SPECIAL_CASE: Plans again until the byproducts it counts on are the ones it makes.
+    def _settle(self, case: Case, picked: Mapping[str, Priced] | None = None) -> Draft:
+        counted_on: dict[str, float] = {}
         lowest: dict[str, float] = {}
         for round_ in range(MAX_ROUNDS + 1):
             if round_ == MAX_ROUNDS:
-                free = lowest  # keeps jumping between two answers, so count on the least
-            chosen, needs, used = self._choose_all(product, rate, order, priced, free, picked or {})
-            made = self._on_the_side(chosen)
-            if round_ == MAX_ROUNDS or all(abs(made[item] - free.get(item, 0.0)) < TOLERANCE for item in made):
+                counted_on = lowest
+            chosen, needs, used = self._choose_all(case, counted_on, picked or {})
+            made = self._byproducts(chosen)
+            if round_ == MAX_ROUNDS or all(abs(made[item] - counted_on.get(item, 0.0)) < TOLERANCE for item in made):
                 break
             if round_ >= MAX_ROUNDS // 2:
                 lowest = {item: min(amount, lowest.get(item, amount)) for item, amount in made.items()}
-            free = made
-        burnt = self._energy(chosen) * COAL_PER_ENERGY if self.burns_coal else 0.0  # its price is in the energy
-        own_needs = {**needs, COAL: needs[COAL] - burnt}
-        return Draft(chosen, needs, used, free, self._cost(chosen, own_needs, raw))
+            counted_on = made
+
+        burnt = self._energy(chosen) * COAL_PER_ENERGY if self.burns_coal else 0.0
+        unburnt = {**needs, COAL: needs[COAL] - burnt}
+        cost = sum(unburnt[item] * price for item, price in case.raw_prices.items())
+        for entry, ask in chosen.values():
+            cost += entry.own_cost(ask)
+        return Draft(chosen, needs, used, counted_on, cost)
 
     def _choose_all(
-        self, product: str, rate: float, order: list[str], priced: dict[str, list[Priced]], free: Mapping[str, float],
-        picked: Mapping[str, Priced],
+        self, case: Case, byproducts: Mapping[str, float], picked: Mapping[str, Priced]
     ) -> tuple[dict[str, Choice], dict[str, float], dict[str, float]]:
-        needs: defaultdict[str, float] = defaultdict(float, {product: rate})
+        needs: defaultdict[str, float] = defaultdict(float, {case.product: case.rate})
         chosen: dict[str, Choice] = {}
         used: dict[str, float] = {}
-        for item in order:
+        for item in case.order:
             if item in self.switch.supply:
                 continue
-            ask = self._ask(item, product, needs[item], free)
+            ask = self._ask(item, case.product, needs[item], byproducts)
             needs[item] = max(needs[item], self.at_least.get(item, 0.0))
             used[item] = needs[item] - ask.needed
             if ask.needed <= TOLERANCE:
                 continue
-            entry = picked.get(item) or min(priced[item], key=lambda candidate: candidate.rank(ask))
+            entry = picked.get(item) or min(case.priced[item], key=lambda candidate: candidate.rank(ask))
             chosen[item] = entry, ask
             for name, qty in entry.option.inputs.items():
                 needs[name] += qty * ask.needed / entry.option.output
@@ -438,19 +334,16 @@ class Optimizer:
             needs[COAL] += self._energy(chosen) * COAL_PER_ENERGY
         return chosen, needs, {item: amount for item, amount in used.items() if amount > TOLERANCE}
 
-    def _ask(self, item: str, product: str, need: float, free: Mapping[str, float]) -> Ask:
-        """What's left for the parcels, after what comes on the side."""
-        # Nothing holds the product back, so spare makers would only take more inputs
-        room = self.boost.get(item, 1.0) if item == product else self._room(item)
+    def _ask(self, item: str, product: str, need: float, byproducts: Mapping[str, float]) -> Ask:
+        room = self.boost.get(item, 1.0) if item == product else self._headroom(item)
         need = max(need, self.at_least.get(item, 0.0))
-        needed = need - min(free.get(item, 0.0) / room, need)
+        needed = need - min(byproducts.get(item, 0.0) / room, need)
         return Ask(needed, needed * room)
 
-    def _room(self, name: str) -> float:
-        """How much more than needed it should be able to give."""
+    def _headroom(self, name: str) -> float:
         return (1 + self.switch.headroom) * self.boost.get(name, 1.0)
 
-    def _on_the_side(self, chosen: Mapping[str, Choice]) -> dict[str, float]:
+    def _byproducts(self, chosen: Mapping[str, Choice]) -> dict[str, float]:
         made: defaultdict[str, float] = defaultdict(float)
         for entry, ask in chosen.values():
             for name, qty in entry.option.byproducts.items():
@@ -469,16 +362,17 @@ class Optimizer:
     def _power(self, energy: float) -> Power:
         if self.power_source is None or energy <= TOLERANCE:
             return Power(self.switch.power, energy)
-        buildings = math.ceil(energy * self._room(POWER) / self.power_source.energy - TOLERANCE)
+        buildings = math.ceil(energy * self._headroom(POWER) / self.power_source.energy - TOLERANCE)
         parcels = math.ceil(buildings / self.power_parcel.slots)
+        per_parcel = math.ceil(buildings / parcels)
         return Power(
-            self.switch.power, energy, parcels, math.ceil(buildings / parcels), self.power_parcel.name,
+            self.switch.power, energy, parcels, per_parcel, self.power_parcel.name,
+            makes=parcels * per_parcel * self.power_source.energy,
             coal=energy * COAL_PER_ENERGY if self.burns_coal else 0.0,
             coal_ash=energy * ASH_PER_ENERGY if self.burns_coal else 0.0,
         )
 
     def _alternatives(self, priced: list[Priced], chosen: Priced, ask: Ask) -> list[ParcelOption]:
-        """The best setup of every other kind: another parcel, or other beacons."""
         best: dict[tuple, Priced] = {}
         for entry in priced:
             kind = entry.option.parcel, entry.option.beacon_type

@@ -49,7 +49,7 @@ def test_recipe_loop_is_caught_and_can_be_retried(chain, manager):
     chain.production_chain["a"] = {"b": 1, "output": 1}
     chain.production_chain["b"] = {"a": 1, "output": 1}
     for _ in range(2):
-        with pytest.raises(CycleError, match="'a' needs itself"):
+        with pytest.raises(CycleError, match="'a' has a recipe loop"):
             manager.get_BrkDwn_Raw("a", 1)
         with pytest.raises(CycleError):
             manager.get_Prod_BrkDwn("a", 1)

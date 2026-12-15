@@ -7,10 +7,7 @@ EXTRACTED_RESOURCES = [
     'bauxite_ore', 'graphite', 'titanium_ore', 'hafnium_ore', 'cobalt_ore',
 ]
 
-# Recipe keys that describe the recipe instead of naming an ingredient.
-# 'Yield':the output ignores the resource's yield.
-# 'Energy': power one building uses per tick, before beacons and the efficiency upgrade.
-# 'Byproduct':what one building makes, on top of 'output'.
+# INFO: Recipe keys that describe the recipe and aren't ingredients.
 RECIPE_TAGS = {'output', 'Yield', 'Energy', 'Byproduct'}
 
 
@@ -18,9 +15,7 @@ def ingredients_of(recipe):
     return {name: qty for name, qty in recipe.items() if name not in RECIPE_TAGS}
 
 
-
-# What Infinite makes differently from Factory Empire, and what only Infinite has.
-# Anything not listed here is the same in both modes.
+# INFO: Recipes only Infinite has, or makes differently.
 INFINITE_RECIPES = {
     # COMPLEXITY_1: Direct Processing
     'petroleum_barrel': {'oil_barrel': 10, 'output': 1, 'Byproduct': {'sulfur': 1}, 'Energy': 3},
@@ -64,6 +59,7 @@ INFINITE_RECIPES = {
 }
 
 
+# INFO: Every recipe of the mode you picked.
 class Production_Chain:
     def __init__(self, mode=EMPIRE):
         self.mode = find_mode(mode).name
@@ -155,6 +151,7 @@ class Production_Chain:
     COMPLEXITY_6 = "COMPLEXITY_6"
     COMPLEXITY_SPECIAL = "COMPLEXITY_SPECIAL"
 
+#INFO: FINDS RECIPE BY COMPLEXITY LEVEL
     def categorize_recipe(self, recipe_name):
         recipe = self.production_chain.get(recipe_name)
         if not recipe:
@@ -186,11 +183,6 @@ class Production_Chain:
         return self.COMPLEXITY_SPECIAL
 
 
-#INFO: FINDS RECIPE BY COMPLEXITY LEVEL
-    def get_recipe_complexity(self, recipe_name):
-        return self.categorize_recipe(recipe_name)
-
-
 #INFO: RETURNS 1 RECIPE CALL
     def get_recipe(self, recipe_name):
         return lookup(self.production_chain, recipe_name, "recipe", RecipeNotFound)
@@ -201,7 +193,7 @@ class Production_Chain:
         return {
             name: details
             for name, details in self.production_chain.items()
-            if self.get_recipe_complexity(name) == complexity_level
+            if self.categorize_recipe(name) == complexity_level
         }
 
 

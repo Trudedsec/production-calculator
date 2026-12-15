@@ -8,7 +8,7 @@ import pandas as pd
 from Core.Data.beacons import BeaconInfo
 from Core.Data.modes import EMPIRE, MODES, find_mode
 from Core.Data.parcels import PARCELS
-from Core.Data.power import POWER_SOURCES
+from Core.Data.power import OWN_POWER, POWER_SOURCES
 from Core.Data.recipes import Production_Chain
 from Core.Data.research import RESEARCH, unlocked_by
 from Core.Data.supply import HUB_PORTS, SUPPLY
@@ -17,13 +17,12 @@ from Core.errors import InvalidInput, NotAvailable, lookup, require_number, requ
 from Core.Logic.Nodes import NodeLimits
 from Core.Logic.RecipeBreakDown import BreakdownEngine
 
-OWN_POWER = "own"  # you bring the power, the plan only says how much
-LAST_ENERGY_TIER = 20  # after this one Dark Science keeps adding tiers
+LAST_ENERGY_TIER = 20
 
 
+# EFFICIENCY_TUNING: How much parcels, power and raw material count when plans are compared.
 @dataclass(frozen=True)
 class Weights:
-    """What the plan should save on. Higher means it costs more."""
     parcels: float = 1.0
     energy: float = 1.0
     raw_material: float = 0.25
@@ -35,30 +34,19 @@ class Weights:
 
 @dataclass(frozen=True)
 class Part:
-    """One thing the mode has, and whether the factory can and will use it."""
     name: str
-    kind: str       # "recipe" | "raw" | "parcel" | "beacon" | "link" | "power"
-    can: bool       # your research allows it
-    will: bool      # and you didn't switch it off
-    why: str = ""   # what stops it
+    kind: str
+    can: bool
+    will: bool
+    why: str = ""
 
     @property
     def status(self) -> str:
         return "on" if self.will else "off" if self.can else "locked"
 
 
+# INFO: The switch for the mode, your research and what the factory may use.
 class Selector:
-    """The switch: which mode, what can and will be used, and how the factory runs.
-
-    research: what you have done, by its name in the game. What comes before it
-              counts as done too. Leave it out to have everything.
-    off:      things you could use but don't want to, like "speed_beacon" or "foundry".
-    tiers:    hold an upgrade back, like {"beacon": 1, "energy_efficiency": 5}.
-              "supply" is the highest rank of your Sources, or level of your hubs.
-    power:    "coal", "solar" (Infinite) or "own".
-    headroom: spare capacity for everything but the product. Without any, a factory
-              takes forever to fill its storages and runs short until it has.
-    """
     TIERS = ("beacon", "patch_cable", "edge_throughput", "node_output", "hub_ports", "energy_efficiency", "supply")
 
     def __init__(
@@ -100,10 +88,8 @@ class Selector:
         self.beacon_energy = BeaconInfo.energy(self.beacon_tier) if self.beacon_tier else 0
         self.energy_multiplier = energy_share(self.tiers["energy_efficiency"])
         self.limits = self._limits()
-        # How many kinds of items a production hub lets in and out. Infinite has no such limit.
         self.ports = HUB_PORTS[self.tiers["hub_ports"]] if self.mode.name == EMPIRE else None
 
-    # ------------------------------------------------------------ what you can ask it
     def part(self, name: str) -> Part:
         self._in_this_mode(name)
         return lookup(self.parts, name, "part")
@@ -115,7 +101,6 @@ class Selector:
         return name in self.parts and self.parts[name].will
 
     def missing(self, product: str) -> dict[str, str]:
-        """What stops you from making it: item -> why. Empty when nothing does."""
         self._in_this_mode(product)
         needed = BreakdownEngine(self.chain).products_first(product)
         return {item: self.parts[item].why for item in needed if not self.will(item)}
@@ -129,15 +114,12 @@ class Selector:
             raise NotAvailable(f"'{product}' can't be made in {self.mode.name} with this switch. {listed}.")
 
     def table(self) -> pd.DataFrame:
-        """Everything the mode has: on, off (by you) or locked (by research)."""
         return pd.DataFrame(
             [(part.name, part.kind, part.status, part.why) for part in self.parts.values()],
             columns=["Part", "Kind", "Status", "Why"],
         )
 
-    # ------------------------------------------------------------ how it gets there
     def _in_this_mode(self, name: str) -> None:
-        """Says so when only the other mode has it, instead of not knowing it at all."""
         if name in self.parts:
             return
         for other in MODES:
@@ -169,7 +151,7 @@ class Selector:
             while self.unlocks.get(f"{name}_{top + 1}") in self.research:
                 top += 1
             tiers[name] = top
-        tiers["supply"] = max(len(levels) for levels in self.supply.values()) - 1  # bought, not researched
+        tiers["supply"] = max(len(levels) for levels in self.supply.values()) - 1
         for name, tier in wanted.items():
             top = lookup(tiers, name, "tier")
             tier = require_whole(f"Tier of '{name}'", tier)
@@ -203,7 +185,6 @@ class Selector:
         else:
             yield part("connection_extender", "link")
             yield part("patch_cable", "link", "patch_cable_1")
-        # Sulfur from Infinite's refineries, ash from coal plants: linked up if the plan can use it
         yield Part("byproducts", "link", True, True)
         for name in POWER_SOURCES[self.mode.name]:
             yield part(f"{name}_power", "power", name if name != "coal" else None)

@@ -1,71 +1,65 @@
 from __future__ import annotations
 
-import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
-from Core.Data.power import POWER_SOURCES
+from Core.Data.power import COAL, COAL_ASH, POWER
 from Core.Logic.Factory import Blueprint
 from Core.Logic.Nodes import TOLERANCE
-from Core.Logic.Optimizer import COAL, COAL_ASH, POWER
 from Core.Logic.Options import ParcelOption
 from Core.Logic.SupEng import SupEng
 
-MADE = "made"          # in parcels
-RAW = "raw"            # a hub or Source brings it in
-ON_THE_SIDE = "side"   # only comes out of parcels that make something else
-OUT = "out"            # what leaves the factory
+MADE = "made"
+RAW = "raw"
+ON_THE_SIDE = "side"
+OUT = "out"
 
 
 @dataclass(frozen=True)
 class Choice:
-    """A way to make or bring in an item, and how many of it that takes."""
     what: str
     count: int
-    gives: float                # one of them, per tick at full speed
+    gives: float
     makers: int = 0
     beacons: int = 0
     beacon_type: str | None = None
     extenders: int = 0
     links: int = 0
-    energy: float = 0.0         # one of them at full speed, before the energy upgrade
+    energy: float = 0.0
     cost: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class Branch:
-    """One item of the factory. Rates are per tick for everything together."""
     item: str
     kind: str
     needed: float
-    used: Choice | None                 # None when it only comes on the side
+    used: Choice | None
     busy: float | None
-    energy: float                       # after the energy upgrade
+    energy: float
     nodes: int
-    takes: dict[str, float]             # what goes into it
-    goes_to: dict[str, float]           # who uses it. OUT is what leaves the factory.
-    on_the_side: dict[str, float]       # what makes some of it next to something else
-    links: dict[str, int]               # in one parcel, for every item
+    takes: dict[str, float]
+    goes_to: dict[str, float]
+    on_the_side: dict[str, float]
+    links: dict[str, int]
     instead: list[Choice]
 
     @property
     def spare(self) -> float:
-        """Made, but not used by anything."""
         return max(0.0, self.needed - sum(self.goes_to.values()))
 
 
 @dataclass(frozen=True)
 class Twig:
-    """One place in the tree. `share` is how much of all of the item this place takes."""
     item: str
     amount: float
     share: float
     level: int
 
 
+# INFO: Takes a finished plan apart, from the product down to the raw materials.
 class FactoryTree:
-    """Takes a finished plan apart, from the product down to the raw materials."""
-    LEVELS_SHOWN = 4  # of the other hub or Source levels, the ones closest to what the plan uses
+    LEVELS_SHOWN = 4
 
     def __init__(self, blueprint: Blueprint):
         self.blueprint = blueprint
@@ -85,7 +79,6 @@ class FactoryTree:
         return [self.plan.product, *([POWER] if POWER in self.branches else [])]
 
     def Walk(self, depth: int | None = None) -> list[Twig]:
-        """Every place an item has in the tree, top down."""
         twigs: list[Twig] = []
 
         def grow(item: str, amount: float, level: int) -> None:
@@ -100,7 +93,6 @@ class FactoryTree:
             grow(root, self.branches[root].needed, 0)
         return twigs
 
-    # ------------------------------------------------------------ what goes where
     def _takes(self) -> dict[str, dict[str, float]]:
         takes = {
             item: {name: qty * step.needed / step.option.output for name, qty in step.option.inputs.items()}
@@ -111,7 +103,6 @@ class FactoryTree:
         return takes
 
     def _on_the_side(self) -> dict[str, dict[str, float]]:
-        """Only what the plan counts on, split over the parcels it comes from."""
         made: defaultdict[str, dict[str, float]] = defaultdict(dict)
         for item, step in self.plan.steps.items():
             for name, qty in step.option.byproducts.items():
@@ -124,7 +115,6 @@ class FactoryTree:
             counted[name] = {maker: amount * qty / total for maker, qty in made[name].items()}
         return counted
 
-    # ------------------------------------------------------------ the items
     def _branches(self) -> list[Branch]:
         branches = [self._made(item) for item in self.plan.steps]
         branches += [
@@ -153,7 +143,7 @@ class FactoryTree:
             self.blueprint.run.steps[item].uptime, step.energy * self.switch.energy_multiplier, self.nodes[item],
             self.takes[item], self.goes_to[item], self.on_the_side.get(item, {}), dict(step.option.links),
             [
-                choice(option, max(1, math.ceil(step.needed / option.output - TOLERANCE)))
+                choice(option, option.parcels_for(step.needed))
                 for option in step.alternatives
             ],
         )
@@ -175,9 +165,8 @@ class FactoryTree:
         power = self.plan.power
         used, busy = None, None
         if power.parcels:
-            gives = power.buildings * POWER_SOURCES[self.switch.mode.name][power.source].energy
-            used = Choice(f"{power.parcel}, {power.source}", power.parcels, gives, power.buildings)
-            busy = min(1.0, self.blueprint.run.power_used / (power.parcels * gives))
+            used = Choice(f"{power.parcel}, {power.source}", power.parcels, power.makes / power.parcels, power.buildings)
+            busy = self.blueprint.power_busy
         return Branch(
             POWER, POWER, power.energy, used, busy, 0.0, 0, self.takes.get(POWER, {}),
             {item: step.energy * self.switch.energy_multiplier for item, step in self.plan.steps.items() if step.energy}, {}, {}, [],

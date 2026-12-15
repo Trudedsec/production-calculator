@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 from typing import Optional, Dict, List, Any
 
 from Core.errors import PROJECT, load_json, lookup, require_number
@@ -30,29 +29,19 @@ _NODE_OUTPUT_MULT_BY_TIER: Dict[int, int] = {
     row["techTier"]: row["value"] for row in _MULTIPLIERS["NodeOutput"]
 }
 
-# Share of the power buildings still use at each energy efficiency tier
 _ENERGY_MULT_BY_TIER: Dict[int, float] = {
     row["techTier"]: row["value"] for row in _MULTIPLIERS["EnergyEfficiency"]
 }
 
 
+# CALC_MATH: The share of power buildings still use at an energy efficiency tier.
 def energy_share(tier: Any) -> float:
-    """Share of the power buildings still use. Infinite keeps adding tiers after the last one listed."""
     if tier not in _ENERGY_MULT_BY_TIER and isinstance(tier, int) and tier > max(_ENERGY_MULT_BY_TIER):
         return round(0.96 ** tier, 2)
     return lookup(_ENERGY_MULT_BY_TIER, tier, "energy efficiency tier")
 
 
-@dataclass
-class UpgradeSettings:
-    connection_Tech: Optional[int] = None
-    edge_throughput: Optional[float] = None
-    energy_efficiency: Optional[float] = None
-    tech_tier: Optional[int] = None
-    extraction_tier: Optional[float] = None
-    nd_limit: Optional[int] = None
-    energy_multiplier: float = 1.0
-
+# INFO: Turns your upgrade tiers into link limits and power savings.
 class TechManager:
     def __init__(
         self,
@@ -73,42 +62,11 @@ class TechManager:
         else:
             self.nd_limit = None
 
-    def set_tech_settings(
-        self,
-        connection_Tech: str,
-        edge_throughput: float,
-        energy_efficiency: float,
-        tech_tier: int,
-        extraction_tier: float,
-    ) -> None:
-        self.connection_Tech = self.get_Connection_Tech_Stat(connection_Tech)
-        self.edge_throughput = self.get_edge_throughput_limit(edge_throughput)
-        self.energy_efficiency = energy_efficiency
-        self.node_output_tech = self.get_node_output_multiplier(tech_tier)
-        self.extraction_tier = extraction_tier
-        self.nd_limit = self.ND_Lim()
-
-    def get_tech_data(self) -> UpgradeSettings:
-        return UpgradeSettings(
-            connection_Tech=self.connection_Tech,
-            edge_throughput=self.edge_throughput,
-            energy_efficiency=self.energy_efficiency,
-            tech_tier=self.node_output_tech,
-            extraction_tier=self.extraction_tier,
-            nd_limit=self.nd_limit,
-            energy_multiplier=self.energy_multiplier,
-        )
-
     @property
     def energy_multiplier(self) -> float:
-        """Share of the power buildings still use (tier 5 is 0.82). No tier set means no upgrade."""
         return energy_share(self.energy_efficiency or 0)
 
     def ND_Lim(self) -> Optional[int]:
-        """Select ND limit from tech tier row and edge throughput column.
-        - self.node_output_tech is the *multiplier* key (e.g., 12)
-        - self.edge_throughput is the *limit value* (e.g., 32)
-        """
         if self.node_output_tech is None or self.edge_throughput is None:
             return None
 
@@ -117,9 +75,6 @@ class TechManager:
         return row[edge_idx]
 
     def get_edge_throughput_limit(self, throughput: Optional[Any]) -> Optional[int]:
-        """Accepts tier index (0..3), tier text ("Tier X"), or limit value (8,16,24,32).
-        Returns the canonical *limit value*.
-        """
         if throughput is None:
             return None
         if isinstance(throughput, str):
@@ -129,15 +84,13 @@ class TechManager:
         return lookup(_EDGE_LIMIT_THROUGHPUT_TO_VALUE, throughput, "edge throughput tier")
 
     def get_node_output_multiplier(self, tech_tier: Optional[int]) -> Optional[int]:
-        """Maps node output *tier* (0..5) to its multiplier (e.g., 12)."""
         if tech_tier is None:
             return None
         if tech_tier not in _NODE_OUTPUT_MULT_BY_TIER and tech_tier in _ND_LIMITS_BY_TECH:
-            return tech_tier  # already a multiplier
+            return tech_tier
         return lookup(_NODE_OUTPUT_MULT_BY_TIER, tech_tier, "node output tier")
 
     def get_Connection_Tech_Stat(self, connection_Tech):
-
         if connection_Tech is None:
             return None
         return int(require_number("Connection tech", connection_Tech, minimum=0))
@@ -149,6 +102,7 @@ def _tier_value(table: Dict[str, Any], tier_text: Optional[str], what: str) -> A
     return lookup(table, str(tier_text).strip().lower(), what)
 
 
+# INFO: The same, for tiers written as text like "Tier 3".
 class TechUpgrades(TechManager):
     def __init__(self, connection_Tech=None, edge_throughput=None, energy_efficiency=None, tech_tier=None, extraction_tier=None):
         edge_throughput = self.map_edge_throughput_tier(edge_throughput) if isinstance(edge_throughput, str) else edge_throughput

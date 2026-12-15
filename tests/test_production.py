@@ -17,7 +17,6 @@ def split(option):
     ("gears", (32, 0, 3)), ("gen1_chip", (32, 0, 3)), ("gen2_chip", (26, 0, 4)), ("gen5_chip", (8, 0, 7)),
 ])
 def test_links_decide_how_many_makers_fit(item, expected):
-    # Factory Empire: 3 links for a full parcel, 4 up to 26 slots ... 8 for only 2
     assert split(producer().Setup(item)) == expected
 
 
@@ -38,7 +37,6 @@ def test_extenders_add_links_in_infinite():
 def test_raw_materials_come_straight_from_a_hub():
     smelter = producer().Setup("iron_plates", 32, parcel="production")
     assert smelter.links == {"iron_plates": 1, "iron_ore": 1, "coal": 1}
-    # Without upgrades 8 fit through a link out of a factory. Hubs have no such limit.
     early = producer(tiers={"edge_throughput": 0, "node_output": 0}).Setup("iron_plates", 20)
     assert early.links == {"iron_plates": 3, "iron_ore": 1, "coal": 1}
 
@@ -57,14 +55,13 @@ def test_speed_raises_inputs_and_productivity_does_not():
 
 
 def test_defaults_use_your_beacons_and_fill_the_rest():
-    # One maker more needs another link out, and then fewer slots may be in use
     assert split(producer(prod_bec_qty=6).Setup("gears")) == (20, 6, 4)
     assert split(producer(prod_bec_qty=6).Setup("gears", beacon_type="Productivity")) == (21, 6, 3)
 
 
 def test_full_storage_slows_the_makers():
     pads = producer().Setup("white_science", 1, 0, last=True)
-    assert pads.output == 256  # one pad makes 400, the parcel holds 256
+    assert pads.output == 256
     assert pads.inputs["rocket_parts"] == pytest.approx(100 * 256 / 400)
 
 
@@ -76,9 +73,9 @@ def test_byproducts_only_count_when_they_are_linked():
 
 
 @pytest.mark.parametrize("needs, arrives, storage, pace", [
-    ((10,), (10,), 256, 1),       # exactly enough
-    ((10,), (4,), 256, 4 / 10),   # 4, 8, 12 ... two crafts every 5 ticks
-    ((10,), (4,), 10, 1 / 3),     # 4, 8, 10: full, so 2 never arrive
+    ((10,), (10,), 256, 1),
+    ((10,), (4,), 256, 4 / 10),
+    ((10,), (4,), 10, 1 / 3),
     ((10, 1), (4, 9), 256, 4 / 10),
 ])
 def test_makers_that_wait_for_their_inputs(needs, arrives, storage, pace):

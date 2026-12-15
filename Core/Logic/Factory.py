@@ -1,18 +1,16 @@
 from __future__ import annotations
 
-import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 import pandas as pd
 
-from Core.Data.power import POWER_SOURCES
 from Core.errors import InvalidInput, lookup
 from Core.Logic.FactorySim import FactoryRun, FactorySim
 from Core.Logic.Layout import Layout
-from Core.Logic.Nodes import TOLERANCE
-from Core.Logic.Optimizer import GOALS, Optimizer, Plan
+from Core.Logic.Optimizer import GOALS, Optimizer
+from Core.Logic.Plan import Plan
 from Core.Logic.Selector import Selector, Weights
 from Core.Logic.SupEng import SupEng
 
@@ -20,9 +18,9 @@ PRODUCT = "drone"
 RATE = 200.0
 
 
+# INFO: A finished plan with its layout and its simulation, shown as tables.
 @dataclass(frozen=True)
 class Blueprint:
-    """A plan, drawn out, with what it did when it was simulated."""
     plan: Plan
     layout: Layout
     run: FactoryRun
@@ -30,6 +28,14 @@ class Blueprint:
     @property
     def works(self) -> bool:
         return self.run.reached and self.plan.is_valid()
+
+    @property
+    def notes(self) -> list[str]:
+        return [*self.layout.notes, *(problem.message for problem in self.plan.problems)]
+
+    @property
+    def power_busy(self) -> float:
+        return min(1.0, self.run.power_used / self.plan.power.makes)
 
     def Summary(self) -> dict[str, object]:
         layout, run = self.layout, self.run
@@ -41,14 +47,13 @@ class Blueprint:
             "All together": layout.total_parcels,
             "Links": len(layout.wires),
             "Power": round(run.power_used),
-            "Raw per tick": round(sum(run.raw.values())),
+            "Raw per tick": round(run.raw_used),
             "First one at tick": run.first_output,
             "Warm-up in ticks": None if run.warm_up is None else round(run.warm_up),
             "Works": "yes" if self.works else "no, short of " + ", ".join(run.held_back_by or ["raw materials"]),
         }
 
     def Parcels(self) -> pd.DataFrame:
-        """What to put in the parcels of every item. `Busy` is from the simulation."""
         rows = []
         for item, step in self.plan.steps.items():
             option = step.option
@@ -58,19 +63,16 @@ class Blueprint:
             ))
         power = self.plan.power
         if power.parcels:
-            source = POWER_SOURCES[self.layout.switch.mode.name][power.source]
-            busy = min(1.0, self.run.power_used / (power.parcels * power.buildings * source.energy))
             links = max(self.layout.connections(name) for name in self.layout.power)
             rows.append((
                 f"{power.source} power", round(power.energy, 2), power.parcels, power.parcel, power.buildings, 0,
-                "-", 0, links, f"{busy:.0%}",
+                "-", 0, links, f"{self.power_busy:.0%}",
             ))
         return pd.DataFrame(rows, columns=[
             "Item", "Per tick", "Parcels", "Parcel", "Makers", "Beacons", "Beacon type", "Extenders", "Links", "Busy",
         ])
 
     def Supply(self) -> pd.DataFrame:
-        """What the hubs or Sources have to bring in."""
         return pd.DataFrame(
             [
                 (item, round(option.needed, 2), option.count, f"{option.kind} level {option.level}", option.rate)
@@ -80,7 +82,6 @@ class Blueprint:
         )
 
     def Nodes(self) -> pd.DataFrame:
-        """How every item gets from the parcels that make it to the ones that use it."""
         layout = self.layout
         kinds: defaultdict[str, Counter[str]] = defaultdict(Counter)
         for name, node in layout.nodes.items():
@@ -94,7 +95,8 @@ class Blueprint:
 
         def listed(names: set[str]) -> str:
             counts = Counter(
-                name.rsplit(" ", 1)[0] if name in layout.parcels or name in layout.power else name for name in names
+                name.rsplit(" ", 1)[0] if name in layout.parcels or name in layout.power else name
+                for name in sorted(names)
             )
             return ", ".join(name if name in names else f"{count} {name}" for name, count in counts.most_common())
 
@@ -111,12 +113,10 @@ class Blueprint:
         )
 
     def Links(self, item: str | None = None) -> pd.DataFrame:
-        """Every single link, or only the ones that carry `item`."""
         wires = [wire for wire in self.layout.wires if item in (None, wire.item)]
         return pd.DataFrame([(wire.item, wire.source, wire.target) for wire in wires], columns=["Item", "From", "To"])
 
     def Options(self, item: str) -> pd.DataFrame:
-        """What the plan uses for this item, and the best of every other kind of parcel or level."""
         if item in self.plan.supply:
             used = self.plan.supply[item]
             return pd.DataFrame(
@@ -136,45 +136,34 @@ class Blueprint:
             rows.append((
                 name, option.parcel, option.buildings, option.beacons, option.beacon_type or "-", option.connections,
                 round(option.output, 2), round(option.energy, 1), round(sum(option.inputs.values()), 2),
-                step.parcels if option is step.option else max(1, math.ceil(step.needed / option.output - TOLERANCE)),
+                step.parcels if option is step.option else option.parcels_for(step.needed),
             ))
         return pd.DataFrame(rows, columns=[
             item, "Parcel", "Makers", "Beacons", "Beacon type", "Links", "Makes", "Power", "Takes", "Parcels needed",
         ])
 
 
+# INFO: The whole calculator, from the product you pick to 3 tested plans.
 class Factory:
-    """The whole calculator. The switch says what it may use, the rest is worked out.
-
-    Every plan is drawn out and simulated before you get it. If it falls short, the
-    next try gives more room to what held it back, and plans for what the parcels
-    really took. A satellite maker for one takes all it can get, needed or not.
-    """
     TRIES = 8
-    MORE = 1.15     # extra room for whatever held the factory back
-    BIGGEST = 5000  # parcels. One try with this many takes about a minute.
-    # What each of the 3 plans has to be the best at, in the finished factory
+    MORE = 1.15
+    BIGGEST = 5000
     BEST_AT: Mapping[str, Callable[[Blueprint], float]] = {
         "Fewest parcels": lambda blueprint: blueprint.layout.total_parcels,
         "Least power": lambda blueprint: blueprint.run.power_used,
-        "Least raw": lambda blueprint: sum(blueprint.run.raw.values()),
+        "Least raw": lambda blueprint: blueprint.run.raw_used,
     }
-    STRICTER = (0.3, 0.1)  # how much a parcel still counts when a plan loses at its own goal
+    STRICTER = (0.3, 0.1)
 
     def __init__(self, switch: Selector | None = None):
         self.switch = switch or Selector()
         self.optimizer = Optimizer(self.switch)
 
+    # INFO: Builds the 3 plans and makes sure each one is the best at its own goal.
     def Projected(
         self, product: str = PRODUCT, rate: float = RATE, supply_limits: Mapping[str, float] | None = None,
         done: Callable[[str, Blueprint], object] = lambda goal, blueprint: None,
     ) -> dict[str, Blueprint]:
-        """3 ways to build it, each the best of the 3 at its own goal.
-
-        One that loses tries again and cares less about parcels. If it can't win, it
-        takes over the plan that does, so two goals can end up with the same plan.
-        `done` is called with every plan that's ready, because a big one can take a minute.
-        """
         plans = {}
         for goal, weights in GOALS.items():
             plans[goal] = self.Build(product, rate, weights, supply_limits)
@@ -193,24 +182,22 @@ class Factory:
         return winners
 
     def _winner(self, goal: str, plans: Mapping[str, Blueprint]) -> Blueprint:
-        """The best of these at the goal. A factory that works beats one that doesn't, and a tie goes to its own plan."""
         own = plans.get(goal)
         return min(plans.values(), key=lambda plan: (not plan.works, self.BEST_AT[goal](plan), plan is not own))
 
     @staticmethod
     def Same(blueprints: Mapping[str, Blueprint]) -> list[str]:
-        """Says which goals ended up with the same plan."""
         goals: defaultdict[int, list[str]] = defaultdict(list)
         for goal, blueprint in blueprints.items():
             goals[id(blueprint)].append(goal)
         return [f"{' and '.join(same)} are the same plan here: it's the best at both." if len(same) == 2
                 else "One plan is the best at everything here." for same in goals.values() if len(same) > 1]
 
+    # INFO: Plans and simulates one factory, and gives more room to what ran short.
     def Build(
         self, product: str = PRODUCT, rate: float = RATE, weights: Weights | None = None,
         supply_limits: Mapping[str, float] | None = None,
     ) -> Blueprint:
-        """One factory. Without weights it uses the ones from the switch."""
         boost: dict[str, float] = {}
         at_least: dict[str, float] = {}
         best: Blueprint | None = None
@@ -237,5 +224,4 @@ class Factory:
 
     @staticmethod
     def Compare(blueprints: Mapping[str, Blueprint]) -> pd.DataFrame:
-        """The options next to each other."""
         return pd.DataFrame({name: blueprint.Summary() for name, blueprint in blueprints.items()})

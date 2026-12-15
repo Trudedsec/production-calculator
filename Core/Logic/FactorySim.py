@@ -4,64 +4,60 @@ import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from Core.Data.power import COAL_PLANT, FREE_ENERGY, SOLAR_ARRAY
+from Core.Data.power import COAL, COAL_ASH, COAL_PLANT, FREE_ENERGY, OWN_POWER, POWER, SOLAR_ARRAY
 from Core.Data.supply import SUPPLY_STORAGE
 from Core.errors import require_whole
 from Core.Logic.Layout import Layout
-from Core.Logic.Optimizer import COAL, COAL_ASH, POWER
 from Core.Logic.ProdEng import ProdEng
 from Core.Logic.Tick import UNLIMITED, Network, Wire, Work, make, power
 
 
 @dataclass(frozen=True)
 class StepRun:
-    """What all parcels of one item did together, per tick once the factory settled."""
     item: str
     made: float
-    needed: float   # what the plan asked of them
-    uptime: float   # share of what the parcels could make, 0 to 1
+    needed: float
+    uptime: float
 
 
 @dataclass(frozen=True)
 class FactoryRun:
-    """What a simulated factory did. Rates are the average per tick once it settled."""
     product: str
     target: float
     output: float
-    first_output: int | None    # tick the first one left the factory, None if none did
-    warm_up: float | None       # ticks of output you miss at the start
+    first_output: int | None
+    warm_up: float | None
     ticks: int
     raw: dict[str, float]
     power_used: float
-    power_share: float          # on average, 1 is full speed
+    power_share: float
     steps: dict[str, StepRun]
-    held_back_by: list[str]     # what to add more of, empty when it reaches the target
-    history: list[float] = field(repr=False)  # what left the factory in every tick
+    held_back_by: list[str]
+    history: list[float] = field(repr=False)
 
     @property
     def share(self) -> float:
-        """Output next to what the plan promised. 1 is right on target."""
         return self.output / self.target
+
+    @property
+    def raw_used(self) -> float:
+        return sum(self.raw.values())
 
     @property
     def reached(self) -> bool:
         return self.share >= FactorySim.CLOSE_ENOUGH
 
 
+# INFO: Runs the whole factory tick by tick until its output settles.
 class FactorySim:
-    """Runs a whole layout tick by tick, starting empty. The rules are in Tick.py.
-
-    quirks: copy what looks like mistakes in the game as well (see Tick.make).
-            On by default, because that is what the game does today.
-    """
     CLOSE_ENOUGH = 0.995
-    BUSY = 0.995          # parcels that work this much of the time can't make more
-    SHORTEST = 1000       # ticks before it looks at the result
-    LONGEST = 32000       # only a factory that takes thousands of ticks to fill up gets this far
-    SAME = 0.002          # two results this close are the same. On target they can be further apart.
+    BUSY = 0.995
+    SHORTEST = 1000
+    LONGEST = 32000
+    SAME = 0.002
     SAME_ON_TARGET = 0.02
-    LOOK = 7              # ticks between looks at what the parcels wait for
-    A_LOT = 0.2           # share of the waiting that makes an input worth looking into
+    LOOK = 7
+    A_LOT = 0.2
 
     def __init__(self, layout: Layout, quirks: bool = True):
         self.layout = layout
@@ -87,7 +83,7 @@ class FactorySim:
                 kind.storage, makes_energy=COAL_PLANT.energy,
             )
             storage[name] = kind.storage
-        if layout.plan.power.source == "own":
+        if layout.plan.power.source == OWN_POWER:
             self.free = UNLIMITED
         storage[layout.exit] = UNLIMITED
         for name, source in layout.supply.items():
@@ -101,7 +97,7 @@ class FactorySim:
         self.networks = {item: Network(item, links, storage) for item, links in wires.items()}
 
         self.tick = 0
-        self.demand = self.coal_power = 0.0  # what the parcels asked for and could make last tick
+        self.demand = self.coal_power = 0.0
         self.power_share = 1.0
         self.history: list[float] = []
         self.demands: list[float] = []
@@ -109,7 +105,6 @@ class FactorySim:
         self._start_counting()
 
     def Tick(self) -> float:
-        """One tick. Returns what left the factory."""
         stocks, made_so_far = self.stocks, self.made
         coal_share, self.power_share = power(self.demand, self.coal_power, self.free)
         demand = coal_power = 0.0
@@ -149,7 +144,6 @@ class FactorySim:
         return out
 
     def Run(self, ticks: int | None = None) -> FactoryRun:
-        """Run until the output settles, or for exactly this many ticks. Only the last part counts."""
         if ticks is not None:
             ticks = require_whole("Ticks", ticks, minimum=2)
             self._advance(ticks // 2)
@@ -178,14 +172,12 @@ class FactorySim:
             self.Tick()
 
     def _start_counting(self) -> None:
-        self.made: dict[str, float] = dict.fromkeys(self.works, 0.0)  # by parcel
+        self.made: dict[str, float] = dict.fromkeys(self.works, 0.0)
         self.raw: dict[str, float] = dict.fromkeys(self.layout.supply, 0.0)
         self.looks = 0
-        # item -> the input it waits for -> how many of its parcels stood still, over all looks
         self.waits: dict[str, defaultdict[str, float]] = {item: defaultdict(float) for item in self.layout.plan.steps}
 
     def _look(self) -> None:
-        """Count the parcels that stand still, by the input they are waiting for."""
         self.looks += 1
         for name in self.layout.parcels:
             work, stock = self.works[name], self.stocks[name]
@@ -195,7 +187,6 @@ class FactorySim:
                     self.waits[work.item][item] += 1 - math.floor(crafts) / work.count
 
     def _average(self, window: int) -> float:
-        """Product per tick. When it comes in bursts, only whole ones count."""
         history = self.history
         start = len(history) - window
         starts = [tick for tick in range(max(start, 1), len(history)) if history[tick] > 0 and history[tick - 1] <= 0]
@@ -231,8 +222,8 @@ class FactorySim:
             history=self.history,
         )
 
+    # INFO: Follows what the product waits for, down to what runs short.
     def _bottlenecks(self, steps: dict[str, StepRun], raw: dict[str, float], power_share: float) -> list[str]:
-        """Follow what the product waits for, down to what can't give any more."""
         supply = self.layout.plan.supply
         empty = {item for item, used in raw.items() if used >= supply[item].rate * self.BUSY}
         if power_share < self.BUSY:
@@ -254,10 +245,9 @@ class FactorySim:
                     if name not in trail:
                         trail.append(name)
                 else:
-                    found.append(item)  # there is enough of it, the links just don't bring it
+                    found.append(item)
         return list(dict.fromkeys(found))
 
     def _waiting(self, step: StepRun) -> bool:
-        """Do these parcels stand still because something doesn't arrive? If not, their storage is full."""
         lost = sum(self.waits[step.item].values()) / (self.looks * self.layout.plan.steps[step.item].parcels)
         return lost >= (1 - step.uptime) / 2

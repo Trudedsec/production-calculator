@@ -47,7 +47,6 @@ def test_every_goal_is_the_best_at_its_own_thing(mode):
 
 
 def test_ingredients_out_of_parcels_that_mostly_wait_count_for_what_they_cost():
-    # Their beacons never stop, so saving 300 power on the last step made everything before it cost 800 more
     plans = OPTIMIZERS["infinite"].Projected("white_science", 250)
     assert plans["Least power"].energy < 3700
     assert plans["Least power"].energy < plans["Fewest parcels"].energy
@@ -61,11 +60,11 @@ def test_no_single_swap_makes_the_plan_cheaper(mode, product, rate):
     weights = GOALS["Least power"]
     order = best.breakdown.products_first(product)
     options = {item: best.producer.Setups(item, last=item == product) for item in order if item not in best.switch.supply}
-    priced, raw = best._price(order, options, dict.fromkeys(order, 1.0), weights)
-    draft = best._swap(product, rate, order, priced, raw)
-    for item, entries in priced.items():
+    case = best._price(product, rate, order, options, dict.fromkeys(order, 1.0), weights)
+    draft = best._swap(case)
+    for item, entries in case.priced.items():
         for entry in entries:
-            other = best._settle(product, rate, order, priced, raw, {**draft.picked, item: entry})
+            other = best._settle(case, {**draft.picked, item: entry})
             assert other.cost >= draft.cost - 1e-5, item
 
 
@@ -85,13 +84,11 @@ def test_supply_limit_moves_the_plan_to_lower_inputs():
 def test_impossible_supply_is_reported_not_hidden():
     plan = OPTIMIZERS["empire"].plan("gears", 100, {"iron_ore": 1})
     assert [(p.kind, p.resource) for p in plan.problems] == [("supply", "iron_ore")]
-    # A Source gives what its rank gives, and there is only one
     plan = optimizer("infinite", tiers={"supply": 0}).plan("gears", 1000)
     assert ("supply", "iron_ore") in [(p.kind, p.resource) for p in plan.problems]
 
 
 def test_a_hub_only_lets_so_many_items_in():
-    # Rocket parts take 10 raw materials, and the product needs a way out too
     plan = optimizer(tiers={"hub_ports": 3}).plan("rocket_parts", 1)
     assert [(p.kind, p.needed, p.available) for p in plan.problems] == [("ports", 11, 10)]
     assert optimizer(tiers={"hub_ports": 4}).plan("rocket_parts", 1).is_valid()
@@ -101,7 +98,7 @@ def test_power_is_part_of_the_plan():
     plan = OPTIMIZERS["empire"].plan("drone", 200)
     share = OPTIMIZERS["empire"].switch.energy_multiplier
     assert plan.energy == pytest.approx(share * sum(step.energy for step in plan.steps.values()), rel=1e-3)
-    assert plan.power.coal == pytest.approx(plan.energy / 32)  # 0.5 coal makes 16 power
+    assert plan.power.coal == pytest.approx(plan.energy / 32)
     assert plan.power.parcels * plan.power.buildings * 16 >= plan.energy * 1.05 - 16
     assert plan.parcels == sum(step.parcels for step in plan.steps.values()) + plan.power.parcels
 
@@ -134,7 +131,7 @@ def test_headroom_goes_to_everything_but_the_product():
 
 def test_boost_and_at_least_ask_for_more():
     plain, more = (OPTIMIZERS["empire"].plan("gears", 100, boost=boost) for boost in (None, {"iron_plates": 1.5}))
-    for plan, boost in ((plain, 1), (more, 1.5)):  # on top of 5% headroom
+    for plan, boost in ((plain, 1), (more, 1.5)):
         plates = plan.steps["iron_plates"]
         assert plates.output >= plates.needed * 1.05 * boost - 1e-6
     assert more.steps["iron_plates"].spare > plain.steps["iron_plates"].spare

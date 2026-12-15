@@ -130,7 +130,6 @@ const icon = item => DATA.icons[item]
 const ARROW = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l5 4-5 4z"/></svg>';
 const plan = () => DATA.plans[state.plan];
 
-// What you ticked off, kept by the browser. A private window may not allow it, then it lasts until you close the page.
 const KEY = `factory-tree|${DATA.mode}|${DATA.product}|${DATA.rate}`;
 let built = {};
 try { built = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
@@ -162,7 +161,6 @@ const COLUMNS = [
   ["busy", "Busy", branch => branch.busy ?? 0],
 ];
 
-// Every place in the tree that is open. A path is the items from the top down to that place.
 function rows() {
   const items = plan().items;
   if (state.view === "list") {

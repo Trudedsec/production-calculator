@@ -6,7 +6,6 @@ from Core.Data.upgrades import energy_share
 from Core.errors import InvalidInput, UnknownOption
 
 
-# Read from the game. It multiplies by 0.96 for every tier and rounds to 2 decimals.
 @pytest.mark.parametrize("tier, share", [
     *enumerate([1, .96, .92, .88, .85, .82, .78, .75, .72, .69, .66]), (15, .54), (20, .44), (30, .29),
 ])
@@ -27,7 +26,6 @@ def test_parcel_energy():
     assert (COAL_PLANT.parcel_energy(production), COAL_PLANT.parcel_energy(foundry), SOLAR_ARRAY.parcel_energy(foundry)) == (512, 1024, 1024)
 
 
-# Read from the game's own reactor function
 @pytest.mark.parametrize("layout, energy, fuel", [
     ((1, 3, 22), 7926, 0.5), ((4, 3, 13), 58909, 9.19), ((8, 3, 15), 256257, 39.4),
     ((21, 3, 2), 1700944, 298.97), ((1, 0, 31), 1715, 0.5), ((4, 3, 0), 0, 9.19),

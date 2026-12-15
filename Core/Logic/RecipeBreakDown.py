@@ -1,18 +1,20 @@
 from __future__ import annotations
 
 import graphlib
-import os
+from collections import defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 from graphlib import TopologicalSorter
+from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, Set
-from collections import Counter, defaultdict
+
 import pandas as pd
 
 from Core.Data import Production_Chain, EXTRACTED_RESOURCES
 from Core.Data.recipes import ingredients_of
-from Core.errors import CycleError, require_number
+from Core.errors import TEMP, CycleError, require_number
+
 
 @dataclass(frozen=True)
 class TreeEdge:
@@ -22,24 +24,17 @@ class TreeEdge:
     level: int
 
 
-class BreakdownBase:
-    def __init__(self, production_chain: "Production_Chain", target_recipe=None):
+# INFO: Breaks a product down into everything it takes to make it.
+class BreakdownEngine:
+    def __init__(self, production_chain: Production_Chain):
         self.production_chain = production_chain
-        self.target_recipe = target_recipe
-        self.EXTRACTED_RESOURCES = set(EXTRACTED_RESOURCES)
 
-
-    
-    @lru_cache(maxsize=None)
     def is_raw(self, item: str) -> bool:
-        return item in self.EXTRACTED_RESOURCES
-
-class BreakdownEngine(BreakdownBase):
+        return item in EXTRACTED_RESOURCES
 
     def raw_requirements(self, product: str, amount: float) -> Dict[str, float]:
         amount = require_number("Amount", amount, above=0)
-        per_unit = self.per_unit_raw(product)
-        return {k: v * amount for k, v in per_unit.items()}
+        return {k: v * amount for k, v in self.per_unit_totals(product).items() if self.is_raw(k)}
 
     def tree_breakdown(self, product: str, amount: float) -> List[TreeEdge]:
         amount = require_number("Amount", amount, above=0)
@@ -50,7 +45,6 @@ class BreakdownEngine(BreakdownBase):
         ]
 
     def total_requirements(self, product: str, amount: float) -> Dict[str, float]:
-        """Every item, crafted and raw, with shared ingredients added together."""
         amount = require_number("Amount", amount, above=0)
         per_unit = self.per_unit_totals(product)
         return {k: v * amount for k, v in per_unit.items()}
@@ -59,7 +53,6 @@ class BreakdownEngine(BreakdownBase):
     def per_unit_totals(self, product: str) -> Dict[str, float]:
         totals: Dict[str, float] = defaultdict(float, {product: 1.0})
 
-        # An item is only expanded once everything that uses it has been added up
         for item in self.products_first(product):
             if self.is_raw(item):
                 continue
@@ -88,19 +81,11 @@ class BreakdownEngine(BreakdownBase):
         return order[::-1]
 
     @lru_cache(maxsize=None)
-    def per_unit_raw(self, product: str) -> Dict[str, float]:
-        if self.is_raw(product):
-            return {product: 1.0}
-        raw_counter: Counter[str] = Counter()
-        self._accumulate_raw_per_unit(product, 1.0, raw_counter, visited=set(), level=0)
-        return dict(raw_counter)
-
-    @lru_cache(maxsize=None)
     def per_unit_tree(self, product: str) -> List[TreeEdge]:
         edges: List[TreeEdge] = []
         self._accumulate_tree_per_unit(product, 1.0, edges, visited=set(), level=0)
         return edges
-    
+
     @staticmethod
     @contextmanager
     def _visiting(product: str, visited: Set[str], level: int) -> Iterator[None]:
@@ -111,28 +96,6 @@ class BreakdownEngine(BreakdownBase):
             yield
         finally:
             visited.remove(product)
-
-    def _accumulate_raw_per_unit(
-        self,
-        product: str,
-        amount_out: float,
-        raw_counter: Counter,
-        visited: Set[str],
-        level: int,
-    ):
-        recipe = self.production_chain.get_recipe(product)
-        batches = amount_out / recipe.get("output", 1)
-
-        with self._visiting(product, visited, level):
-            for ingredient, qty in ingredients_of(recipe).items():
-                need = qty * batches
-
-                if self.is_raw(ingredient):
-                    raw_counter[ingredient] += need
-                else:
-                    self._accumulate_raw_per_unit(
-                        ingredient, need, raw_counter, visited, level + 1
-                    )
 
     def _accumulate_tree_per_unit(
         self,
@@ -157,51 +120,35 @@ class BreakdownEngine(BreakdownBase):
 
 
 def df_raw_from_dict(raws: Dict[str, float]) -> pd.DataFrame:
-        df = pd.DataFrame(
-            [(k, v) for k, v in raws.items()],
-            columns=["Ingredient", "Quantity"]
-        )
-        return df.sort_values("Quantity", ascending=False).reset_index(drop=True)
+    df = pd.DataFrame(list(raws.items()), columns=["Ingredient", "Quantity"])
+    return df.sort_values("Quantity", ascending=False).reset_index(drop=True)
 
-def df_tree_from_edges(edges: Iterable[TreeEdge], include_source=True) -> pd.DataFrame:
-        rows = []
-        for e in edges:
-            rows.append((
-                e.product if include_source else None,
-                e.ingredient,
-                e.qty_per_1,
-                "Raw Material" if e.ingredient in EXTRACTED_RESOURCES else "Crafted",
-                e.level,
-            ))
-        cols = ["Source Product", "Ingredient", "Amount", "Type", "Level"]
-        df = pd.DataFrame(rows, columns=cols)
-        return df
 
+def df_tree_from_edges(edges: Iterable[TreeEdge]) -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            (e.product, e.ingredient, e.qty_per_1, "Raw Material" if e.ingredient in EXTRACTED_RESOURCES else "Crafted", e.level)
+            for e in edges
+        ],
+        columns=["Source Product", "Ingredient", "Amount", "Type", "Level"],
+    )
+
+
+# INFO: Gives the breakdown as tables.
 class BreakdownManager:
-    def __init__(self, production_chain: "Production_Chain", target_recipe=None, temp_dir: str | None = None):
-        self.engine = BreakdownEngine(production_chain, target_recipe)
-        self.temp_dir = temp_dir or os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "resources", "Temp")
-        )
-        os.makedirs(self.temp_dir, exist_ok=True)
-        self.data_storage: Dict[str, pd.DataFrame] = {}
-
-    @lru_cache(maxsize=None)
-    def Verify(self, product: str) -> bool:
-        return self.engine.is_raw(product)
+    def __init__(self, production_chain: Production_Chain, temp_dir: str | Path = TEMP):
+        self.engine = BreakdownEngine(production_chain)
+        self.temp_dir = Path(temp_dir)
+        self.temp_dir.mkdir(parents=True, exist_ok=True)
 
     def get_BrkDwn_Raw(self, product: str, amount: float, save: bool = False) -> pd.DataFrame:
-        raw_dict = self.engine.raw_requirements(product, amount)
-        df = df_raw_from_dict(raw_dict)
-        self.data_storage[f"{product}_raw"] = df
+        df = df_raw_from_dict(self.engine.raw_requirements(product, amount))
         if save:
-            df.to_parquet(os.path.join(self.temp_dir, f"{product}_raw.parquet"))
+            df.to_parquet(self.temp_dir / f"{product}_raw.parquet")
         return df
 
     def get_Prod_BrkDwn(self, product: str, amount: float, save: bool = False) -> pd.DataFrame:
-        edges = self.engine.tree_breakdown(product, amount)
-        df = df_tree_from_edges(edges, include_source=True)
-        self.data_storage[f"{product}_producer"] = df
+        df = df_tree_from_edges(self.engine.tree_breakdown(product, amount))
         if save:
-            df.to_parquet(os.path.join(self.temp_dir, f"{product}_producer.parquet"))
+            df.to_parquet(self.temp_dir / f"{product}_producer.parquet")
         return df

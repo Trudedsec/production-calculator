@@ -14,19 +14,18 @@ from Core.Logic.Tick import Work, make
 
 @dataclass(frozen=True)
 class Run:
-    """What a simulated parcel did. Rates are the average per tick once it settled."""
     output: float
     inputs: dict[str, float]
-    uptime: float  # share of the parcel's full output, 0 to 1
-    first_output: int | None  # tick the first output was made, None if it never was
-    held_back_by: str | None  # the short ingredient, "power", "output", or None at full speed
-    history: list[float]  # output made in every tick
+    uptime: float
+    first_output: int | None
+    held_back_by: str | None
+    history: list[float]
 
 
+# INFO: Finds every parcel worth building for an item.
 class ProdEng:
     REQUIRED = Producer.REQUIRED
 
-    # Projected() skips setups that make less than this share of the best one
     MIN_SHARE = 0.5
 
     def __init__(self, config: dict):
@@ -35,11 +34,6 @@ class ProdEng:
         self._setups: dict[tuple, list[ParcelOption]] = {}
 
     def Setups(self, item: str, last: bool = False, byproducts: bool = False) -> list[ParcelOption]:
-        """Every parcel worth building. Given to the Optimizer to choose from.
-
-        For every parcel type, beacon count and number of links, only the fullest
-        one is kept: with fewer makers the same parcel just makes less.
-        """
         key = item, last, byproducts
         if key not in self._setups:
             self._setups[key] = self._find(item, last, byproducts)
@@ -49,7 +43,7 @@ class ProdEng:
         producer = self.producer
         job = producer.Prepare(item, last, byproducts)
         found: list[ParcelOption] = []
-        reasons: dict[str, str] = {}  # why not, by parcel
+        reasons: dict[str, str] = {}
         for parcel in producer.parcels.values():
             for kind, one_beacon in {None: 0.0, **producer.bonus}.items():
                 for beacons in range(1, parcel.slots) if kind else (0,):
@@ -75,10 +69,7 @@ class ProdEng:
         return found
 
     def Trim(self, option: ParcelOption, output: float, last: bool = False) -> ParcelOption:
-        """The same parcel with only as many makers as it takes to reach `output`."""
-        each = self.producer.chain.get_recipe(option.recipe)["output"]
-        if option.beacon_type:
-            each *= 1 + self.producer.bonus[option.beacon_type] * option.beacons
+        each = self.producer.chain.get_recipe(option.recipe)["output"] * (1 + self._bonus(option))
         makers = max(1, math.ceil(output / each - TOLERANCE))
         if makers >= option.buildings:
             return option
@@ -87,28 +78,26 @@ class ProdEng:
             last, bool(option.byproducts),
         )
 
+    def _bonus(self, option: ParcelOption) -> float:
+        return self.producer.bonus[option.beacon_type] * option.beacons if option.beacon_type else 0.0
+
     def Projected(self, item: str) -> dict[str, ParcelOption]:
-        """3 ways to build it. One setup can win more than one of them."""
         setups = self.Setups(item)
         best = max(option.output for option in setups)
         strong = [option for option in setups if option.output >= best * self.MIN_SHARE]
-
-        def power(option):
-            return round(option.energy / option.output, 6)
 
         def materials(option):
             return round(sum(option.inputs.values()) / option.output, 6)
 
         return {
-            "Most output": min(strong, key=lambda o: (-o.output, power(o))),
-            "Least power": min(strong, key=lambda o: (power(o), -o.output)),
-            "Least input": min(strong, key=lambda o: (materials(o), power(o))),
+            "Most output": min(strong, key=lambda o: (-o.output, o.energy_each)),
+            "Least power": min(strong, key=lambda o: (o.energy_each, -o.output)),
+            "Least input": min(strong, key=lambda o: (materials(o), o.energy_each)),
         }
 
     def Work(self, option: ParcelOption) -> Work:
-        """The parcel's buildings, ready to simulate."""
         recipe = self.producer.chain.get_recipe(option.recipe)
-        bonus = self.producer.bonus[option.beacon_type] * option.beacons if option.beacon_type else 0.0
+        bonus = self._bonus(option)
         return Work(
             item=option.recipe,
             count=option.buildings,
@@ -121,6 +110,7 @@ class ProdEng:
             beacon_energy=option.beacons * self.producer.bec_energy,
         )
 
+    # INFO: Runs one parcel from empty and shows what holds it back.
     def Sim(
         self,
         option: ParcelOption,
@@ -130,13 +120,6 @@ class ProdEng:
         ticks: int = 2000,
         quirks: bool = False,
     ) -> Run:
-        """Run one parcel from empty. FactorySim runs a whole factory.
-
-        supply: what arrives of each input per tick. Anything not listed arrives as fast as its links allow.
-        take:   most output that leaves per tick. None is as fast as its links allow.
-        power:  share of the power demand the factory can cover, 0 to 1.
-        quirks: copy what looks like mistakes in the game as well (see Tick.make).
-        """
         item = option.recipe
         work = self.Work(option)
         ticks = require_whole("Ticks", ticks, minimum=2)
@@ -144,7 +127,7 @@ class ProdEng:
         if power > 1:
             raise InvalidInput(f"Power is a share from 0 to 1, got {power:g}.")
         if work.energy == 0:
-            power = 1.0  # smelters and kilns don't use power
+            power = 1.0
 
         job = self.producer.Prepare(item)
         arrives = {name: option.links.get(name, 1) * link for name, _, link in job.inputs}
@@ -170,12 +153,11 @@ class ProdEng:
                 if quirks:
                     stock[name] = max(stock[name], 0.0)
 
-        settled = ticks // 2  # the first half is for filling up
+        settled = ticks // 2
         output = sum(history[settled:]) / (ticks - settled)
         crafts = sum(used[settled:]) / (ticks - settled)
         inputs = {name: qty * crafts * (power if quirks else 1) for name, qty in work.inputs}
 
-        # What every limit allows, next to what the makers could do with this much power
         full = work.count * work.outputs[0][1] * work.production * power
         shares = {
             name: arrives[name] / (work.count * qty * work.speed * power) if power else math.inf
@@ -199,10 +181,9 @@ class ProdEng:
         )
 
     def producers_needed(self) -> dict[str, dict[str, int]]:
-        """Parcels each projected option takes for every item in df_prod."""
         return {
             item: {
-                name: math.ceil(require_number(f"Quantity of '{item}'", qty, above=0) / option.output - TOLERANCE)
+                name: option.parcels_for(require_number(f"Quantity of '{item}'", qty, above=0))
                 for name, option in self.Projected(item).items()
             }
             for item, qty in self.Resource_List

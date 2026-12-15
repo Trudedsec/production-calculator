@@ -15,14 +15,12 @@ from Core.Logic.Selector import Selector
 from Core.Logic.SupEng import SupplyOption
 from Core.Logic.Tick import Wire
 
-# Three factories, run for 400 ticks by the functions of Incremental Factory 9.0.1 itself
 GAME_RUNS = json.loads((Path(__file__).parent / "game_runs.json").read_text(encoding="utf-8"))
 FACTORIES = {mode: Factory(Selector(mode)) for mode in ("empire", "infinite")}
 SCIENCE = ["red_science", "green_science", "blue_science", "purple_science", "yellow_science"]
 
 
 def rebuild(saved):
-    """The saved factory, as far as the simulator needs it."""
     power = saved["power"]
     return SimpleNamespace(
         switch=Selector(saved["mode"], **saved["how"]),
@@ -49,7 +47,6 @@ def test_the_simulator_does_what_the_game_does(saved):
         assert {item: sim.stocks[name].get(item, 0.0) for item in stock} == pytest.approx(stock, abs=1e-6)
 
 
-# ---------------------------------------------------------------- the goal
 @pytest.mark.parametrize("mode", FACTORIES)
 def test_200_drones(mode):
     plans = FACTORIES[mode].Projected()
@@ -60,7 +57,6 @@ def test_200_drones(mode):
         assert blueprint.run.power_share > 0.99
 
 
-# Each of these had a plan that lost at its own goal before: to a few beacons, to its nodes or to its parcels
 @pytest.mark.parametrize("mode, product, rate", [
     ("empire", "drone", 200), ("empire", "oxygen", 200), ("infinite", "gen4_chip", 10), ("infinite", "hg_copper_ore", 200),
 ])
@@ -95,7 +91,6 @@ def test_white_science_needs_infinite():
         FACTORIES["empire"].Build("white_science", 200)
 
 
-# ---------------------------------------------------------------- finding out what is wrong
 def layout(product="gears", rate=200.0, parcels=None):
     switch = Selector("empire")
     plan = Optimizer(switch).plan(product, rate)
@@ -135,7 +130,6 @@ def test_too_little_power_is_found():
 
 
 def test_falling_short_leads_to_another_try():
-    # Without headroom the plan is just enough on paper, and short in practice
     tight = Factory(Selector("infinite", headroom=0))
     first = FactorySim(Layout(tight.optimizer.plan("gen4_chip", 200, weights=GOALS["Least power"]), tight.switch)).Run()
     assert not first.reached
@@ -145,10 +139,9 @@ def test_falling_short_leads_to_another_try():
 def test_a_fixed_number_of_ticks():
     run = FactorySim(layout()).Run(100)
     assert (run.ticks, len(run.history)) == (100, 100)
-    assert run.first_output == 3  # plates, gears, then out
+    assert run.first_output == 3
 
 
-# ---------------------------------------------------------------- what you get to see
 def test_tables():
     blueprint = FACTORIES["infinite"].Build("yellow_science", 100)
     parcels = blueprint.Parcels().set_index("Item")

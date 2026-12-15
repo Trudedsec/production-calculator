@@ -29,7 +29,6 @@ def test_every_option_works_and_the_sim_agrees(mode, item):
     for option in options.values():
         assert option.output >= best / 2
         assert option.fits
-        # Given exactly what the plan says it needs, it makes what the plan says
         run = engine.Sim(option, option.inputs)
         assert run.output == pytest.approx(option.output, rel=0.01, abs=0.01)
 
@@ -59,7 +58,6 @@ def test_short_input_cuts_output_by_the_same_share(engine, kind):
 
 def test_big_recipes_wait_for_a_full_batch(engine):
     run = engine.Sim(engine.producer.Setup("white_science", 1, 0), {"rocket_parts": 10})
-    # 100 parts arrive in 10 ticks, the pad fires in the next one
     assert run.first_output == 11
     assert run.held_back_by == "rocket_parts"
 
@@ -75,7 +73,6 @@ def test_low_power(engine):
     option = engine.producer.Setup("gears", 32, 0)
     run = engine.Sim(option, power=0.5)
     assert (run.output, run.inputs["iron_plates"], run.held_back_by) == (32, 16, "power")
-    # Smelters don't use power
     assert engine.Sim(engine.producer.Setup("iron_plates", 10, 0), power=0.5).output == 10
 
 

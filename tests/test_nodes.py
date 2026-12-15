@@ -6,7 +6,7 @@ from Core.Data.upgrades import TechUpgrades
 from Core.errors import LinkError
 from Core.Logic.Nodes import Link, Node, NodeLimits, minimum_nodes, nodes_needed
 
-LIMITS = NodeLimits(edge_throughput=32, node_multiplier=2)  # 64 per link into a factory
+LIMITS = NodeLimits(edge_throughput=32, node_multiplier=2)
 
 
 def kinds(node):
@@ -100,7 +100,6 @@ def test_bad_links_are_rejected():
 
 
 def test_nodes_needed():
-    # Every extra node spends 2 of the 50 connections on the link between them
     assert [nodes_needed(links, LIMITS) for links in (0, 1, 25, 26, 48, 49)] == [0, 1, 1, 2, 2, 3]
     links = [Link(f"kiln-{i}", item, 1) for item in ("bricks", "steel") for i in range(26)]
     assert minimum_nodes(links, [], LIMITS) == 4

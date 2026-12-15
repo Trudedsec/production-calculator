@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 PROJECT = Path(__file__).resolve().parent.parent
+TEMP = PROJECT / "Core" / "Resources" / "Temp"
 MAX_CHOICES_SHOWN = 12
 
 log = logging.getLogger("calculator")
@@ -17,7 +18,7 @@ Value = TypeVar("Value")
 
 
 class CalcError(Exception):
-    """Base for every problem the calculator knows how to explain."""
+    pass
 
 
 class DataFileError(CalcError):
@@ -45,7 +46,7 @@ class NoUsableOption(CalcError):
 
 
 class NotAvailable(CalcError):
-    """The mode, your research or your own switch doesn't allow it."""
+    pass
 
 
 class UnknownOption(InvalidInput):
@@ -56,6 +57,7 @@ class RecipeNotFound(UnknownOption):
     pass
 
 
+# INFO: Finds a name in a table, or suggests the closest one when it isn't there.
 def lookup(
     table: Mapping[Any, Value], key: Any, what: str, error: type[UnknownOption] = UnknownOption
 ) -> Value:
@@ -111,7 +113,6 @@ def load_json(path: Path) -> Any:
 
 
 def trail(error: BaseException) -> list[str]:
-    """Project lines the error passed through, starting where it happened."""
     lines: list[str] = []
     for frame in reversed(traceback.extract_tb(error.__traceback__)):
         path = Path(frame.filename).resolve()
@@ -128,6 +129,7 @@ def describe(error: BaseException) -> str:
     return "\n".join([f"{type(error).__name__}: {error}", *where])
 
 
+# INFO: Starts the program and explains any error that stops it.
 def run(main: Callable[[], Any]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     try:

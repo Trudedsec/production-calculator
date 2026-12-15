@@ -17,7 +17,7 @@ def test_every_recipe_has_its_power_and_no_stray_tags(item):
 @pytest.mark.parametrize("item", CHAIN.production_chain)
 def test_tags_never_show_up_as_ingredients(item):
     found = {
-        *ENGINE.per_unit_totals(item), *ENGINE.per_unit_raw(item), *ENGINE.products_first(item),
+        *ENGINE.per_unit_totals(item), *ENGINE.products_first(item),
         *(edge.ingredient for edge in ENGINE.per_unit_tree(item)),
         *CHAIN.ProdRecipeList(item), *CHAIN.ExtRecipeList(item),
     }

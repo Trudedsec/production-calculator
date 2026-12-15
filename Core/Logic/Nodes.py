@@ -8,20 +8,19 @@ from dataclasses import dataclass, field
 from Core.Data.parcels import NODE as NODE_PARCEL
 from Core.errors import ConfigError, LinkError, require_number
 
-# The two ends of a factory, besides the parcels with buildings in them
 NODE = "node"
-SOURCE = "source"          # Infinite: raw materials. Can only link to nodes.
-HUB_OUTPUT = "hub_output"  # Factory Empire: raw materials. Links to anything.
-HUB_INPUT = "hub_input"    # Factory Empire: where the product leaves
-WAREHOUSE = "warehouse"    # Infinite: where the product leaves. Fed by nodes.
+SOURCE = "source"
+HUB_OUTPUT = "hub_output"
+HUB_INPUT = "hub_input"
+WAREHOUSE = "warehouse"
 
 MAX_CONNECTIONS = NODE_PARCEL.connections
 TOLERANCE = 1e-6
 
 
+# RESOURCE_LIMIT: What one link can carry per tick.
 @dataclass(frozen=True)
 class NodeLimits:
-    """What one link carries per tick. Patch cables multiply every link that has a limit."""
     edge_throughput: float
     node_multiplier: float
     max_connections: int = MAX_CONNECTIONS
@@ -35,12 +34,10 @@ class NodeLimits:
 
     @property
     def output_limit(self) -> float:
-        """Node -> parcel with buildings."""
         return self.edge_throughput * self.node_multiplier * self.patch_cable
 
     @property
     def parcel_limit(self) -> float:
-        """Parcel with buildings -> node, or straight to another parcel."""
         return self.edge_throughput * self.patch_cable
 
     def link_limit(self, source_type: str, target_type: str) -> float:
@@ -61,7 +58,7 @@ class Link:
 
 @dataclass(frozen=True)
 class Problem:
-    kind: str  # "connections" | "link" | "shortage" | "supply" | "ports" | "output"
+    kind: str
     message: str
     needed: float
     available: float
@@ -69,13 +66,12 @@ class Problem:
 
     @property
     def severity(self) -> float:
-        """How many times over the limit this is. Higher is worse."""
         return math.inf if self.available <= 0 else self.needed / self.available
 
 
+# INFO: Passes one kind of item on to other parcels, and says what is wrong with its links.
 @dataclass
 class Node:
-    """Passes one kind of item on in the same tick. It holds nothing, so there is no limit on the total."""
     name: str
     limits: NodeLimits
     inputs: list[Link] = field(default_factory=list)
@@ -101,7 +97,6 @@ class Node:
 
     @property
     def resource(self) -> str | None:
-        """What this node carries. Nothing yet until the first link is made."""
         return next((link.resource for link in [*self.inputs, *self.outputs]), None)
 
     @property
@@ -122,11 +117,9 @@ class Node:
 
     @property
     def balance(self) -> float:
-        """Supply minus demand. Positive is spare, negative is short."""
         return self.supply - self.demand
 
     def problems(self) -> list[Problem]:
-        """Worst first."""
         found: list[Problem] = []
         limits = self.limits
 
@@ -160,17 +153,12 @@ class Node:
 
 
 def nodes_needed(links: int, limits: NodeLimits) -> int:
-    """Nodes in a row that give this many links for one kind of item.
-
-    Every node you add to the row spends 2 connections on linking it to the one before.
-    """
     if links == 0:
         return 0
     return max(1, math.ceil((links - 2) / (limits.max_connections - 2)))
 
 
 def minimum_nodes(inputs: Iterable[Link], outputs: Iterable[Link], limits: NodeLimits) -> int:
-    """Fewest nodes that could possibly handle these links. Every kind of item needs its own."""
     links: defaultdict[str, int] = defaultdict(int)
     for link in [*inputs, *outputs]:
         links[link.resource] += 1

@@ -20,7 +20,6 @@ def manager(tmp_path):
 
 
 def test_totals_by_hand(engine):
-    # 2 chips: 4 silicon, 6 cables -> 3 copper plates
     assert engine.total_requirements("gen1_chip", 2) == pytest.approx({
         "gen1_chip": 2, "silicon": 4, "copper_cables": 6, "copper_plates": 3,
         "quartz": 12, "copper_ore": 6, "coal": 4 * 0.25 + 3 * 0.2,

@@ -10,19 +10,17 @@ def work(**changes):
     })
 
 
-# ---------------------------------------------------------------- power
 @pytest.mark.parametrize("demand, coal, free, expected", [
-    (100, 200, 0, (0.5, 1)),    # plants only burn what is asked for
-    (300, 200, 0, (1, 2 / 3)),  # not enough
-    (100, 200, 40, (0.3, 1)),   # solar goes first
-    (0, 0, 0.001, (0, 1)),      # nothing asks for power
+    (100, 200, 0, (0.5, 1)),
+    (300, 200, 0, (1, 2 / 3)),
+    (100, 200, 40, (0.3, 1)),
+    (0, 0, 0.001, (0, 1)),
     (50, 0, 100, (0, 1)),
 ])
 def test_power(demand, coal, free, expected):
     assert power(demand, coal, free) == pytest.approx(expected)
 
 
-# ---------------------------------------------------------------- what a parcel makes
 def test_makers_only_start_with_a_full_set():
     stock = {"iron_plates": 7.9}
     made = make(work(), stock, 1, 0)
@@ -33,7 +31,7 @@ def test_makers_only_start_with_a_full_set():
 def test_low_power_takes_inputs_twice():
     stock = {"iron_plates": 100.0}
     assert make(work(), stock, 0.5, 0).output == 10
-    assert stock["iron_plates"] == 97.5  # 0.5 x 0.5 of 10
+    assert stock["iron_plates"] == 97.5
     stock = {"iron_plates": 100.0}
     make(work(), stock, 0.5, 0, quirks=False)
     assert stock["iron_plates"] == 95
@@ -67,7 +65,7 @@ def test_beacons():
 def test_bioreactors_need_nothing_but_power():
     stock = {}
     made = make(work(item="oxygen", inputs=(), outputs=(("oxygen", 0.5),), energy=8), stock, 1 / 3, 0)
-    assert stock["oxygen"] == 1.666  # the game cuts it off after 3 decimals
+    assert stock["oxygen"] == 1.666
     assert made.wanted == 80
 
 
@@ -77,10 +75,9 @@ def test_coal_plants_burn_what_is_asked_for():
     made = make(plants, stock, 1, 0.5)
     assert (made.coal_power, stock["coal"]) == (160, 97.5)
     assert stock["coal_ash"] == pytest.approx(0.5)
-    assert make(plants, {"coal": 2.5}, 1, 1).coal_power == 80  # half the coal, half the power
+    assert make(plants, {"coal": 2.5}, 1, 1).coal_power == 80
 
 
-# ---------------------------------------------------------------- how items move
 def test_share_is_even_but_never_more_than_wanted():
     assert share(30, [10, 3, 100]) == [10, 3, 17]
     assert share(30, [100, 100, 100]) == [10, 10, 10]
@@ -115,7 +112,6 @@ def test_a_node_asks_its_makers_for_the_same():
 
 
 def test_two_links_can_ask_for_more_than_there_is():
-    # Both nodes book all 20, and each gets half of it. That is why Layout spreads the work evenly.
     net = network(("x", "n1", 32), ("x", "n2", 32), ("n1", "a", 20), ("n2", "b", 20), x=256, a=256, b=256)
     stocks = {"x": {"gears": 20.0}, "a": {}, "b": {}}
     net.move(stocks)

@@ -15,7 +15,6 @@ def answers(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def opened(monkeypatch):
-    """Catches what would open in your browser."""
     pages = []
     monkeypatch.setattr("webbrowser.open", lambda page: pages.append(page) or True)
     return pages
@@ -46,9 +45,3 @@ def test_a_choice_goes_by_number_or_name(answers):
     answers("3")
     with pytest.raises(main.CalcError, match="Unknown choice '3'"):
         main.choose("Which", ["a", "B"])
-
-
-def test_breakdowns_still_print(capsys):
-    main.test_BrkDwn_Raw("gears", 2)
-    main.test_BrkDwn_Comp_1("gears", 2)
-    assert "iron_ore" in capsys.readouterr().out

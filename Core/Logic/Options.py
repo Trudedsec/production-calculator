@@ -1,21 +1,16 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from Core.errors import require_number
+from Core.Logic.Nodes import TOLERANCE
 
 
+# INFO: One way to fill a parcel, with what it makes, takes and uses per tick.
 @dataclass(frozen=True)
 class ParcelOption:
-    """One way to fill a parcel. Rates are per tick for the whole parcel at full speed.
-
-    `energy` is before the energy efficiency upgrade. The Optimizer applies it.
-    `idle` is the part of it that is used even when the parcel waits (beacons).
-    `links` is how many each item needs, for what goes in and what comes out.
-    `mined` is what it drains from the resource's yield. Bonus output from tier
-    and productivity beacons is free, so it can be lower than `output`.
-    """
     recipe: str
     buildings: int
     output: float
@@ -28,7 +23,7 @@ class ParcelOption:
     parcel: str = "production"
     links: Mapping[str, int] = field(default_factory=dict)
     extenders: int = 0
-    byproducts: Mapping[str, float] = field(default_factory=dict)  # only the ones that get a link
+    byproducts: Mapping[str, float] = field(default_factory=dict)
     idle: float = 0.0
 
     def __post_init__(self):
@@ -37,9 +32,16 @@ class ParcelOption:
             require_number(f"'{name}' of '{self.recipe}'", value, minimum=0)
 
     @property
+    def energy_each(self) -> float:
+        return round(self.energy / self.output, 6)
+
+    @property
     def connections(self) -> int:
         return sum(self.links.values())
 
     @property
     def fits(self) -> bool:
         return self.connections <= self.max_connections
+
+    def parcels_for(self, rate: float) -> int:
+        return max(1, math.ceil(rate / self.output - TOLERANCE))

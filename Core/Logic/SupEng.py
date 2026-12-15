@@ -11,22 +11,21 @@ from Core.Logic.Nodes import TOLERANCE
 
 @dataclass(frozen=True)
 class SupplyOption:
-    """What brings in one raw material. Rates are per tick for all of them together."""
     item: str
-    kind: str     # "source" | "hub"
+    kind: str
     level: int
-    count: int    # Infinite has one Source per item, so there it is always 1
+    count: int
     rate: float
     needed: float
-    cost: Mapping[str, float] = field(default_factory=dict)  # every upgrade up to this level
+    cost: Mapping[str, float] = field(default_factory=dict)
 
     @property
     def spare(self) -> float:
         return self.rate - self.needed
 
 
+# INFO: Finds the hub or Source level that brings in enough raw material.
 class SupEng:
-    """Raw materials. `switch` is the Selector, which also says how high your hubs or Sources go."""
     REQUIRED = ("switch",)
 
     def __init__(self, config: dict):
@@ -36,7 +35,6 @@ class SupEng:
         self.one_each = ONE_PER_ITEM[self.switch.mode.name]
 
     def Levels(self, item: str) -> list[SupplyLevel]:
-        """The levels you can get."""
         if item not in self.switch.supply:
             raise InvalidInput(f"'{item}' isn't a raw material, so no {self.kind} brings it in.")
         return [
@@ -46,7 +44,6 @@ class SupEng:
         ]
 
     def Setup(self, item: str, level: int, needed: float) -> SupplyOption:
-        """As many as it takes at this level."""
         needed = require_number(f"Rate of '{item}'", needed, above=0)
         levels = self.Levels(item)
         level = require_whole("Level", level)
@@ -63,7 +60,6 @@ class SupEng:
         return SupplyOption(item, self.kind, level, count, rate * count, needed, cost)
 
     def Setups(self, item: str, needed: float) -> list[SupplyOption]:
-        """Every level that can bring in this much. Lowest first."""
         found = []
         for level in range(len(self.Levels(item))):
             try:
@@ -78,9 +74,7 @@ class SupEng:
         return found
 
     def Most(self, item: str) -> float:
-        """The most you can get per tick. No limit when you can build more of them."""
         return self.Levels(item)[-1].rate if self.one_each else math.inf
 
     def Best(self, item: str, needed: float) -> SupplyOption:
-        """As few as possible, at the lowest level that does it."""
         return min(self.Setups(item, needed), key=lambda option: (option.count, option.level))

@@ -6,9 +6,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
 from Core.Data.parcels import BANKED, WAREHOUSE_CONNECTIONS
+from Core.Data.power import COAL, COAL_ASH
 from Core.Logic.Nodes import HUB_INPUT, HUB_OUTPUT, NODE, SOURCE, WAREHOUSE, Node, Problem
-from Core.Logic.Optimizer import COAL, COAL_ASH, Plan
 from Core.Logic.Options import ParcelOption
+from Core.Logic.Plan import Plan
 from Core.Logic.Selector import Selector
 from Core.Logic.SupEng import SupplyOption
 from Core.Logic.Tick import UNLIMITED, Wire
@@ -16,41 +17,29 @@ from Core.Logic.Tick import UNLIMITED, Wire
 
 @dataclass(frozen=True)
 class End:
-    """A parcel that makes or takes an item, and the links it needs for it."""
     parcel: str
     links: int
-    rate: float  # through all of those links together
+    rate: float
     kind: str = "production"
 
 
+# INFO: One middle node with the other nodes around it, so every maker works equally hard.
 @dataclass(frozen=True)
 class Star:
-    """Nodes for one kind of item: one in the middle, the others around it.
-
-    A node asks everything that feeds it for the same amount. Around a middle node
-    that gives all makers an equal share of the work. In a long row the makers at
-    the end are emptied while the ones at the front stay full.
-    """
-    front: int  # nodes between the makers and the middle
-    back: int   # nodes between the middle and the parcels that use it
-    makers: list[tuple[End, list[int]]]  # with the nodes they link to. 0 is the middle.
+    front: int
+    back: int
+    makers: list[tuple[End, list[int]]]
     takers: list[tuple[End, list[int]]]
 
 
+# INFO: Places every parcel and node of a plan and links them together.
 class Layout:
-    """A plan drawn out: every parcel, every node and every link between them.
-
-    Each kind of item gets its own nodes, see Star. Raw materials come straight
-    from the hub in Factory Empire, and from a Source that links to every node in
-    Infinite.
-    """
-
     def __init__(self, plan: Plan, switch: Selector):
         self.plan = plan
         self.switch = switch
         self.limits = switch.limits
         self.parcels: dict[str, ParcelOption] = {}
-        self.power: dict[str, int] = {}             # coal plants or solar arrays in each power parcel
+        self.power: dict[str, int] = {}
         self.supply: dict[str, SupplyOption] = {}
         self.nodes: dict[str, Node] = {}
         self.wires: list[Wire] = []
@@ -75,14 +64,12 @@ class Layout:
 
     @property
     def total_parcels(self) -> int:
-        """Everything you have to place, nodes too. Sources, hubs and the warehouse aren't in it."""
         return len(self.parcels) + len(self.power) + len(self.nodes)
 
     def connections(self, name: str) -> int:
         return sum(name in (wire.source, wire.target) for wire in self.wires)
 
     def problems(self) -> list[Problem]:
-        """Anything that breaks the game's link rules. Should always be empty."""
         found = [problem for node in self.nodes.values() for problem in node.problems()]
         used: defaultdict[str, int] = defaultdict(int)
         for wire in self.wires:
@@ -99,7 +86,6 @@ class Layout:
             found.append(Problem("connections", f"{doubles} links are there twice.", doubles, 0))
         return found
 
-    # ------------------------------------------------------------ the parcels
     def _place_parcels(self) -> None:
         plan = self.plan
         on_the_side: defaultdict[str, float] = defaultdict(float)
@@ -134,7 +120,6 @@ class Layout:
             if power.coal_ash and self._ash_used:
                 self._makers[COAL_ASH].append(End(name, 1, power.coal_ash * self._ash_used / power.parcels))
 
-    # ------------------------------------------------------------ the links
     def _link_up(self, item: str) -> None:
         makers, takers = self._makers[item], self._takers[item]
         if item in self.plan.supply:
@@ -143,7 +128,7 @@ class Layout:
             for end in makers:
                 self._wire(end.parcel, "production", self.exit, HUB_INPUT, item)
         elif len(makers) == len(takers) == makers[0].links == takers[0].links == 1 and takers[0].kind == "production":
-            self._wire(makers[0].parcel, "production", takers[0].parcel, "production", item)  # no node needed
+            self._wire(makers[0].parcel, "production", takers[0].parcel, "production", item)
         else:
             stars = self._stars(makers, takers)
             for star in stars:
@@ -176,7 +161,6 @@ class Layout:
         self._fan_out(item, nodes, zip(takers, spread))
 
     def _stars(self, makers: list[End], takers: list[End]) -> list[Star]:
-        """One star, or more when there are too many links for one middle node."""
         most = self.limits.max_connections
         count = math.ceil(sum(end.links for end in [*makers, *takers]) / (most * (most - 1)))
         while True:
@@ -188,10 +172,6 @@ class Layout:
 
     @staticmethod
     def _groups(makers: list[End], takers: list[End], count: int) -> list[tuple[list[End], list[End]]]:
-        """Split them over `count` networks, so that each one has enough makers for its users.
-
-        The warehouse takes part in all of them.
-        """
         made, needed = [0.0] * count, [0.0] * count
         groups: list[tuple[list[End], list[End]]] = [([], []) for _ in range(count)]
         for end in sorted(makers, key=lambda end: -end.rate):
@@ -213,17 +193,15 @@ class Layout:
         ]
 
     def _star(self, makers: list[End], takers: list[End]) -> Star | None:
-        """The fewest nodes that hold all the links. None if one middle node isn't enough."""
         most = self.limits.max_connections
         links, users = sum(end.links for end in makers), sum(end.links for end in takers)
-        # What is linked to the middle gets its items first, so that's for whoever can't do with less
         takers = sorted(takers, key=lambda end: -end.rate / end.links)
         for around in range(most + 1):
-            for front in range(around, -1, -1):  # makers go around it first, that leaves the middle to the users
+            for front in range(around, -1, -1):
                 if all(end.links == 1 for end in makers):
                     direct = [max(0, links - front * (most - 1))]
                 else:
-                    direct = [0, len(makers)]  # all of them or none, or some have to make more than others
+                    direct = [0, len(makers)]
                 back = around - front
                 for middle in direct:
                     room = min(most - around - middle, len(takers))
@@ -236,7 +214,6 @@ class Layout:
         return None
 
     def _around(self, ends: list[End], direct: int, count: int) -> list[list[int]] | None:
-        """Nodes for every parcel. The first `direct` get one link to the middle, the rest goes around it."""
         rest = [replace(end, links=end.links - (index < direct)) for index, end in enumerate(ends)]
         spread = self._spread(rest, [self.limits.max_connections - 1] * count)
         if spread is None:
@@ -274,7 +251,6 @@ class Layout:
 
     @staticmethod
     def _spread(ends: list[End], room: list[int]) -> list[list[int]] | None:
-        """Which nodes every parcel links to. Never the same one twice. None if it doesn't fit."""
         room = list(room)
         places: list[list[int]] = [[] for _ in ends]
         for index in sorted(range(len(ends)), key=lambda i: -ends[i].links):
@@ -287,7 +263,6 @@ class Layout:
         return places
 
     def _node(self, name: str) -> Node:
-        """A new node. When the name is taken it gets a number."""
         number, free = 1, name
         while free in self.nodes:
             number += 1

@@ -7,11 +7,12 @@ import pytest
 
 from Core.Data.modes import EMPIRE, INFINITE
 from Core.Data.names import GAME_ICONS, find_icon, icon_file, shown_name
+from Core.Data.power import OWN_POWER
 from Core.Data.recipes import Production_Chain
 from Core.errors import InvalidInput
 from Core.Gui.TreeView import TreeView
 from Core.Logic.Factory import Factory
-from Core.Logic.Selector import OWN_POWER, Selector
+from Core.Logic.Selector import Selector
 from Core.Logic.Tree import MADE, ON_THE_SIDE, OUT, RAW, FactoryTree
 
 CASES = [
@@ -43,7 +44,7 @@ def test_the_places_in_the_tree_add_up_to_the_whole_item(tree):
         here = [twig for twig in places if twig.item == branch.item]
         total = sum(twig.amount for twig in here)
         assert total <= branch.needed - branch.spare + 1e-6, branch.item
-        if not any(other.spare > 1e-9 for other in tree.branches.values()):  # spare items take ingredients too
+        if not any(other.spare > 1e-9 for other in tree.branches.values()):
             assert total == pytest.approx(branch.needed), branch.item
         assert sum(twig.share for twig in here) <= 1 + 1e-9
 

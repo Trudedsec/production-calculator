@@ -8,17 +8,15 @@ from dataclasses import asdict
 from pathlib import Path
 
 from Core.Data.names import find_icon, shown_name
-from Core.errors import InvalidInput
+from Core.errors import TEMP, InvalidInput
 from Core.Logic.Factory import Blueprint, Factory
 from Core.Logic.Tree import FactoryTree
 
 PAGE = Path(__file__).with_name("tree.html")
-TEMP = Path(__file__).resolve().parent.parent / "Resources" / "Temp"
 
 
+# INFO: Turns the plans into one web page you can click through.
 class TreeView:
-    """The plans as one web page you can click through. It needs no internet and no server."""
-
     def __init__(self, blueprints: Mapping[str, Blueprint]):
         if not blueprints:
             raise InvalidInput("There is no plan to show.")
@@ -29,7 +27,6 @@ class TreeView:
         self.chain = first.switch.chain.production_chain
 
     def Data(self) -> dict:
-        """Everything the page shows, in plain numbers and text."""
         items = {item for tree in self.trees.values() for item in tree.branches}
         return {
             "product": self.product,
@@ -46,7 +43,6 @@ class TreeView:
         return PAGE.read_text(encoding="utf-8").replace("/*DATA*/null", data)
 
     def Save(self, path: Path | str | None = None) -> Path:
-        """Without a path it goes to Core/Resources/Temp, over the last one for the same product."""
         if path is None:
             path = TEMP / (re.sub(r"[^\w.]+", "_", f"{self.product}_{self.rate:.10g}_{self.mode}") + ".html")
         path = Path(path)
@@ -77,9 +73,9 @@ class TreeView:
             "total": layout.total_parcels,
             "links": len(layout.wires),
             "power": run.power_used,
-            "raw": sum(run.raw.values()),
+            "raw": run.raw_used,
             "first_output": run.first_output,
-            "notes": [*layout.notes, *(problem.message for problem in blueprint.plan.problems)],
+            "notes": blueprint.notes,
             "roots": tree.roots,
             "items": {item: asdict(branch) | {"spare": branch.spare} for item, branch in tree.branches.items()},
             "routes": {

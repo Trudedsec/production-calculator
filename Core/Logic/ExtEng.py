@@ -11,21 +11,18 @@ MINED_PER_STEP = 50_000
 YIELD_STEP = 0.01
 
 
+# INFO: Compares every way to fill a parcel with miners and beacons.
 class ExtEng:
-    """Parcels with miners. 0.9 has no research that unlocks them, so the factory plans use SupEng."""
     REQUIRED = ("df_raw", "min_yield", "ext_tier", "ext_bec_tier")
 
-    # (connections, (from, to) used slots). Beacons use slots too.
     CONNECTION_RANGES = [
         (3, (0, 4)),
         (2, (5, 10)),
         (1, (11, 16)),
     ]
-    BASE_CONNECTIONS = 1  # at any size, before the connection tech is researched
+    BASE_CONNECTIONS = 1
 
-    # "Near best" is the fewest beacons that still reach this share of the peak
     NEAR_BEST = 0.95
-    # "Least power" skips setups that make less than this share of the peak
     MIN_SHARE = 0.5
 
     def __init__(self, config: dict):
@@ -40,7 +37,6 @@ class ExtEng:
         chain = Production_Chain()
         self.recipes = {item: chain.get_recipe(item) for item in EXTRACTED_RESOURCES}
 
-        # Today's yield per resource. Anything not listed counts as min yield.
         self.yields = {
             item: max(require_number(f"Yield of '{item}'", value, above=0), self.min_yield)
             for item, value in config.get("yields", {}).items()
@@ -52,7 +48,6 @@ class ExtEng:
         self.bec_energy = BeaconInfo.energy(self.bec_tier)
 
     def Connections(self, used_slots: int) -> int:
-        """Links a parcel may have with this many slots in use."""
         for connections, (low, high) in self.CONNECTION_RANGES:
             if low <= used_slots <= high:
                 return connections if self.connection_Tech else self.BASE_CONNECTIONS
@@ -62,7 +57,6 @@ class ExtEng:
         return self.yields.get(item, self.min_yield)
 
     def Setup(self, item: str, miners=None, beacons=0, beacon_type: str = "Speed", yield_=None) -> ParcelOption:
-        """One parcel, worked out. Without a miner count, miners fill the free slots."""
         miner_energy = lookup(self.recipes, item, "resource")["Energy"]
         beacons = require_whole("Beacons", beacons)
         miners = require_whole("Miners", self.B_slots - beacons if miners is None else miners, minimum=1)
@@ -95,11 +89,9 @@ class ExtEng:
         )
 
     def Curve(self, item: str, beacon_type: str = "Speed") -> list[ParcelOption]:
-        """The parabola: a full parcel with 0, 1, 2 ... 15 beacons."""
         return [self.Setup(item, None, beacons, beacon_type) for beacons in range(self.B_slots)]
 
     def Setups(self, item: str) -> list[ParcelOption]:
-        """Every parcel that works."""
         return [
             self.Setup(item, miners, beacons, kind)
             for miners in range(1, self.B_slots + 1)
@@ -108,27 +100,18 @@ class ExtEng:
         ]
 
     def Projected(self, item: str) -> dict[str, ParcelOption]:
-        """3 ways to build it. One setup can win more than one of them."""
         setups = self.Setups(item)
         best = max(option.output for option in setups)
-
-        def power(option):
-            return round(option.energy / option.output, 6)
 
         near = [option for option in setups if option.output >= best * self.NEAR_BEST]
         strong = [option for option in setups if option.output >= best * self.MIN_SHARE]
         return {
             "Most output": min(setups, key=lambda o: (-o.output, o.energy)),
             "Near best": min(near, key=lambda o: (o.beacons, -o.output)),
-            "Least power": min(strong, key=lambda o: (power(o), -o.output)),
+            "Least power": min(strong, key=lambda o: (o.energy_each, -o.output)),
         }
 
     def Sim(self, item: str, option: ParcelOption, parcels: int = 1) -> list[tuple[int, float, float]]:
-        """Run `parcels` of this setup until the resource reaches min yield.
-
-        Returns (tick, yield, total output) each time the yield drops. Counts
-        only these parcels, starting right after a drop.
-        """
         parcels = require_whole("Parcels", parcels, minimum=1)
         if option.recipe != item:
             raise InvalidInput(f"That setup is for '{option.recipe}', not '{item}'.")
@@ -143,10 +126,9 @@ class ExtEng:
             yield_ = max(round(yield_ - YIELD_STEP, 2), self.min_yield)
 
     def extractors_needed(self) -> dict[str, dict[str, int]]:
-        """Parcels each projected option takes for every item in df_raw."""
         return {
             item: {
-                name: math.ceil(require_number(f"Quantity of '{item}'", qty, above=0) / option.output - TOLERANCE)
+                name: option.parcels_for(require_number(f"Quantity of '{item}'", qty, above=0))
                 for name, option in self.Projected(item).items()
             }
             for item, qty in self.Resource_List

@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 from Core.errors import UnknownOption, lookup
 
+
+# INFO: The bonus and power use of every beacon tier.
 @dataclass(frozen=True)
 class BeaconInfo:
     tier: str
@@ -23,12 +25,10 @@ class BeaconInfo:
         "Tier 3": 48,
     }
 
-    _ALLOWED_TIERS = ("Tier 1", "Tier 2", "Tier 3")
-
     def __post_init__(self):
         object.__setattr__(self, "b_type", self._normalize_type(self.b_type))
         object.__setattr__(self, "tier", self._normalize_tier(self.tier))
-        object.__setattr__(self, "efficiency_bonus", self._calc_efficiency(self.b_type, self.tier))
+        object.__setattr__(self, "efficiency_bonus", self.efficiency(self.b_type, self.tier))
 
     @classmethod
     def _normalize_type(cls, t: str) -> str:
@@ -37,7 +37,7 @@ class BeaconInfo:
             return "Productivity"
         if v.startswith("Speed"):
             return "Speed"
-        if v == "Extractor":  # kept for future use; returns 0 bonus
+        if v == "Extractor":
             return "Extractor"
         raise UnknownOption(f"Unknown beacon type '{t}'. Choose from: Speed, Productivity.")
 
@@ -62,48 +62,20 @@ class BeaconInfo:
 
     @classmethod
     def efficiency(cls, b_type: str, tier: str) -> float:
-        b = cls._normalize_type(b_type)
-        tier = cls._normalize_tier(tier)
-        if b == "Speed":
+        kind = cls._normalize_type(b_type)
+        if kind == "Speed":
             return cls.speed_bonus(tier)
-        if b == "Productivity":
+        if kind == "Productivity":
             return cls.productivity_bonus(tier)
         return 0.0
-
-    def _calc_efficiency(self, b_type: str, tier: str) -> float:
-        return self.efficiency(b_type, tier)
-
-    def BP_Efficiency(self) -> float:
-        """Beacon Production Efficiency = half of Speed for this instance's tier."""
-        return self.productivity_bonus(self.tier)
-
-    def as_dict(self) -> dict:
-        return {
-            "beacon_type": self.b_type,
-            "tier": self.tier,
-            "efficiency_bonus": self.efficiency_bonus,
-            "extractor_beacon_quantity": self.extractor_beacon_quantity,
-            "producer_beacon_quantity": self.producer_beacon_quantity,
-        }
-
-    @classmethod
-    def from_dict(cls, d: dict):
-        return cls(
-            tier=d.get("beacon_tier") or d.get("tier", "Tier 1"),
-            b_type=d.get("beacon_type") or d.get("producer_beacon_type") or d.get("extractor_beacon_type") or "Speed",
-            extractor_beacon_quantity=d.get("extractor_beacon_quantity", 0),
-            producer_beacon_quantity=d.get("producer_beacon_quantity", 0),
-        )
 
     @staticmethod
     @lru_cache(maxsize=None)
     def get_beacon_info(arg1: str, arg2: str) -> "BeaconInfo":
-        """Cached factory that accepts the tier and type in either order."""
-        tier_first = (arg1 or "").strip().title() in BeaconInfo._ALLOWED_TIERS
+        tier_first = (arg1 or "").strip().title() in BeaconInfo._SPEED_BONUS
         tier, b_type = (arg1, arg2) if tier_first else (arg2, arg1)
         return BeaconInfo(tier, b_type)
 
     @staticmethod
     def resolve(arg1: str, arg2: str) -> float:
-        beacon = BeaconInfo.get_beacon_info(arg1, arg2)
-        return beacon.efficiency_bonus
+        return BeaconInfo.get_beacon_info(arg1, arg2).efficiency_bonus

@@ -46,7 +46,7 @@ def test_every_link_follows_the_rules(name, product, rate):
 def test_one_maker_and_one_user_need_no_node():
     factory = layout("empire", "gears", 20)
     assert [(wire.source, wire.target) for wire in factory.wires if wire.item == "iron_plates"] == [("iron_plates 1", "gears 1")]
-    assert factory.nodes == {}  # raw materials and the product go straight from and to the hub
+    assert factory.nodes == {}
 
 
 def star(makers, takers):
@@ -56,11 +56,11 @@ def star(makers, takers):
 
 
 @pytest.mark.parametrize("makers, takers, front, back", [
-    ([1] * 10, [1] * 15, 0, 0),   # 25 links fit on one node
+    ([1] * 10, [1] * 15, 0, 0),
     ([1] * 10, [1] * 16, 1, 0),
-    ([1] * 30, [1] * 30, 1, 1),   # 23 places in the middle, 24 on the others
-    ([2] * 10, [1] * 5, 1, 0),    # every maker has one link to the middle, one to the other node
-    ([2] * 30, [1] * 5, 3, 0),    # too many for that, so none of them links to the middle
+    ([1] * 30, [1] * 30, 1, 1),
+    ([2] * 10, [1] * 5, 1, 0),
+    ([2] * 30, [1] * 5, 3, 0),
 ])
 def test_nodes_go_around_a_middle_one(makers, takers, front, back):
     found = star(makers, takers)

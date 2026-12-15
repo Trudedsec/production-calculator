@@ -1,6 +1,6 @@
 import importlib
 
-__all__ = ["Data","Gui","Logic","Resources"]# type: ignore
+__all__ = ["Data","Gui","Logic","Resources"]  # type: ignore
 
 def __getattr__(name):
     if name in {"Data","Gui","Logic","Resources"}:
