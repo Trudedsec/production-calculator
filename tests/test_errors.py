@@ -2,21 +2,16 @@ import logging
 
 import pytest
 
-from Core.Data.beacons import BeaconInfo
-from Core.Data.recipes import Production_Chain
-from Core.Data.upgrades import TechUpgrades
+from Core.Data import BeaconInfo, Production_Chain, TechUpgrades
 from Core.errors import (
     CalcError, ConfigError, CycleError, DataFileError, InvalidInput, RecipeNotFound,
     UnknownOption, describe, load_json, require_number, run, trail,
 )
-from Core.Logic.Extraction import Extractor
+from Core.Logic.ExtEng import ExtEng
 from Core.Logic.Production import Producer
 from Core.Logic.RecipeBreakDown import BreakdownManager
 
-CONFIG = {
-    "df_raw": [("copper_ore", 3200)], "min_yield": 0.5, "initial_R": "copper_ore",
-    "initial_Qty": 1, "Initial_Ext_Bec_Qty": 2, "ext_tier": 4.5, "ext_eff_bonus": 0.08,
-}
+CONFIG = {"df_raw": [("copper_ore", 3200)], "min_yield": 0.5, "ext_tier": 4.5, "ext_bec_tier": "Tier 2"}
 
 
 @pytest.fixture
@@ -66,12 +61,12 @@ def test_bad_amounts(manager, amount):
 
 
 def test_beacons_accept_either_order_and_name_the_bad_value():
-    assert BeaconInfo.resolve("Tier 3", "Speed") == BeaconInfo.resolve("speed", "tier 3") == 0.16
-    assert BeaconInfo.resolve("Producer", "Tier 3") == 0.08
+    assert BeaconInfo.efficiency("Tier 3", "Speed") == BeaconInfo.efficiency("speed", "tier 3") == 0.16
+    assert BeaconInfo.efficiency("Producer", "Tier 3") == 0.08
     with pytest.raises(UnknownOption, match="beacon type 'Sped'"):
-        BeaconInfo.resolve("Sped", "Tier 1")
+        BeaconInfo.efficiency("Sped", "Tier 1")
     with pytest.raises(UnknownOption, match="beacon tier 'Tier 9'"):
-        BeaconInfo.resolve("Speed", "Tier 9")
+        BeaconInfo.efficiency("Speed", "Tier 9")
 
 
 @pytest.mark.parametrize("setting", ["edge_throughput", "energy_efficiency", "tech_tier", "extraction_tier"])
@@ -89,15 +84,11 @@ def test_gui_tiers_match_the_constructor():
 
 def test_config_lists_every_missing_setting():
     with pytest.raises(ConfigError, match="min_yield, ext_tier"):
-        Extractor({k: v for k, v in CONFIG.items() if k not in ("min_yield", "ext_tier")})
+        ExtEng({k: v for k, v in CONFIG.items() if k not in ("min_yield", "ext_tier")})
     with pytest.raises(ConfigError, match="Producer is missing"):
         Producer({})
     with pytest.raises(InvalidInput, match="min_yield must be a number"):
-        Extractor({**CONFIG, "min_yield": "half"})
-
-
-def test_extractor_keeps_its_target():
-    assert Extractor(CONFIG).extractors_needed() == {"copper_ore": 1}
+        ExtEng({**CONFIG, "min_yield": "half"})
 
 
 def test_require_number_limits():

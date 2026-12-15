@@ -1,10 +1,9 @@
 import pytest
 
-from Core.Data import EMPIRE, INFINITE, PARCELS, RESEARCH, SUPPLY, Production_Chain
-from Core.Data.modes import find_mode
-from Core.Data.parcels import BANKED
-from Core.Data.recipes import ingredients_of
-from Core.Data.research import unlocked_by
+from Core.Data import (
+    BANKED, EMPIRE, INFINITE, PARCELS, RESEARCH, SUPPLY, Production_Chain, find_mode, ingredients_of,
+    unlocked_by,
+)
 from Core.errors import UnknownOption
 
 CHAINS = {mode: Production_Chain(mode) for mode in (EMPIRE, INFINITE)}

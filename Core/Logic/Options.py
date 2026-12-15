@@ -45,3 +45,19 @@ class ParcelOption:
 
     def parcels_for(self, rate: float) -> int:
         return max(1, math.ceil(rate / self.output - TOLERANCE))
+
+
+def strong(setups: list[ParcelOption], share: float) -> list[ParcelOption]:
+    best = max(option.output for option in setups)
+    return [option for option in setups if option.output >= best * share]
+
+
+# INFO: Parcels each projected option takes for every item in a list of (item, amount).
+def parcels_needed(resource_list, projected) -> dict[str, dict[str, int]]:
+    return {
+        item: {
+            name: option.parcels_for(require_number(f"Quantity of '{item}'", qty, above=0))
+            for name, option in projected(item).items()
+        }
+        for item, qty in resource_list
+    }

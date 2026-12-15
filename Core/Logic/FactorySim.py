@@ -4,8 +4,7 @@ import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from Core.Data.power import COAL, COAL_ASH, COAL_PLANT, FREE_ENERGY, OWN_POWER, POWER, SOLAR_ARRAY
-from Core.Data.supply import SUPPLY_STORAGE
+from Core.Data import COAL, COAL_ASH, COAL_PLANT, FREE_ENERGY, OWN_POWER, POWER, SOLAR_ARRAY, SUPPLY_STORAGE
 from Core.errors import require_whole
 from Core.Logic.Layout import Layout
 from Core.Logic.ProdEng import ProdEng

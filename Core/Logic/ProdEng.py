@@ -4,11 +4,11 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from Core.Data.recipes import ingredients_of
+from Core.Data import ingredients_of
 from Core.errors import InvalidInput, NoUsableOption, lookup, require_number, require_whole
 from Core.Logic.Nodes import TOLERANCE
-from Core.Logic.Options import ParcelOption
-from Core.Logic.Production import Fit, Producer
+from Core.Logic.Options import ParcelOption, parcels_needed, strong
+from Core.Logic.Production import Producer
 from Core.Logic.Tick import Work, make
 
 
@@ -45,31 +45,21 @@ class ProdEng:
         found: list[ParcelOption] = []
         reasons: dict[str, str] = {}
         for parcel in producer.parcels.values():
-            for kind, one_beacon in {None: 0.0, **producer.bonus}.items():
+            for kind in (None, *producer.bonus):
                 for beacons in range(1, parcel.slots) if kind else (0,):
-                    bonus = one_beacon * beacons
-                    speed = 1 + bonus if kind == "Speed" else 1.0
-                    fullest: dict[int, tuple[int, Fit]] = {}
-                    best = 0.0
-                    for makers in range(1, parcel.slots - beacons + 1):
-                        fit = producer.Try(job, parcel, makers, beacons, speed, bonus)
-                        if isinstance(fit, str):
-                            reasons.setdefault(parcel.name, fit)
-                            break
-                        if fit.output > best + TOLERANCE:
-                            best = fit.output
-                            fullest[sum(fit.links)] = makers, fit
-                    found += [
-                        producer.Option(job, parcel, makers, beacons, kind, bonus, fit)
-                        for makers, fit in fullest.values()
-                    ]
+                    fits, why = producer.Fullest(job, parcel, beacons, kind)
+                    if why:
+                        reasons.setdefault(parcel.name, why)
+                    fullest = {sum(fit.links): (makers, fit) for makers, fit in fits}
+                    found += [producer.Option(job, parcel, makers, beacons, kind, fit) for makers, fit in fullest.values()]
         if not found:
             most_links = max(producer.parcels.values(), key=lambda parcel: parcel.connections)
             raise NoUsableOption(f"'{item}' can't be built: {reasons[most_links.name]}")
         return found
 
     def Trim(self, option: ParcelOption, output: float, last: bool = False) -> ParcelOption:
-        each = self.producer.chain.get_recipe(option.recipe)["output"] * (1 + self._bonus(option))
+        bonus, _ = self.producer.boost(option.beacon_type, option.beacons)
+        each = self.producer.chain.get_recipe(option.recipe)["output"] * (1 + bonus)
         makers = max(1, math.ceil(output / each - TOLERANCE))
         if makers >= option.buildings:
             return option
@@ -78,26 +68,21 @@ class ProdEng:
             last, bool(option.byproducts),
         )
 
-    def _bonus(self, option: ParcelOption) -> float:
-        return self.producer.bonus[option.beacon_type] * option.beacons if option.beacon_type else 0.0
-
     def Projected(self, item: str) -> dict[str, ParcelOption]:
-        setups = self.Setups(item)
-        best = max(option.output for option in setups)
-        strong = [option for option in setups if option.output >= best * self.MIN_SHARE]
+        setups = strong(self.Setups(item), self.MIN_SHARE)
 
         def materials(option):
             return round(sum(option.inputs.values()) / option.output, 6)
 
         return {
-            "Most output": min(strong, key=lambda o: (-o.output, o.energy_each)),
-            "Least power": min(strong, key=lambda o: (o.energy_each, -o.output)),
-            "Least input": min(strong, key=lambda o: (materials(o), o.energy_each)),
+            "Most output": min(setups, key=lambda o: (-o.output, o.energy_each)),
+            "Least power": min(setups, key=lambda o: (o.energy_each, -o.output)),
+            "Least input": min(setups, key=lambda o: (materials(o), o.energy_each)),
         }
 
     def Work(self, option: ParcelOption) -> Work:
         recipe = self.producer.chain.get_recipe(option.recipe)
-        bonus = self._bonus(option)
+        bonus, speed = self.producer.boost(option.beacon_type, option.beacons)
         return Work(
             item=option.recipe,
             count=option.buildings,
@@ -106,7 +91,7 @@ class ProdEng:
             storage=self.producer.parcels[option.parcel].storage,
             energy=recipe["Energy"],
             production=1 + bonus,
-            speed=1 + bonus if option.beacon_type == "Speed" else 1.0,
+            speed=speed,
             beacon_energy=option.beacons * self.producer.bec_energy,
         )
 
@@ -181,10 +166,4 @@ class ProdEng:
         )
 
     def producers_needed(self) -> dict[str, dict[str, int]]:
-        return {
-            item: {
-                name: option.parcels_for(require_number(f"Quantity of '{item}'", qty, above=0))
-                for name, option in self.Projected(item).items()
-            }
-            for item, qty in self.Resource_List
-        }
+        return parcels_needed(self.Resource_List, self.Projected)

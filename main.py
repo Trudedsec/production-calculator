@@ -1,8 +1,7 @@
 import sys
 import webbrowser
 
-from Core.Data.modes import MODES
-from Core.Data.power import OWN_POWER, POWER_SOURCES
+from Core.Data import MODES, OWN_POWER, POWER_SOURCES
 from Core.errors import CalcError, lookup, require_number, run
 from Core.Gui.TreeView import TreeView
 from Core.Logic.Factory import PRODUCT, RATE, Blueprint, Factory

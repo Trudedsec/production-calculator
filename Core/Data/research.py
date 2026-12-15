@@ -4,6 +4,7 @@ from typing import Dict, Tuple
 from Core.Data.modes import EMPIRE, INFINITE
 
 BOTH = (EMPIRE, INFINITE)
+LAST_ENERGY_TIER = 20
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,7 @@ RESEARCH: Dict[str, Research] = {
     **_ladder('Node Output Tech Tier', 5, 'node_output', (EMPIRE,), ('Edge Throughput Tier 1',)),
     **_ladder('Input/Output Parcels Limit Tier', 9, 'hub_ports', (EMPIRE,), ('Edge Throughput Tier 1',)),
 
-    **_ladder('Energy Efficiency Tier', 20, 'energy_efficiency', BOTH),
+    **_ladder('Energy Efficiency Tier', LAST_ENERGY_TIER, 'energy_efficiency', BOTH),
 }
 
 

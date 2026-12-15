@@ -1,25 +1,14 @@
-import importlib
-
-_FOUND_IN = {
-    "BeaconInfo": "beacons",
-    "EXTRACTED_RESOURCES": "recipes",
-    "Production_Chain": "recipes",
-    "TechManager": "upgrades",
-    "TechUpgrades": "upgrades",
-    "COAL_PLANT": "power",
-    "SOLAR_ARRAY": "power",
-    "Reactor": "power",
-    "EMPIRE": "modes",
-    "INFINITE": "modes",
-    "MODES": "modes",
-    "PARCELS": "parcels",
-    "SUPPLY": "supply",
-    "RESEARCH": "research",
-}
-__all__ = list(_FOUND_IN)  # type: ignore
-
-
-def __getattr__(name):
-    if name in _FOUND_IN:
-        return getattr(importlib.import_module(f".{_FOUND_IN[name]}", __package__), name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+# INFO: The one door to the game facts: everything outside Core/Data imports from here, files inside import each other directly.
+from Core.Data.beacons import BeaconInfo
+from Core.Data.game import game_folder, mode_from_game, progress, research_names
+from Core.Data.modes import EMPIRE, INFINITE, MODES, find_mode
+from Core.Data.names import GAME_FOLDERS, GAME_ICONS, find_icon, icon_file, shown_name
+from Core.Data.parcels import BANKED, NODE, PARCELS, WAREHOUSE_CONNECTIONS, ParcelType
+from Core.Data.power import (
+    ASH_PER_ENERGY, COAL, COAL_ASH, COAL_PER_ENERGY, COAL_PLANT, FREE_ENERGY, NUCLEAR_LOOP, OWN_POWER, POWER,
+    POWER_SOURCES, SOLAR_ARRAY, Reactor,
+)
+from Core.Data.recipes import EXTRACTED_RESOURCES, RECIPE_TAGS, Production_Chain, ingredients_of
+from Core.Data.research import LAST_ENERGY_TIER, RESEARCH, unlocked_by
+from Core.Data.supply import HUB_PORTS, ONE_PER_ITEM, SUPPLY, SUPPLY_STORAGE, SupplyLevel
+from Core.Data.upgrades import TechUpgrades, energy_share

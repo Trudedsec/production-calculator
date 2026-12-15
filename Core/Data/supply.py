@@ -81,6 +81,3 @@ ONE_PER_ITEM = {EMPIRE: False, INFINITE: True}
 
 # RESOURCE_LIMIT: Kinds of items a production hub lets in and out, by tier.
 HUB_PORTS = (7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
-
-ELECTROLYSIS_OXYGEN = 16
-ELECTROLYSIS_ENERGY = 6000

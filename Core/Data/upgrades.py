@@ -41,26 +41,34 @@ def energy_share(tier: Any) -> float:
     return lookup(_ENERGY_MULT_BY_TIER, tier, "energy efficiency tier")
 
 
-# INFO: Turns your upgrade tiers into link limits and power savings.
-class TechManager:
-    def __init__(
-        self,
-        connection_Tech: Optional[str] = None,
-        edge_throughput: Optional[float] = None,
-        energy_efficiency: Optional[float] = None,
-        tech_tier: Optional[int] = None,
-        extraction_tier: Optional[float] = None
-    ):
-        self.connection_Tech = self.get_Connection_Tech_Stat(connection_Tech)
-        self.edge_throughput = self.get_edge_throughput_limit(edge_throughput)
-        self.energy_efficiency = energy_efficiency
-        self.node_output_tech = self.get_node_output_multiplier(tech_tier)
-        self.extraction_tier = extraction_tier
+def _from_text(table: Dict[str, Any], value: Any, what: str) -> Any:
+    if isinstance(value, str):
+        return lookup(table, value.strip().lower(), what)
+    return value
 
-        if self.edge_throughput is not None and self.node_output_tech is not None:
-            self.nd_limit = self.ND_Lim()
-        else:
-            self.nd_limit = None
+
+# INFO: Turns your upgrade tiers, as numbers or as text like "Tier 3", into link limits and power savings.
+class TechUpgrades:
+    def __init__(self, connection_Tech=None, edge_throughput=None, energy_efficiency=None, tech_tier=None, extraction_tier=None):
+        self.connection_Tech = None if connection_Tech is None else int(require_number("Connection tech", connection_Tech, minimum=0))
+        self.energy_efficiency = _from_text(_TIERS_ENERGY, energy_efficiency, "energy efficiency tier")
+        self.extraction_tier = _from_text(_TIERS_EXTRACT, extraction_tier, "extraction tier")
+        self.set_tiers(edge_throughput, tech_tier)
+
+    def set_tiers(self, edge_throughput: Any, tech_tier: Any) -> None:
+        edge = _from_text(_TIERS_EDGE, edge_throughput, "edge throughput tier")
+        if edge is not None and edge not in _EDGE_LIMIT_VALUE_TO_INDEX:
+            edge = lookup(_EDGE_LIMIT_THROUGHPUT_TO_VALUE, edge, "edge throughput tier")
+        node = _from_text(_TIERS_NODE, tech_tier, "node output tier")
+        if node is not None and not (node not in _NODE_OUTPUT_MULT_BY_TIER and node in _ND_LIMITS_BY_TECH):
+            node = lookup(_NODE_OUTPUT_MULT_BY_TIER, node, "node output tier")
+        self.edge_throughput, self.node_output_tech = edge, node
+        self.nd_limit = self.ND_Lim()
+
+    def set_tech_levels_from_gui(self, inputs: dict) -> None:
+        self.energy_efficiency = _from_text(_TIERS_ENERGY, inputs.get('energy_efficiency', 'Tier 1'), "energy efficiency tier")
+        self.extraction_tier = _from_text(_TIERS_EXTRACT, inputs.get('extraction_tech', 'Tier 1'), "extraction tier")
+        self.set_tiers(inputs.get('edge_throughput', 'Tier 1'), inputs.get('node_output_tech', 'Tier 1'))
 
     @property
     def energy_multiplier(self) -> float:
@@ -69,63 +77,5 @@ class TechManager:
     def ND_Lim(self) -> Optional[int]:
         if self.node_output_tech is None or self.edge_throughput is None:
             return None
-
         edge_idx = lookup(_EDGE_LIMIT_VALUE_TO_INDEX, self.edge_throughput, "edge throughput")
-        row = lookup(_ND_LIMITS_BY_TECH, self.node_output_tech, "node output multiplier")
-        return row[edge_idx]
-
-    def get_edge_throughput_limit(self, throughput: Optional[Any]) -> Optional[int]:
-        if throughput is None:
-            return None
-        if isinstance(throughput, str):
-            throughput = _tier_value(_TIERS_EDGE, throughput, "edge throughput tier")
-        if throughput in _EDGE_LIMIT_VALUE_TO_INDEX:
-            return throughput
-        return lookup(_EDGE_LIMIT_THROUGHPUT_TO_VALUE, throughput, "edge throughput tier")
-
-    def get_node_output_multiplier(self, tech_tier: Optional[int]) -> Optional[int]:
-        if tech_tier is None:
-            return None
-        if tech_tier not in _NODE_OUTPUT_MULT_BY_TIER and tech_tier in _ND_LIMITS_BY_TECH:
-            return tech_tier
-        return lookup(_NODE_OUTPUT_MULT_BY_TIER, tech_tier, "node output tier")
-
-    def get_Connection_Tech_Stat(self, connection_Tech):
-        if connection_Tech is None:
-            return None
-        return int(require_number("Connection tech", connection_Tech, minimum=0))
-
-
-def _tier_value(table: Dict[str, Any], tier_text: Optional[str], what: str) -> Any:
-    if tier_text is None:
-        return None
-    return lookup(table, str(tier_text).strip().lower(), what)
-
-
-# INFO: The same, for tiers written as text like "Tier 3".
-class TechUpgrades(TechManager):
-    def __init__(self, connection_Tech=None, edge_throughput=None, energy_efficiency=None, tech_tier=None, extraction_tier=None):
-        edge_throughput = self.map_edge_throughput_tier(edge_throughput) if isinstance(edge_throughput, str) else edge_throughput
-        energy_efficiency = self.map_energy_efficiency_tier(energy_efficiency) if isinstance(energy_efficiency, str) else energy_efficiency
-        tech_tier = self.map_node_output_tier(tech_tier) if isinstance(tech_tier, str) else tech_tier
-        extraction_tier = self.map_extraction_tier(extraction_tier) if isinstance(extraction_tier, str) else extraction_tier
-        super().__init__(connection_Tech, edge_throughput, energy_efficiency, tech_tier, extraction_tier)
-
-    def map_extraction_tier(self, tier_text):
-        return _tier_value(_TIERS_EXTRACT, tier_text, "extraction tier")
-
-    def map_node_output_tier(self, tier_text):
-        return _tier_value(_TIERS_NODE, tier_text, "node output tier")
-
-    def map_edge_throughput_tier(self, tier_text):
-        return _tier_value(_TIERS_EDGE, tier_text, "edge throughput tier")
-
-    def map_energy_efficiency_tier(self, tier_text):
-        return _tier_value(_TIERS_ENERGY, tier_text, "energy efficiency tier")
-
-    def set_tech_levels_from_gui(self, inputs: dict) -> None:
-        self.node_output_tech = self.get_node_output_multiplier(self.map_node_output_tier(inputs.get('node_output_tech', 'Tier 1')))
-        self.edge_throughput = self.get_edge_throughput_limit(self.map_edge_throughput_tier(inputs.get('edge_throughput', 'Tier 1')))
-        self.energy_efficiency = self.map_energy_efficiency_tier(inputs.get('energy_efficiency', 'Tier 1'))
-        self.extraction_tier = self.map_extraction_tier(inputs.get('extraction_tech', 'Tier 1'))
-        self.nd_limit = self.ND_Lim()
+        return lookup(_ND_LIMITS_BY_TECH, self.node_output_tech, "node output multiplier")[edge_idx]

@@ -1,53 +1,193 @@
-// INFO: Adds a Calculator button to Incremental Factory that asks the Production Calculator for 3 plans and shows them.
+// INFO: Adds the Production Calculator to Incremental Factory, synced to the save being played and dressed in the game's theme.
 (() => {
 	const SERVER = `http://127.0.0.1:${/*PORT*/8765}`;
-	const MODE = new URL(location.href).searchParams.get('mode') === 'micro' ? 'Infinite' : 'Factory Empire';
+	const STORE = 'production-calculator';
+	const DEFAULTS = {
+		sync: true, mode: 'game', base: 'macro', tiers: {}, rate: 200, power: 'coal', headroom: 5,
+		off: [], hotkey: 'C', corner: 'right', button: true, theme: 'game', product: 'drone',
+	};
+	// CODE_INTERACT: Each mode's colour, taken from the game's own mode picker.
+	const ACCENT = {
+		macro: { dark: '#e0a860', light: '#9a6420' },
+		infinite: { dark: '#6ab7ff', light: '#1f6fb8' },
+		custom: { dark: '#b39ddb', light: '#6f52b0' },
+	};
+	const GROUND = {
+		dark: { ground: '#171717', panel: '#1f1f1f', raised: '#262626', line: '#333', ink: '#e8e8e8', soft: '#a3a3a3' },
+		light: { ground: '#ddd', panel: '#eee', raised: '#e6e6e6', line: '#bbb', ink: '#171717', soft: '#555' },
+	};
+
+	let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') };
+	let save = null;
+	let choices = null;
+	const keep = () => localStorage.setItem(STORE, JSON.stringify(settings));
 
 	const host = document.createElement('div');
 	host.id = 'production-calculator';
 	const root = host.attachShadow({ mode: 'open' });
 	root.innerHTML = `
 <style>
-	:host { all: initial; font: 13px system-ui, sans-serif; color: #e8e8e8; }
-	button, select, input { font: inherit; color: inherit; background: #2a2a2a; border: 1px solid #555; border-radius: 4px; padding: 4px 8px; }
-	button { cursor: pointer; }
-	button:hover { border-color: #aaa; }
-	#open { position: fixed; right: 12px; bottom: 12px; z-index: 2147483000; background: #1d1d1d; }
-	#panel { position: fixed; inset: 4vh 4vw; z-index: 2147483001; display: none; flex-direction: column;
-		background: #171717; border: 1px solid #555; border-radius: 8px; box-shadow: 0 8px 40px #000a; }
-	#panel.shown { display: flex; }
-	form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border-bottom: 1px solid #333; }
-	#rate { width: 80px; }
-	#switches { display: flex; flex-wrap: wrap; gap: 8px; }
-	#switches label { display: flex; gap: 3px; align-items: center; }
-	#close { margin-left: auto; }
-	#note { padding: 6px 10px; min-height: 18px; color: #bbb; }
+	:host { all: initial; --accent: #e0a860; --ground: #171717; --raised: #222; --line: #333; --ink: #e8e8e8; --soft: #a3a3a3;
+		font: 13px "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+	* { box-sizing: border-box; }
+	button, select, input { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
+	button { cursor: pointer; transition: border-color .15s, background .15s; }
+	button:hover, select:hover, input:hover { border-color: var(--accent); }
+	:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+	.primary { background: var(--accent); border-color: var(--accent); color: #171717; font-weight: 600; }
+	#open { position: fixed; bottom: 12px; right: 12px; z-index: 2147483000; background: var(--ground); border-color: var(--accent);
+		transition: opacity .2s, transform .2s; }
+	#open.left { right: auto; left: 12px; }
+	#open[hidden] { display: none; }
+	:host(.shown) #open { opacity: 0; transform: translateY(8px); pointer-events: none; }
+	#panel { position: fixed; inset: 4vh 4vw; z-index: 2147483001; display: flex; flex-direction: column; overflow: hidden;
+		background: var(--ground); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 8px;
+		box-shadow: 0 12px 48px #000b; opacity: 0; transform: translateY(12px) scale(.985); visibility: hidden;
+		transition: opacity .2s ease, transform .2s ease, visibility 0s .2s, border-color .3s; }
+	:host(.shown) #panel { opacity: 1; transform: none; visibility: visible; transition: opacity .2s ease, transform .2s ease, border-color .3s; }
+	header, form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+	header h2 { margin: 0; font-size: 15px; font-weight: 600; }
+	#where { color: var(--soft); }
+	#where b { color: var(--accent); font-weight: 600; transition: color .3s; }
+	header .end { margin-left: auto; display: flex; gap: 6px; }
+	#rate { width: 90px; }
+	#note { padding: 6px 10px; min-height: 30px; color: var(--soft); }
 	#note.bad { color: #ff8a7a; }
-	iframe { flex: 1; width: 100%; border: 0; border-radius: 0 0 8px 8px; background: #fff; }
+	.body { position: relative; flex: 1; display: flex; min-height: 0; }
+	iframe { flex: 1; width: 100%; border: 0; opacity: 0; transition: opacity .25s; }
+	iframe.ready { opacity: 1; }
+	#settings { display: block; position: absolute; inset: 0 0 0 auto; width: min(360px, 100%); overflow: auto; padding: 12px 14px;
+		background: var(--raised); border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .2s ease; }
+	#settings.shown { transform: none; }
+	fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 12px; padding: 8px 10px; display: grid; gap: 6px; }
+	legend { color: var(--soft); padding: 0 4px; }
+	label { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+	label.box { justify-content: flex-start; }
+	label input[type=number] { width: 80px; }
+	#custom[hidden] { display: none; }
+	@media (prefers-reduced-motion: reduce) { *, #panel, :host(.shown) #panel { transition: none !important; } }
 </style>
 <button id="open" title="Production Calculator">Calculator</button>
-<div id="panel">
-	<form>
-		<select id="mode"></select>
-		<select id="product"></select>
-		<input id="rate" type="number" min="0" step="any" value="200" title="Per tick">
+<div id="panel" role="dialog" aria-label="Production Calculator">
+	<header>
+		<h2>Production Calculator</h2>
+		<span id="where"></span>
+		<span class="end">
+			<button id="sync" type="button" title="Read the save again">Sync</button>
+			<button id="gear" type="button" aria-expanded="false">Settings</button>
+			<button id="close" type="button">Close</button>
+		</span>
+	</header>
+	<form id="ask">
+		<select id="product" title="What to make"></select>
+		<input id="rate" type="number" min="0" step="any" title="Per tick">
+		<span>per tick on</span>
 		<select id="power" title="Power"></select>
-		<span id="switches" title="Ticked is used"></span>
-		<button id="plan" type="submit">Plan</button>
-		<button id="close" type="button">Close</button>
+		<button id="plan" class="primary" type="submit">Plan</button>
 	</form>
 	<div id="note"></div>
-	<iframe title="Plans"></iframe>
+	<div class="body">
+		<iframe title="Plans"></iframe>
+		<form id="settings">
+			<fieldset><legend>Game</legend>
+				<label class="box"><input type="checkbox" name="sync">Use the research in my save</label>
+				<label>Mode <select name="mode"></select></label>
+				<label>Theme <select name="theme">
+					<option value="game">Follow the game</option><option value="dark">Dark</option><option value="light">Light</option>
+				</select></label>
+			</fieldset>
+			<fieldset id="custom"><legend>Custom dials</legend>
+				<label>Rules from <select name="base"><option value="macro">Factory Empire</option><option value="infinite">Infinite</option></select></label>
+				<span id="tiers"></span>
+			</fieldset>
+			<fieldset><legend>Plans</legend>
+				<label>Default amount <input type="number" name="rate" min="0" step="any"></label>
+				<label>Spare room % <input type="number" name="headroom" min="0" step="1"></label>
+				<span id="switches"></span>
+			</fieldset>
+			<fieldset><legend>Window</legend>
+				<label>Open with Alt + <input name="hotkey" maxlength="1" size="2"></label>
+				<label class="box"><input type="checkbox" name="button">Show the Calculator button</label>
+				<label>Button corner <select name="corner"><option value="right">Bottom right</option><option value="left">Bottom left</option></select></label>
+			</fieldset>
+			<button type="button" id="reset">Back to defaults</button>
+		</form>
+	</div>
 </div>`;
 
 	const $ = (id) => root.getElementById(id);
+	const field = (name) => $('settings').elements[name];
 	const note = (text, bad = false) => {
 		$('note').textContent = text;
 		$('note').className = bad ? 'bad' : '';
 	};
-	const options = (select, values, chosen) => {
-		select.replaceChildren(...values.map(({ id, name }) => new Option(name, id, false, id === chosen)));
-	};
+	const fail = (error) => note(error.message, true);
+	const gameMode = () => save?.mode || new URL(location.href).searchParams.get('mode') || 'macro';
+	const mode = () => (settings.mode === 'game' ? gameMode() : settings.mode);
+
+	// CODE_INTERACT: Finds the save being played: whichever of the active save and the newest autosave was written last.
+	function readSave() {
+		return new Promise((resolve) => {
+			const opening = indexedDB.open('gameStatesDB');
+			opening.onupgradeneeded = () => opening.transaction.abort();
+			opening.onerror = () => resolve(null);
+			opening.onsuccess = () => {
+				const db = opening.result;
+				if (!db.objectStoreNames.contains('local')) return resolve(null);
+				const reading = db.transaction(['local', 'gameStates']);
+				const local = reading.objectStore('local');
+				const rows = reading.objectStore('gameStates');
+				const found = [];
+				for (const pointer of ['activeGameStateId', 'autosavePointer']) {
+					local.get(pointer).onsuccess = (event) => {
+						const id = event.target.result?.state;
+						if (id) rows.get(id).onsuccess = (got) => got.target.result && found.push(got.target.result);
+					};
+				}
+				reading.oncomplete = () => {
+					db.close();
+					const row = found.sort((a, b) => (b.manifest?.timestamp ?? 0) - (a.manifest?.timestamp ?? 0))[0];
+					if (!row) return resolve(null);
+					const sections = row.sections ?? {};
+					const done = sections.research?.researchData ?? sections.legacy?.researchData ?? row.researchData ?? [];
+					resolve({
+						name: row.manifest?.name ?? row.name ?? 'Autosave',
+						mode: row.manifest?.gameMode ?? row.gameMode ?? 'macro',
+						time: row.manifest?.timestamp ?? row.timestamp,
+						research: done.filter(([, value]) => value).map(([id]) => id),
+					});
+				};
+				reading.onerror = () => resolve(null);
+			};
+		});
+	}
+
+	// CODE_INTERACT: Matches the panel and the plan page to the game's light or dark theme and the mode's colour.
+	function dress() {
+		const theme = settings.theme === 'game' ? (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') : settings.theme;
+		const colours = { ...GROUND[theme], accent: ACCENT[mode()]?.[theme] ?? ACCENT.macro[theme] };
+		const page = $('panel').querySelector('iframe').contentDocument?.documentElement;
+		page?.setAttribute('data-theme', theme);
+		for (const [name, value] of Object.entries(colours)) {
+			host.style.setProperty(`--${name}`, value);
+			page?.style.setProperty(`--${name}`, value);
+		}
+		$('open').hidden = !settings.button;
+		$('open').classList.toggle('left', settings.corner === 'left');
+	}
+
+	function query(extra = {}) {
+		const ask = { mode: mode(), headroom: settings.headroom, ...extra };
+		if (ask.mode === 'custom') {
+			ask.base = settings.base;
+			ask.tiers = Object.entries(settings.tiers).map(([name, tier]) => `${name}:${tier}`).join(',');
+		} else if (settings.sync && save) {
+			ask.research = save.research.join(',');
+		}
+		const switches = choices?.switches ?? [];
+		ask.off = settings.off.filter((name) => switches.includes(name)).join(',');
+		return new URLSearchParams(ask);
+	}
 
 	async function ask(path) {
 		let reply;
@@ -60,49 +200,143 @@
 		return reply;
 	}
 
-	async function load(mode) {
-		note('Loading...');
-		const choices = await (await ask(`/choices?mode=${encodeURIComponent(mode)}`)).json();
-		options($('mode'), choices.modes.map((name) => ({ id: name, name })), choices.mode);
-		options($('product'), choices.products, $('product').value || 'drone');
-		options($('power'), choices.power.map((name) => ({ id: name, name })), choices.power[0]);
-		$('switches').replaceChildren(...choices.switches.map((name) => {
+	function where() {
+		const name = choices.modes.find((one) => one.id === mode())?.name ?? choices.mode;
+		const source = mode() === 'custom' ? `on ${choices.mode} rules, every research`
+			: settings.sync && save ? `${choices.synced.research} research from "${save.name}"${save.time ? `, saved ${new Date(save.time).toLocaleTimeString()}` : ''}`
+				: 'every research';
+		$('where').innerHTML = `<b></b> · <span></span>`;
+		$('where').querySelector('b').textContent = name;
+		$('where').querySelector('span').textContent = source;
+	}
+
+	function fill() {
+		const ready = choices.products.filter((item) => !item.needs);
+		const locked = choices.products.filter((item) => item.needs);
+		const group = (label, items) => {
+			const box = document.createElement('optgroup');
+			box.label = label;
+			box.append(...items.map((item) => {
+				const option = new Option(item.needs ? `${item.name} (${item.needs})` : item.name, item.id, false, item.id === settings.product);
+				option.disabled = Boolean(item.needs);
+				return option;
+			}));
+			return box;
+		};
+		$('product').replaceChildren(group('Ready to build', ready), ...(locked.length ? [group('Needs research first', locked)] : []));
+		if ($('product').selectedOptions[0]?.disabled !== false) $('product').value = ready[0]?.id ?? '';
+		$('rate').value ||= settings.rate;
+		$('power').replaceChildren(...choices.power.map((name) => new Option(name, name, false, name === settings.power)));
+
+		field('mode').replaceChildren(new Option(`Follow the game (${gameMode()})`, 'game'),
+			...choices.modes.map((one) => new Option(one.name, one.id)));
+		for (const name of ['sync', 'button']) field(name).checked = settings[name];
+		field('sync').disabled = mode() === 'custom';
+		for (const name of ['mode', 'theme', 'base', 'rate', 'headroom', 'hotkey', 'corner']) field(name).value = settings[name];
+		$('custom').hidden = mode() !== 'custom';
+		$('tiers').replaceChildren(...Object.entries(choices.tiers).filter(([, top]) => top > 0).map(([name, top]) => {
 			const label = document.createElement('label');
-			label.innerHTML = `<input type="checkbox" checked value="${name}">${name.replaceAll('_', ' ')}`;
+			label.textContent = name.replaceAll('_', ' ');
+			const dial = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: top, step: 1, name: `tier:${name}` });
+			dial.value = Math.min(settings.tiers[name] ?? top, top);
+			label.append(dial);
 			return label;
 		}));
-		note('');
+		$('switches').replaceChildren(...choices.switches.map((name) => {
+			const label = document.createElement('label');
+			label.className = 'box';
+			const box = Object.assign(document.createElement('input'), { type: 'checkbox', name: `use:${name}`, checked: !settings.off.includes(name) });
+			label.append(box, name.replaceAll('_', ' '));
+			return label;
+		}));
+		where();
+		dress();
+	}
+
+	async function load(resync = false) {
+		note('Reading your save...');
+		if (resync || !save) save = settings.sync ? await readSave() : null;
+		dress();
+		choices = await (await ask(`/choices?${query()}`)).json();
+		fill();
+		note(settings.sync && !save && mode() !== 'custom' ? 'No save found yet, so every research counts.' : '');
 	}
 
 	async function plan(event) {
-		event.preventDefault();
-		const off = [...$('switches').querySelectorAll('input:not(:checked)')].map((box) => box.value);
-		const query = new URLSearchParams({
-			mode: $('mode').value, product: $('product').value, rate: $('rate').value,
-			power: $('power').value, off: off.join(','),
-		});
+		event?.preventDefault();
+		settings.product = $('product').value;
+		settings.power = $('power').value;
+		keep();
 		$('plan').disabled = true;
 		note('Planning and simulating 3 factories. A big one can take a minute...');
 		try {
-			$('panel').querySelector('iframe').srcdoc = await (await ask(`/plan?${query}`)).text();
+			const page = await (await ask(`/plan?${query({ product: settings.product, rate: $('rate').value, power: settings.power })}`)).text();
+			const frame = $('panel').querySelector('iframe');
+			frame.classList.remove('ready');
+			frame.onload = () => {
+				dress();
+				frame.classList.add('ready');
+			};
+			frame.srcdoc = page;
 			note('');
 		} catch (error) {
-			note(error.message, true);
+			fail(error);
 		} finally {
 			$('plan').disabled = false;
 		}
 	}
 
-	$('open').onclick = () => {
-		$('panel').classList.add('shown');
-		if (!$('mode').options.length) load(MODE).catch((error) => note(error.message, true));
-	};
-	$('close').onclick = () => $('panel').classList.remove('shown');
-	$('mode').onchange = () => load($('mode').value).catch((error) => note(error.message, true));
-	root.querySelector('form').onsubmit = plan;
-	root.addEventListener('keydown', (event) => event.stopPropagation());
+	function change(event) {
+		const input = event.target;
+		const [kind, name] = input.name.split(':');
+		if (kind === 'tier') settings.tiers[name] = Number(input.value);
+		else if (kind === 'use') settings.off = input.checked ? settings.off.filter((one) => one !== name) : [...settings.off, name];
+		else if (input.type === 'checkbox') settings[kind] = input.checked;
+		else if (kind === 'hotkey') settings.hotkey = input.value.toUpperCase() || DEFAULTS.hotkey;
+		else settings[kind] = input.type === 'number' ? Number(input.value) : input.value;
+		keep();
+		if (['mode', 'base', 'sync'].includes(kind)) load(kind === 'sync').catch(fail);
+		else dress();
+	}
 
-	const attach = () => document.body.append(host);
+	const shown = () => host.classList.contains('shown');
+	function toggle(open = !shown()) {
+		host.classList.toggle('shown', open);
+		if (open && !choices) load().catch(fail);
+		if (open) $('product').focus();
+	}
+
+	$('open').onclick = () => toggle(true);
+	$('close').onclick = () => toggle(false);
+	$('sync').onclick = () => load(true).catch(fail);
+	$('gear').onclick = () => {
+		const open = $('settings').classList.toggle('shown');
+		$('gear').setAttribute('aria-expanded', open);
+	};
+	$('reset').onclick = () => {
+		settings = { ...DEFAULTS };
+		keep();
+		load().catch(fail);
+	};
+	$('ask').onsubmit = plan;
+	$('settings').addEventListener('change', change);
+	$('settings').onsubmit = (event) => event.preventDefault();
+	root.addEventListener('keydown', (event) => {
+		if (event.key === 'Escape') toggle(false);
+		event.stopPropagation();
+	});
+	addEventListener('keydown', (event) => {
+		if (event.altKey && event.code === `Key${settings.hotkey}`) {
+			event.preventDefault();
+			toggle();
+		}
+	}, true);
+	new MutationObserver(dress).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+	const attach = () => {
+		document.body.append(host);
+		dress();
+	};
 	if (document.body) attach();
 	else addEventListener('DOMContentLoaded', attach);
 })();

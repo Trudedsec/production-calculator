@@ -59,88 +59,89 @@ INFINITE_RECIPES = {
 }
 
 
-# INFO: Every recipe of the mode you picked.
+# INFO: Every recipe Factory Empire has.
+BASE_RECIPES = {
+    # COMPLEXITY_0: Level 0 Resources
+    'iron_ore': {'output': 1, 'Energy': 1},
+    'copper_ore': {'output': 1, 'Energy': 1},
+    'coal': {'output': 1, 'Energy': 1},
+    'titanium_ore': {'output': 1, 'Energy': 8},
+    'cobalt_ore': {'output': 1, 'Energy': 8},
+    'stone': {'output': 1, 'Energy': 1},
+    'oil_barrel': {'output': 1, 'Energy': 2},
+    'quartz': {'output': 1, 'Energy': 8},
+    'bauxite_ore': {'output': 1, 'Energy': 8},
+    'hafnium_ore': {'output': 1, 'Energy': 8},
+    'oxygen': {'output': .5, 'Yield': False, 'Energy': 8},
+    'graphite': {'output': 1, 'Energy': 8},
+
+    # COMPLEXITY_1: Direct Processing
+    'iron_plates': {'iron_ore': 2, 'coal': 0.2, 'output': 1, 'Energy': 0},
+    'copper_plates': {'copper_ore': 2, 'coal': 0.2, 'output': 1, 'Energy': 0},
+    'hg_copper_plates': {'copper_ore': 10, 'coal': 2, 'oxygen': 0.5, 'output': 1, 'Energy': 8},
+    'bricks': {'stone': 2, 'coal': 0.1, 'output': 1, 'Energy': 0},
+    'coal_ash': {'coal': 4, 'output': 0.5, 'Energy': 4},
+    'petroleum_barrel': {'oil_barrel': 10, 'output': 1, 'Energy': 3},
+    'silicon': {'quartz': 3, 'coal': 0.25, 'output': 1, 'Energy': 8},
+    'sulfur': {'petroleum_barrel': 1, 'output': 2, 'Energy': 2},
+    'aluminum': {'bauxite_ore': 2, 'coal': 1, 'oxygen': 0.5, 'output': 1, 'Energy': 8},
+    'hafnium_plate': {'hafnium_ore': 3, 'coal': 0.6, 'oxygen': 0.2, 'output': 1, 'Energy': 8},
+    'graphene': {'graphite': 2, 'coal_ash': 0.2, 'output': 1, 'Energy': 8},
+    'titanium_plate': {'titanium_ore': 4, 'coal': 2, 'oxygen': 1, 'output': 1, 'Energy': 32},
+    'cobalt_plate': {'cobalt_ore': 3, 'coal': 2.5, 'oxygen': 1, 'output': 1, 'Energy': 32},
+
+    # COMPLEXITY_2: Intermediate Products
+    'gears': {'iron_plates': 1, 'output': 2, 'Energy': 2},
+    'steel': {'iron_plates': 5, 'output': 1, 'Energy': 3},
+    'plastics': {'petroleum_barrel': 1, 'coal': 0.5, 'output': 3, 'Energy': 2},
+    'copper_cables': {'copper_plates': 1, 'output': 2, 'Energy': 2},
+    'hg_copper_cables': {'hg_copper_plates': 1, 'output': 2, 'Energy': 8},
+    'batteries': {'iron_plates': 1, 'copper_plates': 1, 'sulfur': 2, 'output': 1, 'Energy': 6},
+    'germanium': {'coal_ash': 0.2, 'output': 0.2, 'Energy': 8},
+    'silicon_dioxide': {'silicon': 1, 'oxygen': 2, 'output': 1, 'Energy': 8},
+    'low_k_dielectric': {'silicon_dioxide': 1, 'graphene': 2, 'output': 1, 'Energy': 8},
+    'phenolic_resin': {'petroleum_barrel': 1, 'coal': 4, 'coal_ash': 2, 'output': 1, 'Energy': 8},
+    'heat_sink': {'hg_copper_plates': 2, 'aluminum': 3, 'output': 4, 'Energy': 8},
+    'silicon_germanium': {'silicon': 1, 'germanium': 1, 'output': 2, 'Energy': 8},
+    'ap_material': {'hg_copper_plates': 1, 'phenolic_resin': 1, 'quartz': 1, 'output': 1, 'Energy': 16},
+    'germanium_sulfide': {'germanium': 2, 'sulfur': 2, 'output': 1, 'Energy': 32},
+
+    # COMPLEXITY_3: Advanced Intermediate Products
+    'nanowires': {'hafnium_plate': 1, 'silicon_germanium': 1, 'oxygen': 1, 'graphene': 1.5, 'output': 1, 'Energy': 8},
+    'high_k_dielectric': {'hafnium_plate': 1, 'low_k_dielectric': 1, 'sulfur': 2, 'output': 1, 'Energy': 8},
+    'metal_gate': {'high_k_dielectric': 1, 'titanium_plate': 16, 'cobalt_plate': 16, 'output': 1, 'Energy': 8},
+
+    # COMPLEXITY_4: Chips and Specialized Components
+    'gen1_chip': {'silicon': 2, 'copper_cables': 3, 'output': 1, 'Energy': 8},
+    'gen2_chip': {'silicon_dioxide': 1, 'copper_cables': 5, 'aluminum': 1, 'output': 1, 'Energy': 8},
+    'gen3_chip': {'low_k_dielectric': 1, 'copper_cables': 7, 'aluminum': 3, 'phenolic_resin': 1, 'output': 2, 'Energy': 8},
+    'gen4_chip': {'high_k_dielectric': 1, 'hg_copper_cables': 3, 'heat_sink': 1, 'phenolic_resin': 1, 'silicon_germanium': 1, 'output': 1, 'Energy': 8},
+    'gen5_chip': {'metal_gate': 1, 'hg_copper_cables': 5, 'heat_sink': 3, 'ap_material': 2, 'nanowires': 2, 'germanium_sulfide': 3, 'output': 1, 'Energy': 32},
+    'fuel_cell': {'coal': 10, 'petroleum_barrel': 10, 'output': 1, 'Energy': 6},
+
+    # COMPLEXITY_5: High-Level Assemblies and Final Products
+    'light_density_structures': {'copper_plates': 20, 'plastics': 5, 'steel': 2, 'output': 1, 'Energy': 6},
+    'rocket_control_units': {'gen5_chip': 1, 'gen4_chip': 5, 'gen3_chip': 10, 'gen2_chip': 25, 'gen1_chip': 50, 'output': 1, 'Energy': 6},
+    'rocket_parts': {'fuel_cell': 4, 'light_density_structures': 4, 'rocket_control_units': 4, 'output': 1, 'Energy': 20},
+    'satellite': {'copper_plates': 300, 'iron_plates': 180, 'plastics': 300, 'gen5_chip': 100, 'fuel_cell': 50, 'steel': 300, 'output': 1, 'Energy': 20},
+
+    # COMPLEXITY_6: Science Packs
+    'red_science': {'gears': 0.5, 'output': 0.1, 'Energy': 3},
+    'green_science': {'copper_cables': 14, 'bricks': 4, 'output': 1, 'Energy': 3},
+    'blue_science': {'silicon': 8, 'gen1_chip': 4, 'output': 1, 'Energy': 3},
+    'purple_science': {'sulfur': 20, 'gen2_chip': 4, 'output': 1, 'Energy': 3},
+    'yellow_science': {'gen3_chip': 2, 'gen2_chip': 4, 'sulfur': 8, 'output': 1, 'Energy': 3},
+    'white_science': {'satellite': 1, 'rocket_parts': 100, 'output': 400, 'Energy': 16},
+
+    # COMPLEXITY_SPECIAL: Additive's
+    'drone': {'gen1_chip': 1, 'gen2_chip': 1, 'copper_cables': 8, 'gears': 2, 'output': 1, 'Energy': 16},
+}
+
+
 class Production_Chain:
     def __init__(self, mode=EMPIRE):
         self.mode = find_mode(mode).name
-        self.production_chain = {
-            # COMPLEXITY_0: Level 0 Resources
-            'iron_ore': {'output': 1, 'Energy': 1},
-            'copper_ore': {'output': 1, 'Energy': 1},
-            'coal': {'output': 1, 'Energy': 1},
-            'titanium_ore': {'output': 1, 'Energy': 8},
-            'cobalt_ore': {'output': 1, 'Energy': 8},
-            'stone': {'output': 1, 'Energy': 1},
-            'oil_barrel': {'output': 1, 'Energy': 2},
-            'quartz': {'output': 1, 'Energy': 8},
-            'bauxite_ore': {'output': 1, 'Energy': 8},
-            'hafnium_ore': {'output': 1, 'Energy': 8},
-            'oxygen': {'output': .5, 'Yield': False, 'Energy': 8},
-            'graphite': {'output': 1, 'Energy': 8},
-
-            # COMPLEXITY_1: Direct Processing
-            'iron_plates': {'iron_ore': 2, 'coal': 0.2, 'output': 1, 'Energy': 0},
-            'copper_plates': {'copper_ore': 2, 'coal': 0.2, 'output': 1, 'Energy': 0},
-            'hg_copper_plates': {'copper_ore': 10, 'coal': 2, 'oxygen': 0.5, 'output': 1, 'Energy': 8},
-            'bricks': {'stone': 2, 'coal': 0.1, 'output': 1, 'Energy': 0},
-            'coal_ash': {'coal': 4, 'output': 0.5, 'Energy': 4},
-            'petroleum_barrel': {'oil_barrel': 10, 'output': 1, 'Energy': 3},
-            'silicon': {'quartz': 3, 'coal': 0.25, 'output': 1, 'Energy': 8},
-            'sulfur': {'petroleum_barrel': 1, 'output': 2, 'Energy': 2},
-            'aluminum': {'bauxite_ore': 2, 'coal': 1, 'oxygen': 0.5, 'output': 1, 'Energy': 8},
-            'hafnium_plate': {'hafnium_ore': 3, 'coal': 0.6, 'oxygen': 0.2, 'output': 1, 'Energy': 8},
-            'graphene': {'graphite': 2, 'coal_ash': 0.2, 'output': 1, 'Energy': 8},
-            'titanium_plate': {'titanium_ore': 4, 'coal': 2, 'oxygen': 1, 'output': 1, 'Energy': 32},
-            'cobalt_plate': {'cobalt_ore': 3, 'coal': 2.5, 'oxygen': 1, 'output': 1, 'Energy': 32},
-
-            # COMPLEXITY_2: Intermediate Products
-            'gears': {'iron_plates': 1, 'output': 2, 'Energy': 2},
-            'steel': {'iron_plates': 5, 'output': 1, 'Energy': 3},
-            'plastics': {'petroleum_barrel': 1, 'coal': 0.5, 'output': 3, 'Energy': 2},
-            'copper_cables': {'copper_plates': 1, 'output': 2, 'Energy': 2},
-            'hg_copper_cables': {'hg_copper_plates': 1, 'output': 2, 'Energy': 8},
-            'batteries': {'iron_plates': 1, 'copper_plates': 1, 'sulfur': 2, 'output': 1, 'Energy': 6},
-            'germanium': {'coal_ash': 0.2, 'output': 0.2, 'Energy': 8},
-            'silicon_dioxide': {'silicon': 1, 'oxygen': 2, 'output': 1, 'Energy': 8},
-            'low_k_dielectric': {'silicon_dioxide': 1, 'graphene': 2, 'output': 1, 'Energy': 8},
-            'phenolic_resin': {'petroleum_barrel': 1, 'coal': 4, 'coal_ash': 2, 'output': 1, 'Energy': 8},
-            'heat_sink': {'hg_copper_plates': 2, 'aluminum': 3, 'output': 4, 'Energy': 8},
-            'silicon_germanium': {'silicon': 1, 'germanium': 1, 'output': 2, 'Energy': 8},
-            'ap_material': {'hg_copper_plates': 1, 'phenolic_resin': 1, 'quartz': 1, 'output': 1, 'Energy': 16},
-            'germanium_sulfide': {'germanium': 2, 'sulfur': 2, 'output': 1, 'Energy': 32},
-
-            # COMPLEXITY_3: Advanced Intermediate Products
-            'nanowires': {'hafnium_plate': 1, 'silicon_germanium': 1, 'oxygen': 1, 'graphene': 1.5, 'output': 1, 'Energy': 8},
-            'high_k_dielectric': {'hafnium_plate': 1, 'low_k_dielectric': 1, 'sulfur': 2, 'output': 1, 'Energy': 8},
-            'metal_gate': {'high_k_dielectric': 1, 'titanium_plate': 16, 'cobalt_plate': 16, 'output': 1, 'Energy': 8},
-
-            # COMPLEXITY_4: Chips and Specialized Components
-            'gen1_chip': {'silicon': 2, 'copper_cables': 3, 'output': 1, 'Energy': 8},
-            'gen2_chip': {'silicon_dioxide': 1, 'copper_cables': 5, 'aluminum': 1, 'output': 1, 'Energy': 8},
-            'gen3_chip': {'low_k_dielectric': 1, 'copper_cables': 7, 'aluminum': 3, 'phenolic_resin': 1, 'output': 2, 'Energy': 8},
-            'gen4_chip': {'high_k_dielectric': 1, 'hg_copper_cables': 3, 'heat_sink': 1, 'phenolic_resin': 1, 'silicon_germanium': 1, 'output': 1, 'Energy': 8},
-            'gen5_chip': {'metal_gate': 1, 'hg_copper_cables': 5, 'heat_sink': 3, 'ap_material': 2, 'nanowires': 2, 'germanium_sulfide': 3, 'output': 1, 'Energy': 32},
-            'fuel_cell': {'coal': 10, 'petroleum_barrel': 10, 'output': 1, 'Energy': 6},
-
-            # COMPLEXITY_5: High-Level Assemblies and Final Products
-            'light_density_structures': {'copper_plates': 20, 'plastics': 5, 'steel': 2, 'output': 1, 'Energy': 6},
-            'rocket_control_units': {'gen5_chip': 1, 'gen4_chip': 5, 'gen3_chip': 10, 'gen2_chip': 25, 'gen1_chip': 50, 'output': 1, 'Energy': 6},
-            'rocket_parts': {'fuel_cell': 4, 'light_density_structures': 4, 'rocket_control_units': 4, 'output': 1, 'Energy': 20},
-            'satellite': {'copper_plates': 300, 'iron_plates': 180, 'plastics': 300, 'gen5_chip': 100, 'fuel_cell': 50, 'steel': 300, 'output': 1, 'Energy': 20},
-
-            # COMPLEXITY_6: Science Packs
-            'red_science': {'gears': 0.5, 'output': 0.1, 'Energy': 3},
-            'green_science': {'copper_cables': 14, 'bricks': 4, 'output': 1, 'Energy': 3},
-            'blue_science': {'silicon': 8, 'gen1_chip': 4, 'output': 1, 'Energy': 3},
-            'purple_science': {'sulfur': 20, 'gen2_chip': 4, 'output': 1, 'Energy': 3},
-            'yellow_science': {'gen3_chip': 2, 'gen2_chip': 4, 'sulfur': 8, 'output': 1, 'Energy': 3},
-            'white_science': {'satellite': 1, 'rocket_parts': 100, 'output': 400, 'Energy': 16},
-
-            # COMPLEXITY_SPECIAL: Additive's
-            'drone': {'gen1_chip': 1, 'gen2_chip': 1, 'copper_cables': 8, 'gears': 2, 'output': 1, 'Energy': 16},
-        }
-        if self.mode == INFINITE:
-            self.production_chain.update(INFINITE_RECIPES)
+        self.production_chain = {**BASE_RECIPES, **(INFINITE_RECIPES if self.mode == INFINITE else {})}
 
     COMPLEXITY_UNKNOWN = "UNKNOWN"
     COMPLEXITY_1 = "COMPLEXITY_1"
@@ -198,51 +199,25 @@ class Production_Chain:
 
 
 #INFO: GETS PRODUCED RECIPE LIST
-    def ProdRecipeList(self, product: str, Precipes=None):
-        if Precipes is None:
-            Precipes = {}
-
-        recipe = self.get_recipe(product)
-        Precipes[product] = recipe
-
-        for ingredient in ingredients_of(recipe):
-            if ingredient not in EXTRACTED_RESOURCES:
-                self.ProdRecipeList(ingredient, Precipes)
-
-        return Precipes
+    def ProdRecipeList(self, product: str):
+        return self.CombinedRecipeList(product)[0]
 
 
 #INFO: GETS EXTRACTED
-    def ExtRecipeList(self, product:str, Erecipes=None):
-        if Erecipes is None:
-            Erecipes = {}
-
-        recipe = self.get_recipe(product)
-        Erecipes[product] = recipe
-
-        for ingredient in ingredients_of(recipe):
-            if ingredient in EXTRACTED_RESOURCES:
-                self.ExtRecipeList(ingredient, Erecipes)
-
-        return Erecipes
+    def ExtRecipeList(self, product: str):
+        return {product: self.get_recipe(product), **self.CombinedRecipeList(product)[1]}
 
 
 #INFO: GETS BOTH RECIPE LISTS AS ONE
-    def CombinedRecipeList(self, product: str, Precipes=None, Erecipes=None):
-        if Precipes is None:
-            Precipes = {}
-        if Erecipes is None:
-            Erecipes = {}
-
-        recipe = self.get_recipe(product)
-        Precipes[product] = recipe
-        if product in EXTRACTED_RESOURCES:
-            Erecipes[product] = recipe
-
-        for ingredient in ingredients_of(recipe):
-            if ingredient in EXTRACTED_RESOURCES:
-                self.ExtRecipeList(ingredient, Erecipes)
-            else:
-                self.ProdRecipeList(ingredient, Precipes)
-
+    def CombinedRecipeList(self, product: str):
+        Precipes, Erecipes = {}, {}
+        to_visit = [product]
+        while to_visit:
+            item = to_visit.pop()
+            recipe = self.get_recipe(item)
+            if item in EXTRACTED_RESOURCES:
+                Erecipes[item] = recipe
+            if item not in Precipes and (item == product or item not in EXTRACTED_RESOURCES):
+                Precipes[item] = recipe
+                to_visit.extend(ingredients_of(recipe))
         return Precipes, Erecipes

@@ -1,6 +1,6 @@
 import pytest
 
-from Core.Data import EMPIRE, INFINITE
+from Core.Data import EMPIRE
 from Core.errors import InvalidInput, NotAvailable, UnknownOption
 from Core.Logic.Selector import Selector, Weights
 

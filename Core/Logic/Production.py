@@ -4,9 +4,7 @@ import math
 from dataclasses import dataclass
 from functools import lru_cache
 
-from Core.Data.beacons import BeaconInfo
-from Core.Data.parcels import ParcelType
-from Core.Data.recipes import ingredients_of
+from Core.Data import BeaconInfo, ParcelType, ingredients_of
 from Core.errors import InvalidInput, NoUsableOption, lookup, require_keys, require_whole
 from Core.Logic.Nodes import TOLERANCE
 from Core.Logic.Options import ParcelOption
@@ -79,7 +77,8 @@ class Producer:
         )
 
     # CALC_MATH: What the parcel makes and the links it needs, or the reason it can't be built.
-    def Try(self, job: Job, parcel: ParcelType, makers: int, beacons: int, speed: float, bonus: float) -> Fit | str:
+    def Try(self, job: Job, parcel: ParcelType, makers: int, beacons: int, kind: str | None) -> Fit | str:
+        bonus, speed = self.boost(kind, beacons)
         crowd, need = (f"{makers} makers", "need") if makers > 1 else ("1 maker", "needs")
         for name, qty, _ in job.inputs:
             if makers * qty * speed > parcel.storage + TOLERANCE:
@@ -129,7 +128,7 @@ class Producer:
     def _room(self, parcel: ParcelType, links: int) -> int:
         return parcel.room(links, self.switch.connection_tech, self.switch.extenders)
 
-    def Option(self, job: Job, parcel: ParcelType, makers: int, beacons: int, kind: str | None, bonus: float, fit: Fit) -> ParcelOption:
+    def Option(self, job: Job, parcel: ParcelType, makers: int, beacons: int, kind: str | None, fit: Fit) -> ParcelOption:
         names = [job.item, *(name for name, _, _ in job.inputs), *(name for name, _, _ in job.byproducts)]
         made = fit.output / (makers * job.output)
         return ParcelOption(
@@ -148,6 +147,21 @@ class Producer:
             idle=beacons * self.bec_energy,
         )
 
+    def boost(self, kind: str | None, beacons: int) -> tuple[float, float]:
+        bonus = lookup(self.bonus, kind, "beacon type") * beacons if kind and beacons else 0.0
+        return bonus, 1 + bonus if kind == "Speed" else 1.0
+
+    # INFO: Adds makers one by one and keeps every count that makes more than the one before.
+    def Fullest(self, job: Job, parcel: ParcelType, beacons: int, kind: str | None) -> tuple[list[tuple[int, Fit]], str | None]:
+        fits: list[tuple[int, Fit]] = []
+        for makers in range(1, parcel.slots - beacons + 1):
+            fit = self.Try(job, parcel, makers, beacons, kind)
+            if isinstance(fit, str):
+                return fits, fit
+            if not fits or fit.output > fits[-1][1].output + TOLERANCE:
+                fits.append((makers, fit))
+        return fits, None
+
     def Setup(
         self, item: str, makers=None, Bec_Qty=None, beacon_type: str = "Speed", parcel: str | None = None,
         last: bool = False, byproducts: bool = False,
@@ -155,26 +169,17 @@ class Producer:
         job = self.Prepare(item, last, byproducts)
         kind = max(self.parcels.values(), key=lambda p: p.slots) if parcel is None else lookup(self.parcels, parcel, "parcel")
         beacons = require_whole("Beacons", self.bec_qty if Bec_Qty is None else Bec_Qty, minimum=0)
-        b_type = BeaconInfo._normalize_type(beacon_type)
-        bonus = lookup(self.bonus, b_type, "beacon type") * beacons if beacons else 0.0
-        speed = 1 + bonus if b_type == "Speed" else 1.0
+        b_type = BeaconInfo.kind(beacon_type)
 
         if makers is not None:
             makers = require_whole("Makers", makers, minimum=1)
-            fit = self.Try(job, kind, makers, beacons, speed, bonus)
+            fit = self.Try(job, kind, makers, beacons, b_type)
             if isinstance(fit, str):
                 raise InvalidInput(fit)
-            return self.Option(job, kind, makers, beacons, b_type, bonus, fit)
+            return self.Option(job, kind, makers, beacons, b_type, fit)
 
-        best: tuple[int, Fit] | None = None
-        for count in range(1, kind.slots - beacons + 1):
-            fit = self.Try(job, kind, count, beacons, speed, bonus)
-            if isinstance(fit, str):
-                if best is None:
-                    raise NoUsableOption(fit)
-                break
-            if best is None or fit.output > best[1].output + TOLERANCE:
-                best = count, fit
-        if best is None:
-            raise InvalidInput(f"{beacons} beacons leave no slots for makers in a {kind.name} parcel.")
-        return self.Option(job, kind, best[0], beacons, b_type, bonus, best[1])
+        fits, why = self.Fullest(job, kind, beacons, b_type)
+        if not fits:
+            raise NoUsableOption(why) if why else InvalidInput(f"{beacons} beacons leave no slots for makers in a {kind.name} parcel.")
+        makers, fit = fits[-1]
+        return self.Option(job, kind, makers, beacons, b_type, fit)

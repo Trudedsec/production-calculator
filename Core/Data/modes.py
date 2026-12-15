@@ -19,7 +19,7 @@ class Mode:
 # INFO: The two game modes and what sets them apart.
 MODES = {
     EMPIRE: Mode(EMPIRE, "hub", None, None, (1,), ("empire", "macro")),
-    INFINITE: Mode(INFINITE, "source", 32, 1, (1, 4, 12), ("infinity", "micro")),
+    INFINITE: Mode(INFINITE, "source", 32, 1, (1, 4, 12), ("infinite", "infinity", "micro")),
 }
 
 

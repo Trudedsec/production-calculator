@@ -1,6 +1,6 @@
 import pytest
 
-from Core.Data.recipes import RECIPE_TAGS, Production_Chain, ingredients_of
+from Core.Data import RECIPE_TAGS, Production_Chain, ingredients_of
 from Core.Logic.RecipeBreakDown import BreakdownEngine
 
 CHAIN = Production_Chain()

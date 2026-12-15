@@ -4,7 +4,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from Core.Data.supply import ONE_PER_ITEM, SupplyLevel
+from Core.Data import ONE_PER_ITEM, SupplyLevel
 from Core.errors import InvalidInput, NoUsableOption, require_keys, require_number, require_whole
 from Core.Logic.Nodes import TOLERANCE
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
-from Core.Data.power import COAL, COAL_ASH, POWER
+from Core.Data import COAL, COAL_ASH, POWER
 from Core.Logic.Factory import Blueprint
 from Core.Logic.Nodes import TOLERANCE
 from Core.Logic.Options import ParcelOption

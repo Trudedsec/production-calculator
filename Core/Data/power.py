@@ -6,10 +6,7 @@ from Core.Data.modes import EMPIRE, INFINITE
 from Core.Data.parcels import PARCELS, ParcelType
 from Core.errors import InvalidInput, require_whole
 
-SUPPLY_ORDER = ("solar", "nuclear", "coal")
-
 FREE_ENERGY = 0.001
-FREE_ENERGY_AT_START = 16
 
 
 @dataclass(frozen=True)
@@ -38,9 +35,6 @@ POWER_SOURCES: Dict[str, Dict[str, PowerSource]] = {
     EMPIRE: {"coal": COAL_PLANT},
     INFINITE: {"coal": COAL_PLANT, "solar": SOLAR_ARRAY},
 }
-
-SOLAR_HUB_ENERGY = 1000
-SOLAR_HUB_BONUS = 0.25
 
 # INFO: The buildings that keep a reactor running.
 NUCLEAR_LOOP: Dict[str, Dict[str, Any]] = {
@@ -116,7 +110,3 @@ class Reactor:
             'fuel_recycler': self.outputs["used_fuel"] / NUCLEAR_LOOP['fuel_recycler']['used_fuel'],
             'coolant_recycler': self.outputs["used_coolant"] / NUCLEAR_LOOP['coolant_recycler']['used_coolant'],
         }
-
-    @property
-    def support_energy(self) -> float:
-        return sum(count * NUCLEAR_LOOP[building]['Energy'] for building, count in self.support.items())

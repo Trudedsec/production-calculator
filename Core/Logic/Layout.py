@@ -5,8 +5,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
-from Core.Data.parcels import BANKED, WAREHOUSE_CONNECTIONS
-from Core.Data.power import COAL, COAL_ASH
+from Core.Data import BANKED, COAL, COAL_ASH, WAREHOUSE_CONNECTIONS
 from Core.Logic.Nodes import HUB_INPUT, HUB_OUTPUT, NODE, SOURCE, WAREHOUSE, Node, Problem
 from Core.Logic.Options import ParcelOption
 from Core.Logic.Plan import Plan

@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import math
-from collections import defaultdict
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from Core.Data.parcels import NODE as NODE_PARCEL
+from Core.Data import NODE as NODE_PARCEL
 from Core.errors import ConfigError, LinkError, require_number
 
 NODE = "node"
@@ -150,16 +148,3 @@ class Node:
 
     def is_valid(self) -> bool:
         return not self.problems()
-
-
-def nodes_needed(links: int, limits: NodeLimits) -> int:
-    if links == 0:
-        return 0
-    return max(1, math.ceil((links - 2) / (limits.max_connections - 2)))
-
-
-def minimum_nodes(inputs: Iterable[Link], outputs: Iterable[Link], limits: NodeLimits) -> int:
-    links: defaultdict[str, int] = defaultdict(int)
-    for link in [*inputs, *outputs]:
-        links[link.resource] += 1
-    return sum(nodes_needed(count, limits) for count in links.values())

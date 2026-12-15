@@ -1,8 +1,6 @@
 import pytest
 
-from Core.Data import COAL_PLANT, SOLAR_ARRAY, PARCELS, Reactor, TechUpgrades
-from Core.Data.power import NUCLEAR_LOOP
-from Core.Data.upgrades import energy_share
+from Core.Data import COAL_PLANT, NUCLEAR_LOOP, PARCELS, SOLAR_ARRAY, Reactor, TechUpgrades, energy_share
 from Core.errors import InvalidInput, UnknownOption
 
 

@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 
-from Core.Data.names import find_icon, shown_name
+from Core.Data import find_icon, shown_name
 from Core.errors import TEMP, InvalidInput
 from Core.Logic.Factory import Blueprint, Factory
 from Core.Logic.Tree import FactoryTree

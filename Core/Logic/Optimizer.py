@@ -5,7 +5,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from Core.Data.power import (
+from Core.Data import (
     ASH_PER_ENERGY, COAL, COAL_ASH, COAL_PER_ENERGY, COAL_PLANT, OWN_POWER, POWER, POWER_SOURCES,
 )
 from Core.errors import InvalidInput, NoUsableOption, require_number

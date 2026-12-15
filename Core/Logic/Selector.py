@@ -5,19 +5,13 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from Core.Data.beacons import BeaconInfo
-from Core.Data.modes import EMPIRE, MODES, find_mode
-from Core.Data.parcels import PARCELS
-from Core.Data.power import OWN_POWER, POWER_SOURCES
-from Core.Data.recipes import Production_Chain
-from Core.Data.research import RESEARCH, unlocked_by
-from Core.Data.supply import HUB_PORTS, SUPPLY
-from Core.Data.upgrades import TechManager, energy_share
+from Core.Data import (
+    EMPIRE, HUB_PORTS, LAST_ENERGY_TIER, MODES, OWN_POWER, PARCELS, POWER_SOURCES, RESEARCH, SUPPLY,
+    BeaconInfo, Production_Chain, TechUpgrades, energy_share, find_mode, unlocked_by,
+)
 from Core.errors import InvalidInput, NotAvailable, lookup, require_number, require_whole
 from Core.Logic.Nodes import NodeLimits
 from Core.Logic.RecipeBreakDown import BreakdownEngine
-
-LAST_ENERGY_TIER = 20
 
 
 # EFFICIENCY_TUNING: How much parcels, power and raw material count when plans are compared.
@@ -207,6 +201,6 @@ class Selector:
         patch = self.mode.patch_cables[self.tiers["patch_cable"]] if self.will("patch_cable") else 1
         if self.mode.link is not None and self.mode.node_multiplier is not None:
             return NodeLimits(self.mode.link, self.mode.node_multiplier, patch_cable=patch)
-        return NodeLimits.from_tech(TechManager(
+        return NodeLimits.from_tech(TechUpgrades(
             edge_throughput=self.tiers["edge_throughput"], tech_tier=self.tiers["node_output"],
         ))

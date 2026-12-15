@@ -5,10 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from Core.Data.modes import EMPIRE, INFINITE
-from Core.Data.names import GAME_ICONS, find_icon, icon_file, shown_name
-from Core.Data.power import OWN_POWER
-from Core.Data.recipes import Production_Chain
+from Core.Data import (
+    EMPIRE, GAME_ICONS, INFINITE, OWN_POWER, Production_Chain, find_icon, icon_file, shown_name,
+)
 from Core.errors import InvalidInput
 from Core.Gui.TreeView import TreeView
 from Core.Logic.Factory import Factory

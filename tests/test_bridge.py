@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from Core.Data import GAME_FOLDERS, RESEARCH, research_names
 from Core.errors import RecipeNotFound
 from Core.Gui.Bridge import BACKUP, INSTALLED, TAG, Bridge, install, remove
 
@@ -29,12 +30,33 @@ def test_install_twice_then_remove_gives_the_game_back(game):
     assert not (game / INSTALLED).exists() and not (game / BACKUP).exists()
 
 
-@pytest.mark.parametrize("mode, name, power", [("macro", "Factory Empire", "coal"), ("micro", "Infinite", "solar")])
+@pytest.mark.parametrize("mode, name, power", [("macro", "Factory Empire", "coal"), ("infinite", "Infinite", "solar")])
 def test_choices_use_the_games_own_mode_names(mode, name, power):
-    choices = Bridge.Choices(mode)
+    choices = Bridge.Choices({"mode": mode})
     assert choices["mode"] == name and power in choices["power"]
-    assert {"id": "drone", "name": "Drone"} in choices["products"]
+    assert {"id": "drone", "name": "Drone", "needs": ""} in choices["products"]
     assert "speed_beacon" in choices["switches"] and "iron_ore" not in choices["switches"]
+
+
+@pytest.mark.skipif(not any((folder / "index.html").is_file() for folder in GAME_FOLDERS), reason="the game isn't installed")
+def test_a_saves_research_decides_what_is_ready():
+    choices = Bridge.Choices({"mode": "macro", "research": "steelMaking,droneTech,militaryTechTier1"})
+    ready = {item["id"] for item in choices["products"] if not item["needs"]}
+    assert "steel" in ready and "drone" not in ready and choices["power"] == ["coal", "own"]
+    assert choices["synced"] == {"research": 2, "unknown": ["Military Tech Tier 1"]}
+    assert research_names()["droneTechTier2"] == "Drone Hubs"
+
+
+@pytest.mark.skipif(not any((folder / "index.html").is_file() for folder in GAME_FOLDERS), reason="the game isn't installed")
+def test_every_research_the_calculator_knows_is_in_the_game():
+    assert set(RESEARCH) <= set(research_names().values())
+
+
+def test_custom_plans_on_its_base_rules_with_dials():
+    choices = Bridge.Choices({"mode": "custom", "base": "infinite"})
+    assert choices["mode"] == "Infinite" and choices["tiers"]["beacon"] == 3
+    page = Bridge.Plan({"mode": "custom", "base": "macro", "tiers": "beacon:1", "headroom": "10", "product": "gears", "rate": "10"})
+    assert '"product":"gears"' in page
 
 
 def test_plan_is_the_tree_page():

@@ -1,11 +1,9 @@
 import math
 
-from Core.Data.beacons import BeaconInfo
-from Core.Data.recipes import EXTRACTED_RESOURCES, Production_Chain
+from Core.Data import EXTRACTED_RESOURCES, BeaconInfo, Production_Chain
 from Core.errors import InvalidInput, lookup, require_keys, require_number, require_whole
-from Core.Logic.Extraction import Extractor
 from Core.Logic.Nodes import TOLERANCE
-from Core.Logic.Options import ParcelOption
+from Core.Logic.Options import ParcelOption, parcels_needed, strong
 
 MINED_PER_STEP = 50_000
 YIELD_STEP = 0.01
@@ -57,20 +55,16 @@ class ExtEng:
         return self.yields.get(item, self.min_yield)
 
     def Setup(self, item: str, miners=None, beacons=0, beacon_type: str = "Speed", yield_=None) -> ParcelOption:
-        miner_energy = lookup(self.recipes, item, "resource")["Energy"]
+        recipe = lookup(self.recipes, item, "resource")
         beacons = require_whole("Beacons", beacons)
         miners = require_whole("Miners", self.B_slots - beacons if miners is None else miners, minimum=1)
         yield_ = self.Yield(item) if yield_ is None else yield_
 
-        kind = BeaconInfo._normalize_type(beacon_type)
+        kind = BeaconInfo.kind(beacon_type)
         bonus = lookup(self.bonus, kind, "beacon type")
-        extractor = Extractor({
-            "df_raw": self.Resource_List, "initial_R": item, "initial_Qty": 1, "min_yield": yield_,
-            "Initial_Ext_Bec_Qty": beacons, "ext_tier": self.tier, "ext_eff_bonus": bonus,
-        })
-        output = extractor.Rate(miners, beacons)
+        output = self.Rate(item, miners, beacons, bonus, yield_)
 
-        drains = extractor.uses_yield and yield_ > self.min_yield + TOLERANCE
+        drains = recipe.get("Yield", True) and yield_ > self.min_yield + TOLERANCE
         free = self.tier * (1 + bonus * beacons if kind == "Productivity" else 1)
         speed = 1 + bonus * beacons if kind == "Speed" else 1
 
@@ -81,12 +75,20 @@ class ExtEng:
             max_connections=self.Connections(miners + beacons),
             beacons=beacons,
             beacon_type=kind if beacons else None,
-            energy=round(miners * miner_energy * speed + beacons * self.bec_energy, 6),
+            energy=round(miners * recipe["Energy"] * speed + beacons * self.bec_energy, 6),
             mined=round(output / free, 6) if drains else 0.0,
             parcel="extraction",
             links={item: 1},
             idle=beacons * self.bec_energy,
         )
+
+    # CALC_MATH: Rate = miners x output x beacon bonus x tier x yield. Oxygen ignores the yield.
+    def Rate(self, item: str, miners: int, beacons: int, bonus: float, yield_: float) -> float:
+        recipe = lookup(self.recipes, item, "resource")
+        if miners + beacons > self.B_slots:
+            raise InvalidInput(f"{miners:g} miners + {beacons:g} beacons don't fit in {self.B_slots} slots.")
+        yield_ = yield_ if recipe.get("Yield", True) else 1
+        return round(miners * recipe["output"] * (1 + bonus * beacons) * self.tier * yield_, 2)
 
     def Curve(self, item: str, beacon_type: str = "Speed") -> list[ParcelOption]:
         return [self.Setup(item, None, beacons, beacon_type) for beacons in range(self.B_slots)]
@@ -101,14 +103,11 @@ class ExtEng:
 
     def Projected(self, item: str) -> dict[str, ParcelOption]:
         setups = self.Setups(item)
-        best = max(option.output for option in setups)
-
-        near = [option for option in setups if option.output >= best * self.NEAR_BEST]
-        strong = [option for option in setups if option.output >= best * self.MIN_SHARE]
+        near = strong(setups, self.NEAR_BEST)
         return {
             "Most output": min(setups, key=lambda o: (-o.output, o.energy)),
             "Near best": min(near, key=lambda o: (o.beacons, -o.output)),
-            "Least power": min(strong, key=lambda o: (o.energy_each, -o.output)),
+            "Least power": min(strong(setups, self.MIN_SHARE), key=lambda o: (o.energy_each, -o.output)),
         }
 
     def Sim(self, item: str, option: ParcelOption, parcels: int = 1) -> list[tuple[int, float, float]]:
@@ -126,10 +125,4 @@ class ExtEng:
             yield_ = max(round(yield_ - YIELD_STEP, 2), self.min_yield)
 
     def extractors_needed(self) -> dict[str, dict[str, int]]:
-        return {
-            item: {
-                name: option.parcels_for(require_number(f"Quantity of '{item}'", qty, above=0))
-                for name, option in self.Projected(item).items()
-            }
-            for item, qty in self.Resource_List
-        }
+        return parcels_needed(self.Resource_List, self.Projected)

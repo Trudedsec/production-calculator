@@ -6,10 +6,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from Core.Data.modes import MODES, find_mode
-from Core.Data.names import GAME_FOLDERS, shown_name
-from Core.Data.power import OWN_POWER, POWER_SOURCES
-from Core.errors import CalcError, NoUsableOption, log, require_number
+from Core.Data import (
+    EMPIRE, INFINITE, OWN_POWER, POWER_SOURCES, game_folder, mode_from_game, progress, shown_name,
+)
+from Core.errors import CalcError, log, require_number, require_whole
 from Core.Gui.TreeView import TreeView
 from Core.Logic.Factory import Factory
 from Core.Logic.Selector import Selector
@@ -20,14 +20,7 @@ INSTALLED = "mods/production-calculator.js"
 TAG = f'<script src="/{INSTALLED}"></script>'
 BACKUP = "index.html.before-mod"
 SWITCHES = ("beacon", "parcel", "link")
-
-
-def game_folder() -> Path:
-    found = next((folder for folder in GAME_FOLDERS if (folder / "index.html").is_file()), None)
-    if found is None:
-        raise NoUsableOption("Incremental Factory isn't installed in any of these folders: "
-                             + ", ".join(str(folder) for folder in GAME_FOLDERS))
-    return found
+GAME_MODES = {"macro": EMPIRE, "infinite": INFINITE, "custom": "Custom"}
 
 
 # CODE_INTERACT: Puts the mod into the game, keeping the game's own start page next to it.
@@ -65,7 +58,7 @@ class Bridge(BaseHTTPRequestHandler):
         ask = {key: values[-1] for key, values in parse_qs(url.query).items()}
         try:
             if url.path == "/choices":
-                self._reply(200, json.dumps(self.Choices(ask.get("mode", ""))).encode(), "application/json")
+                self._reply(200, json.dumps(self.Choices(ask)).encode(), "application/json")
             elif url.path == "/plan":
                 self._reply(200, self.Plan(ask).encode(), "text/html; charset=utf-8")
             else:
@@ -73,26 +66,59 @@ class Bridge(BaseHTTPRequestHandler):
         except CalcError as error:
             self._reply(400, json.dumps({"error": str(error)}).encode(), "application/json")
 
-    @staticmethod
-    def Choices(mode: str) -> dict:
-        switch = Selector(find_mode(mode).name)
+    # CODE_INTERACT: What can be built with this save's research, so players don't have to check.
+    @classmethod
+    def Choices(cls, ask: dict[str, str]) -> dict:
+        switch, synced = cls._switch({**ask, "power": "coal", "tiers": ""})
         made = [item for item in switch.chain.production_chain if item not in switch.supply]
         return {
             "mode": switch.mode.name,
-            "modes": list(MODES),
-            "products": [{"id": item, "name": shown_name(item)} for item in made],
-            "power": [*POWER_SOURCES[switch.mode.name], OWN_POWER],
+            "modes": [{"id": game_id, "name": name} for game_id, name in GAME_MODES.items()],
+            "products": [
+                {"id": item, "name": shown_name(item), "needs": next(iter(switch.missing(item).values()), "")}
+                for item in made
+            ],
+            "power": [*(name for name in POWER_SOURCES[switch.mode.name] if switch.will(f"{name}_power")), OWN_POWER],
             "switches": [part.name for part in switch.parts.values() if part.kind in SWITCHES and part.can],
+            "tiers": {name: tier for name, tier in switch.tiers.items() if name != "supply"},
+            "synced": synced,
         }
 
     @classmethod
     def Plan(cls, ask: dict[str, str]) -> str:
-        off = tuple(sorted(name for name in ask.get("off", "").split(",") if name))
-        key = find_mode(ask.get("mode", "")).name, ask.get("power", "coal"), off
+        key = tuple(sorted((name, value) for name, value in ask.items() if name not in ("product", "rate")))
         if key not in cls.factories:
-            cls.factories[key] = Factory(Selector(key[0], off=off, power=key[1]))
+            cls.factories[key] = Factory(cls._switch(ask)[0])
         rate = require_number("Amount", ask.get("rate"), above=0)
         return TreeView(cls.factories[key].Projected(ask.get("product", ""), rate)).Page()
+
+    # SPECIAL_CASE: Custom has every research and lets each tier dial go anywhere up to the game's top.
+    @staticmethod
+    def _switch(ask: dict[str, str]) -> tuple[Selector, dict]:
+        custom = ask.get("mode") == "custom"
+        mode = mode_from_game(ask.get("mode", ""), ask.get("base", "macro")).name
+        research: list[str] | None = None
+        tiers: dict[str, int] = {}
+        unknown: list[str] = []
+        if "research" in ask and not custom:
+            research, tiers, unknown = progress(filter(None, ask["research"].split(",")), mode)
+        if custom:
+            tiers = Bridge._pairs(ask.get("tiers", ""))
+        switch = Selector(
+            mode, research,
+            off=tuple(sorted(filter(None, ask.get("off", "").split(",")))),
+            tiers=tiers, power=ask.get("power", "coal"),
+            headroom=require_number("Headroom", ask.get("headroom", 5), minimum=0) / 100,
+        )
+        return switch, {"research": None if research is None else len(research), "unknown": unknown}
+
+    @staticmethod
+    def _pairs(text: str) -> dict[str, int]:
+        pairs = {}
+        for pair in filter(None, text.split(",")):
+            name, _, value = pair.partition(":")
+            pairs[name] = require_whole(f"Tier of '{name}'", value)
+        return pairs
 
     def _reply(self, status: int, body: bytes, kind: str) -> None:
         self.send_response(status)

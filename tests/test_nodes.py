@@ -2,9 +2,9 @@ import math
 
 import pytest
 
-from Core.Data.upgrades import TechUpgrades
+from Core.Data import TechUpgrades
 from Core.errors import LinkError
-from Core.Logic.Nodes import Link, Node, NodeLimits, minimum_nodes, nodes_needed
+from Core.Logic.Nodes import Node, NodeLimits
 
 LIMITS = NodeLimits(edge_throughput=32, node_multiplier=2)
 
@@ -97,9 +97,3 @@ def test_bad_links_are_rejected():
     for rate in (0, -1, math.nan, math.inf):
         with pytest.raises(ValueError):
             node.add_output("lab-1", "bricks", rate)
-
-
-def test_nodes_needed():
-    assert [nodes_needed(links, LIMITS) for links in (0, 1, 25, 26, 48, 49)] == [0, 1, 1, 2, 2, 3]
-    links = [Link(f"kiln-{i}", item, 1) for item in ("bricks", "steel") for i in range(26)]
-    assert minimum_nodes(links, [], LIMITS) == 4
