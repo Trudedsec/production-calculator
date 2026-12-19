@@ -57,6 +57,8 @@ class FactorySim:
     SAME_ON_TARGET = 0.02
     LOOK = 7
     A_LOT = 0.2
+    AT_ESTIMATE = 0.005
+    DRAINING = 0.02
 
     def __init__(self, layout: Layout, quirks: bool = True):
         self.layout = layout
@@ -150,7 +152,7 @@ class FactorySim:
             self._advance(ticks - ticks // 2)
             return self._result(ticks - ticks // 2)
 
-        rate = self.layout.plan.rate
+        rate, estimate = self.layout.plan.rate, self.layout.plan.estimate
         before = 0.0
         length = self.SHORTEST
         while True:
@@ -161,7 +163,7 @@ class FactorySim:
             self._advance(window)
             now = self._average(window)
             same = self.SAME_ON_TARGET if min(now, before) >= rate * self.CLOSE_ENOUGH else self.SAME
-            if last or (before > 0 and abs(now - before) <= same * rate):
+            if last or (before > 0 and abs(now - before) <= same * rate) or self._at_estimate(window, estimate):
                 return self._result(window)
             before = now
             length *= 2
@@ -170,7 +172,15 @@ class FactorySim:
         for _ in range(ticks):
             self.Tick()
 
+    def _held(self) -> defaultdict[str, float]:
+        held: defaultdict[str, float] = defaultdict(float)
+        for name in self.works:
+            for item, amount in self.stocks[name].items():
+                held[item] += amount
+        return held
+
     def _start_counting(self) -> None:
+        self.held = self._held()
         self.made: dict[str, float] = dict.fromkeys(self.works, 0.0)
         self.raw: dict[str, float] = dict.fromkeys(self.layout.supply, 0.0)
         self.looks = 0
@@ -185,13 +195,26 @@ class FactorySim:
                 if crafts < work.count:
                     self.waits[work.item][item] += 1 - math.floor(crafts) / work.count
 
+    # EFFICIENCY_TUNING: Stops once the whole window and both its halves make what the math says, without living off its stock.
+    def _at_estimate(self, window: int, estimate: float) -> bool:
+        end = len(self.history)
+        held = self._held()
+        if any(held.get(item, 0.0) < amount * (1 - self.DRAINING) - 1 for item, amount in self.held.items()):
+            return False
+        return all(
+            abs(self._between(start, stop) - estimate) <= estimate * self.AT_ESTIMATE
+            for start, stop in [(end - window, end), (end - window, end - window // 2), (end - window // 2, end)]
+        )
+
     def _average(self, window: int) -> float:
+        return self._between(len(self.history) - window, len(self.history))
+
+    def _between(self, start: int, end: int) -> float:
         history = self.history
-        start = len(history) - window
-        starts = [tick for tick in range(max(start, 1), len(history)) if history[tick] > 0 and history[tick - 1] <= 0]
+        starts = [tick for tick in range(max(start, 1), end) if history[tick] > 0 and history[tick - 1] <= 0]
         if len(starts) > 2:
             return sum(history[starts[0]:starts[-1]]) / (starts[-1] - starts[0])
-        return sum(history[start:]) / window
+        return sum(history[start:end]) / (end - start)
 
     def _result(self, window: int) -> FactoryRun:
         plan = self.layout.plan

@@ -141,6 +141,23 @@ def test_too_little_power_is_found():
     assert run.power_share < 0.9
 
 
+@pytest.mark.parametrize("product", ["gears", "drone"])
+def test_the_simulation_stops_once_it_makes_what_the_math_says(product):
+    built = layout(product)
+    run = FactorySim(built).Run()
+    assert run.ticks < FactorySim.LONGEST
+    assert run.output == pytest.approx(built.plan.estimate, rel=FactorySim.AT_ESTIMATE)
+    assert FactorySim(built).Run(16000).output == pytest.approx(run.output, rel=FactorySim.AT_ESTIMATE)
+
+
+def test_the_math_takes_the_tightest_parcels_or_raw_material():
+    plan = layout("drone").plan
+    shares = [step.output / step.needed for step in plan.steps.values()]
+    shares += [option.rate / option.needed for option in plan.supply.values()]
+    assert plan.estimate == pytest.approx(plan.rate * min(shares))
+    assert plan.estimate >= plan.rate
+
+
 def test_falling_short_leads_to_another_try():
     tight = Factory(Selector("infinite", headroom=0))
     first = FactorySim(Layout(tight.optimizer.plan("gen4_chip", 200, weights=GOALS["Least power"]), tight.switch)).Run()

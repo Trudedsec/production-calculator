@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from Core.Logic.Nodes import Problem
+from Core.Logic.Nodes import TOLERANCE, Problem
 from Core.Logic.Options import ParcelOption
 from Core.Logic.SupEng import SupplyOption
 
@@ -69,6 +69,13 @@ class Plan:
     @property
     def raw(self) -> float:
         return sum(option.needed for option in self.supply.values())
+
+    # CALC_MATH: The most the plan can make by the numbers alone: its tightest parcels or raw material.
+    @property
+    def estimate(self) -> float:
+        shares = [step.output / step.needed for step in self.steps.values() if step.needed > TOLERANCE]
+        shares += [option.rate / option.needed for option in self.supply.values() if option.needed > TOLERANCE]
+        return self.rate * min(shares, default=1.0)
 
     def is_valid(self) -> bool:
         return not self.problems
