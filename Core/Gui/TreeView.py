@@ -9,6 +9,7 @@ from pathlib import Path
 
 from Core.Data import find_icon, shown_name
 from Core.errors import TEMP, InvalidInput
+from Core.Logic.BuildCost import BuildCost
 from Core.Logic.Factory import Blueprint, Factory
 from Core.Logic.Tree import FactoryTree
 
@@ -22,12 +23,14 @@ class TreeView:
             raise InvalidInput("There is no plan to show.")
         self.same = Factory.Same(blueprints)
         self.trees = {goal: FactoryTree(blueprint) for goal, blueprint in blueprints.items()}
+        self.costs = {goal: BuildCost(blueprint) for goal, blueprint in blueprints.items()}
         first = next(iter(self.trees.values()))
         self.product, self.rate, self.mode = first.plan.product, first.plan.rate, first.switch.mode.name
         self.chain = first.switch.chain.production_chain
 
     def Data(self) -> dict:
         items = {item for tree in self.trees.values() for item in tree.branches}
+        items |= {item for cost in self.costs.values() for bill in cost.bills for item in [bill.what, *bill.each] if item in self.chain}
         return {
             "product": self.product,
             "rate": self.rate,
@@ -35,7 +38,7 @@ class TreeView:
             "names": {item: shown_name(item) for item in sorted(items | set(self.chain))},
             "icons": self._icons(items),
             "same": self.same,
-            "plans": [self._plan(goal, tree) for goal, tree in self.trees.items()],
+            "plans": [self._plan(goal, tree) | {"build": self._build(self.costs[goal])} for goal, tree in self.trees.items()],
         }
 
     def Page(self) -> str:
@@ -57,6 +60,10 @@ class TreeView:
             item: "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
             for item, path in found.items() if path is not None
         }
+
+    @staticmethod
+    def _build(cost: BuildCost) -> dict:
+        return {"bills": [asdict(bill) | {"total": bill.total} for bill in cost.bills], "total": cost.total}
 
     @staticmethod
     def _plan(goal: str, tree: FactoryTree) -> dict:

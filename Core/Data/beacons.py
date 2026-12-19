@@ -2,6 +2,12 @@ from Core.errors import UnknownOption, lookup
 
 SPEED_BONUS = {"Tier 1": 0.04, "Tier 2": 0.08, "Tier 3": 0.16}
 BEACON_ENERGY = {"Tier 1": 12, "Tier 2": 24, "Tier 3": 48}
+# INFO: What one beacon of a tier costs to build; speed and productivity cost the same.
+BEACON_COST = {
+    "Tier 1": {"steel": 100, "gen2_chip": 100},
+    "Tier 2": {"steel": 350, "gen3_chip": 350},
+    "Tier 3": {"steel": 1000, "gen4_chip": 1000},
+}
 
 
 # INFO: The bonus and power use of every beacon tier.

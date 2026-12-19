@@ -65,19 +65,20 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 5. **Layout** (`Logic/Layout.py`) places the parcels and nodes and links them.
 6. **FactorySim** (`Logic/FactorySim.py`) runs the whole factory tick by tick, using **Tick** (`Logic/Tick.py`) for what one parcel makes and how links share items.
 7. **Factory** (`Logic/Factory.py`) does all of the above for the 3 goals and gives more room to whatever ran short. Each result is a **Blueprint**: the plan, its layout and its simulation, shown as tables.
-8. **TreeView** (`Gui/TreeView.py`) turns the plans into one clickable page (`Gui/tree.html`).
+8. **BuildCost** (`Logic/BuildCost.py`) runs last, on a finished Blueprint. It reads the `Build` tags and the other costs and only adds them up, so planning never depends on it.
+9. **TreeView** (`Gui/TreeView.py`) turns the plans into one clickable page (`Gui/tree.html`) with the tabs Tree list, Items and Build cost.
 
 ## Core/Data: the game facts
 
 | File | Key players |
 |---|---|
-| `recipes.py` | `BASE_RECIPES`, `INFINITE_RECIPES`, `Production_Chain` (the recipes of one mode), `ingredients_of`, `RECIPE_TAGS` (recipe keys that aren't ingredients) |
+| `recipes.py` | `BASE_RECIPES`, `INFINITE_RECIPES`, `Production_Chain` (the recipes of one mode), `ingredients_of`, `RECIPE_TAGS` (recipe keys that aren't ingredients: `output`, `Yield`, `Energy`, `Byproduct`, and `Build`, what the building that makes it costs) |
 | `modes.py` | `MODES`, `find_mode`. Factory Empire (`macro` in the game) and Infinite (`infinite`). |
-| `parcels.py` | `PARCELS` for each mode, `ParcelType`, link and warehouse limits |
-| `power.py` | `POWER_SOURCES`, `COAL_PLANT`, `SOLAR_ARRAY`, `Reactor` (the nuclear loop) |
+| `parcels.py` | `PARCELS` for each mode, `ParcelType` (with its cost), link and warehouse limits, `EXTENDER_COST` |
+| `power.py` | `POWER_SOURCES`, `COAL_PLANT`, `SOLAR_ARRAY` (each with what one generator costs), `Reactor` (the nuclear loop) |
 | `research.py` | `RESEARCH`: what each research unlocks and needs. `unlocked_by` |
 | `supply.py` | `SUPPLY`: what each hub or Source level brings in. `HUB_PORTS` |
-| `beacons.py` | `BeaconInfo`: bonus and power use of every beacon tier |
+| `beacons.py` | `BeaconInfo`: bonus and power use of every beacon tier. `BEACON_COST` |
 | `upgrades.py` | `TechUpgrades`, `energy_share`. Upgrade tiers into link limits and power savings |
 | `names.py` | `shown_name`, `find_icon`, `GAME_FOLDERS` (where Steam can have put the game) |
 | `game.py` | Reads facts straight from the installed game: `research_names` (game research ids to names), `progress` (a save's research to the calculator's), `mode_from_game`, `game_folder` |
@@ -101,6 +102,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 | `FactorySim.py` | `FactorySim`, `FactoryRun` |
 | `Tree.py` | `FactoryTree`: a finished plan from the product down to raw materials |
 | `Factory.py` | `Factory`, `Blueprint`. The whole calculator in one place. |
+| `BuildCost.py` | `BuildCost`, `Bill`: what a finished plan costs to build, counted after planning |
 
 ## Core/Gui: what people see
 

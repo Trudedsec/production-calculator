@@ -1,9 +1,9 @@
 # INFO: The one door to the game facts: everything outside Core/Data imports from here, files inside import each other directly.
-from Core.Data.beacons import BeaconInfo
+from Core.Data.beacons import BEACON_COST, BeaconInfo
 from Core.Data.game import game_folder, mode_from_game, progress, research_names
 from Core.Data.modes import EMPIRE, INFINITE, MODES, find_mode
 from Core.Data.names import GAME_FOLDERS, GAME_ICONS, find_icon, icon_file, shown_name
-from Core.Data.parcels import BANKED, NODE, PARCELS, WAREHOUSE_CONNECTIONS, ParcelType
+from Core.Data.parcels import BANKED, EXTENDER_COST, NODE, PARCELS, WAREHOUSE_CONNECTIONS, ParcelType
 from Core.Data.power import (
     ASH_PER_ENERGY, COAL, COAL_ASH, COAL_PER_ENERGY, COAL_PLANT, FREE_ENERGY, NUCLEAR_LOOP, OWN_POWER, POWER,
     POWER_SOURCES, SOLAR_ARRAY, Reactor,

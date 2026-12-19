@@ -77,6 +77,13 @@ th, td { padding: 0 12px; }
 .tag { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: hsl(var(--h) 75% 34%); }
 :root[data-theme=dark] .tag { color: hsl(var(--h) 70% 64%); }
 .from { font-weight: 600; margin-right: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 0; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip .icon { width: 20px; height: 20px; }
+.main.cost > tbody > tr > td { vertical-align: middle; }
+.totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 24px; margin: 0; padding: 12px 0; list-style: none; }
+.totals li { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.totals .num { margin-left: auto; font-weight: 600; }
 .sort { color: inherit; font-weight: inherit; }
 .sort:hover, .sort[aria-pressed=true] { color: var(--ink); }
 .busy { display: inline-flex; align-items: center; gap: 8px; }
@@ -107,7 +114,7 @@ th, td { padding: 0 12px; }
   <div class="plans" id="plans" role="group" aria-label="Plans"></div>
   <div id="notes"></div>
   <div class="tabs" role="tablist" aria-label="View">
-    <button role="tab" data-view="tree">Tree list</button><button role="tab" data-view="items">Items</button>
+    <button role="tab" data-view="tree">Tree list</button><button role="tab" data-view="items">Items</button><button role="tab" data-view="cost">Build cost</button>
   </div>
   <div class="bar">
     <span id="folding"><button class="link" id="open-all">Open all</button> &nbsp; <button class="link" id="close-all">Close all</button></span>
@@ -262,7 +269,39 @@ function drawPlans() {
   $("notes").innerHTML = notes.length ? `<div class="notes">${notes.map(note => `<p>${esc(note)}</p>`).join("")}</div>` : "";
 }
 
+const chips = amounts => `<div class="chips">${Object.entries(amounts).sort((a, b) => b[1] - a[1]).map(([item, qty]) =>
+  `<span class="chip" title="${esc(name(item))}">${icon(item)}${fmt(qty)}</span>`).join("")}</div>`;
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+function billName(bill) {
+  if (bill.kind === "maker") return `${icon(bill.what)}${esc(name(bill.what))} maker`;
+  if (bill.kind === "supply") return `${icon(bill.what)}${esc(name(bill.what))} <span class="soft">${esc(bill.detail)}</span>`;
+  return esc(capital(bill.what));
+}
+
+function drawCost() {
+  const build = plan().build;
+  $("head").innerHTML = `<tr><th>What to build</th><th class="num">How many</th><th>Each costs</th><th>All of them cost</th></tr>`;
+  $("body").innerHTML = build.bills.map(bill => `<tr>
+    <td><span class="name">${billName(bill)}</span></td>
+    <td class="num">${fmt(bill.count)}</td>
+    <td>${chips(bill.each)}</td>
+    <td>${chips(bill.total)}</td></tr>`).join("");
+  $("foot").innerHTML = `<tr><td colspan="4"><ul class="totals">${Object.entries(build.total).map(([item, qty]) =>
+    `<li>${icon(item)}${esc(name(item))}<span class="num">${fmt(qty)}</span></li>`).join("")}</ul></td></tr>`;
+  $("help").textContent = "Everything this plan needs to build, once: makers, beacons, extenders, power, parcels, nodes and the hub or source upgrades. The list at the bottom is the whole bill.";
+}
+
 function draw() {
+  const cost = state.view === "cost";
+  document.querySelectorAll("[data-view]").forEach(button => button.setAttribute("aria-selected", button.dataset.view === state.view));
+  $("table").classList.toggle("cost", cost);
+  if (cost) {
+    $("folding").hidden = true;
+    $("csv").hidden = true;
+    $("table").classList.remove("items");
+    drawCost();
+    return;
+  }
   const p = plan(), list = state.view === "items";
   document.querySelectorAll("[data-view]").forEach(button => button.setAttribute("aria-selected", button.dataset.view === state.view));
   $("folding").hidden = list;
