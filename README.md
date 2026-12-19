@@ -28,9 +28,13 @@ The plans open as one page with four tabs:
 
 The same page runs **inside the game** as a panel. There it reads your save, so it knows your mode and research, and marks the products you can't make yet with the research they need. It follows the game's light or dark theme and the colour of the mode you're playing.
 
+## Just playing?
+
+Download **Production Calculator.exe** from the [latest release](https://github.com/Trudedsec/production-calculator/releases/latest) and follow [INSTALL.md](INSTALL.md). It needs nothing but the game: you add one line to the game's Launch Options in Steam, and the calculator starts and stops with the game.
+
 ## Setup
 
-You need Windows, Python 3.13 and Incremental Factory installed through Steam.
+To run it from the code you need Windows, Python 3.13 and Incremental Factory installed through Steam.
 
 ```powershell
 python -m venv .venv
@@ -55,7 +59,13 @@ To take the mod out:
 .venv\Scripts\python.exe mod.py remove
 ```
 
-The mod changes one line in the game's `index.html` and keeps the original next to it as `index.html.before-mod`. A Steam update or "Verify integrity of game files" removes the mod: run `mod.py` again after one. The game folder is found by itself in the usual Steam places on C:, D: and E:.
+To start it with the game instead, put this in the game's Launch Options in Steam, with your own folder:
+
+```
+"E:\Production Calculator\.venv\Scripts\python.exe" "E:\Production Calculator\mod.py" %command%
+```
+
+The mod changes one line in the game's `index.html` and keeps the original next to it as `index.html.before-mod`. A Steam update or "Verify integrity of game files" removes the mod: run `mod.py` again after one, or let the Launch Options do it. The game folder is found by asking Steam where it keeps its games.
 
 ## In the terminal
 
@@ -71,6 +81,7 @@ It asks for the mode, the power source, anything you don't want to use, the prod
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .venv\Scripts\python.exe -m pytest
 .venv\Scripts\python.exe -m mypy Core main.py mod.py tests
+.venv\Scripts\python.exe -m PyInstaller calculator.spec   # dist\Production Calculator.exe
 ```
 
 | Folder | Holds |

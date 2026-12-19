@@ -64,3 +64,21 @@ def test_plan_is_the_tree_page():
     assert page.startswith("<!DOCTYPE html>") and '"product":"gears"' in page
     with pytest.raises(RecipeNotFound, match="Did you mean 'gears'"):
         Bridge.Plan({"mode": "macro", "product": "gear", "rate": "10"})
+
+
+def test_steams_launch_option_starts_the_game_with_the_calculator(monkeypatch, game):
+    import mod
+    started = []
+    monkeypatch.setattr(mod, "install", lambda: install(game))
+    monkeypatch.setattr(mod, "PORT", 1)
+    monkeypatch.setattr(mod, "serve", lambda port: started.append(port))
+    monkeypatch.setattr(mod.subprocess, "run", lambda command: started.append(command))
+    monkeypatch.setattr(mod.sys, "argv", ["mod.py", "C:/Games/Incremental Factory.exe", "-flag"])
+    mod.main()
+    assert TAG in (game / "index.html").read_text(encoding="utf-8")
+    assert started[-1] == ["C:/Games/Incremental Factory.exe", "-flag"] and 1 in started
+
+
+def test_the_game_is_looked_for_in_every_steam_library():
+    assert all(str(folder).endswith(str(Path("incremental-factory/resources/app"))) for folder in GAME_FOLDERS)
+    assert len(set(GAME_FOLDERS)) == len(GAME_FOLDERS) >= 3

@@ -1,12 +1,25 @@
+import re
 from pathlib import Path
-from typing import Dict, Iterable, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
-# INFO: Where Steam can have put the game.
-GAME_FOLDERS = (
-    Path("C:/Program Files (x86)/Steam/steamapps/common/incremental-factory/resources/app"),
-    Path("D:/SteamLibrary/steamapps/common/incremental-factory/resources/app"),
-    Path("E:/SteamLibrary/steamapps/common/incremental-factory/resources/app"),
-)
+GAME = "steamapps/common/incremental-factory/resources/app"
+USUAL_LIBRARIES = (Path("C:/Program Files (x86)/Steam"), Path("D:/SteamLibrary"), Path("E:/SteamLibrary"))
+
+
+# CODE_INTERACT: Asks Steam which folders it keeps games in, so the game is found on any drive.
+def steam_libraries() -> List[Path]:
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
+            steam = Path(winreg.QueryValueEx(key, "SteamPath")[0])
+        text = (steam / "steamapps/libraryfolders.vdf").read_text(encoding="utf-8", errors="ignore")
+    except (ImportError, OSError):
+        return []
+    return [steam] + [Path(found.replace("\\\\", "\\")) for found in re.findall(r'"path"\s+"([^"]+)"', text)]
+
+
+# INFO: Where Steam can have put the game: its own list first, then the usual places.
+GAME_FOLDERS = tuple(dict.fromkeys((library / GAME).resolve() for library in [*steam_libraries(), *USUAL_LIBRARIES]))
 GAME_ICONS = tuple(folder / "assets" for folder in GAME_FOLDERS)
 
 # SPECIAL_CASE: Items the game spells differently, for the picture and for the name.

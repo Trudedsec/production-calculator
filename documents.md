@@ -11,6 +11,8 @@ It runs on its own (`main.py`) or inside the game as a mod (`mod.py`).
 | `.venv\Scripts\python.exe main.py` | Asks questions in the terminal, prints the 4 plans and opens the tree page in your browser. |
 | `.venv\Scripts\python.exe mod.py` | Puts the mod into the game and answers it. Keep the window open while you play. |
 | `.venv\Scripts\python.exe mod.py remove` | Takes the mod out and gives the game its own start page back. |
+| `.venv\Scripts\python.exe mod.py <the game's command>` | What Steam runs with `... mod.py %command%` in the Launch Options: puts the mod in, starts the game and stops with it. |
+| `.venv\Scripts\python.exe -m PyInstaller calculator.spec` | Builds `dist\Production Calculator.exe`, the calculator for players without Python. |
 | `.venv\Scripts\python.exe -m pytest` | Runs the tests. |
 | `.venv\Scripts\python.exe -m mypy Core main.py mod.py tests` | Checks the types. |
 
@@ -21,6 +23,8 @@ Python 3.13. `requirements.txt` is what it needs to run, `requirements-dev.txt` 
 ```
 main.py          the calculator in a terminal
 mod.py           the calculator inside the game
+calculator.spec  how Production Calculator.exe is built
+INSTALL.md       how a player sets it up through Steam
 documents.md     this file
 Core/
   errors.py      every error the calculator can give, and the checks that raise them
@@ -80,7 +84,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 | `supply.py` | `SUPPLY`: what each hub or Source level brings in. `HUB_PORTS` |
 | `beacons.py` | `BeaconInfo`: bonus and power use of every beacon tier. `BEACON_COST` |
 | `upgrades.py` | `TechUpgrades`, `energy_share`. Upgrade tiers into link limits and power savings |
-| `names.py` | `shown_name`, `find_icon`, `GAME_FOLDERS` (where Steam can have put the game) |
+| `names.py` | `shown_name`, `find_icon`, `steam_libraries` (Steam's own list of game folders), `GAME_FOLDERS` (where Steam can have put the game) |
 | `game.py` | Reads facts straight from the installed game: `research_names` (game research ids to names), `progress` (a save's research to the calculator's), `mode_from_game`, `game_folder` |
 
 ## Core/Logic: choosing and calculating
@@ -120,7 +124,7 @@ The game is Electron. It has no mod loader, so `install` adds one line to the ga
 <script src="/mods/production-calculator.js"></script>
 ```
 
-It keeps the original as `index.html.before-mod`. A Steam update or a file check removes the patch. Run `mod.py` again after one.
+It keeps the original as `index.html.before-mod`. A Steam update or a file check removes the patch. Run `mod.py` again after one, or start it from the Launch Options, which puts it back every time. When Steam hands `mod.py` the game's command, `play` starts the calculator in the background (unless one is already listening), runs the game and returns when it closes.
 
 **`mod.js`, in the game:**
 - A Calculator button, and **Alt+C** to open and close (Esc closes).
