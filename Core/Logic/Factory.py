@@ -145,7 +145,7 @@ class Blueprint:
         ])
 
 
-# INFO: The whole calculator, from the product you pick to 3 tested plans.
+# INFO: The whole calculator, from the product you pick to 4 tested plans.
 class Factory:
     TRIES = 8
     MORE = 1.15

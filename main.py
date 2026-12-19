@@ -54,7 +54,7 @@ def look_closer(blueprint: Blueprint):
             print(error)
 
 
-# INFO: Asks what you want to build, plans 3 factories for it and shows them.
+# INFO: Asks what you want to build, plans 4 factories for it and shows them.
 def main():
     switch = get_user_switch()
     product, amount = get_user_input_recipe()
