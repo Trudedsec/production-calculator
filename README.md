@@ -2,13 +2,14 @@
 
 A strategy guide for [Incremental Factory](https://store.steampowered.com/app/2449430/), not the answer.
 
-Pick a product and how many you want per tick. The calculator plans three factories for it, runs each one tick by tick the way the game does, and shows you the numbers. You choose which plan to build.
+Pick a product and how many you want per tick. The calculator plans four factories for it, runs each one tick by tick the way the game does, and shows you the numbers. You choose which plan to build.
 
 | Plan | Saves on |
 |---|---|
 | **Fewest parcels** | space |
 | **Least power** | energy |
 | **Least raw** | ore and other raw materials |
+| **Least build cost** | what the buildings, beacons and parcels cost to build. This one may make 5% more or less than you asked if that is cheaper to build |
 
 Made for game version **9.0.1**: Factory Empire, Infinite, and the upcoming Custom mode.
 
@@ -37,7 +38,7 @@ python -m venv .venv
 .venv\Scripts\python.exe main.py
 ```
 
-It asks for the product, the amount, the mode and the power source. Then it prints the 3 plans and opens the tree page in your browser.
+It asks for the product, the amount, the mode and the power source. Then it prints the 4 plans and opens the tree page in your browser.
 
 **Inside the game**
 
@@ -81,7 +82,7 @@ The code is split three ways:
 | `Core/Logic` | The choosing and calculating: plans, layouts, the tick simulation |
 | `Core/Gui` | What people see: the tree page and the in-game mod |
 
-[documents.md](documents.md) explains every file, the path from a product to 3 plans, how the mod talks to the calculator, and what the tags in the code notes mean.
+[documents.md](documents.md) explains every file, the path from a product to 4 plans, how the mod talks to the calculator, and what the tags in the code notes mean.
 
 [history.md](history.md) tells how the calculator grew, from a spreadsheet in September 2024 to now.
 

@@ -3,9 +3,13 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from Core.Data import BEACON_COST, EXTENDER_COST, NODE, PARCELS, POWER_SOURCES
-from Core.Logic.Factory import Blueprint
+from Core.Data import BEACON_COST, EXTENDER_COST, NODE, PARCELS, POWER_SOURCES, ingredients_of
+from Core.Logic.Options import ParcelOption
+
+if TYPE_CHECKING:
+    from Core.Logic.Factory import Blueprint
 
 MAKER = "maker"
 BEACON = "beacon"
@@ -14,6 +18,41 @@ PARCEL = "parcel"
 NODES = "node"
 GENERATOR = "generator"
 SUPPLY = "supply"
+
+
+# CALC_MATH: What one of each item is worth in raw material, so a bill of many items weighs as one number.
+def raw_worth(recipes: Mapping[str, Mapping]) -> dict[str, float]:
+    worth: dict[str, float] = {}
+
+    def of(item: str, seen: frozenset[str]) -> float:
+        if item in worth:
+            return worth[item]
+        recipe = recipes.get(item, {})
+        inputs = ingredients_of(recipe)
+        if not inputs:
+            worth[item] = 1.0
+            return 1.0
+        if item in seen:
+            return 1.0
+        worth[item] = sum(qty * of(name, seen | {item}) for name, qty in inputs.items()) / recipe["output"]
+        return worth[item]
+
+    for item in recipes:
+        of(item, frozenset())
+    return worth
+
+
+def worth_of(amounts: Mapping[str, float], worth: Mapping[str, float]) -> float:
+    return sum(qty * worth.get(item, 1.0) for item, qty in amounts.items())
+
+
+def setup_cost(option: ParcelOption, recipes: Mapping[str, Mapping], tier: str | None, parcel: Mapping[str, float]) -> dict[str, float]:
+    summed: Counter[str] = Counter(parcel)
+    for amounts, count in ((recipes.get(option.recipe, {}).get("Build", {}), option.buildings),
+                           (BEACON_COST.get(tier, {}), option.beacons), (EXTENDER_COST, option.extenders)):
+        for item, qty in amounts.items():
+            summed[item] += qty * count
+    return dict(summed)
 
 
 @dataclass(frozen=True)
@@ -44,6 +83,10 @@ class BuildCost:
         for bill in self.bills:
             summed.update(bill.total)
         return dict(summed.most_common())
+
+    @property
+    def worth(self) -> float:
+        return worth_of(self.total, raw_worth(self.recipes))
 
     def _bills(self) -> Iterable[Bill]:
         layout, plan = self.blueprint.layout, self.blueprint.plan

@@ -46,7 +46,7 @@ def remove(game: Path | None = None) -> Path:
     return game
 
 
-# INFO: Answers the game: what can be built in a mode, and the 3 plans as the tree page.
+# INFO: Answers the game: what can be built in a mode, and the plans as the tree page.
 class Bridge(BaseHTTPRequestHandler):
     factories: dict[tuple, Factory] = {}
 

@@ -9,6 +9,7 @@ from Core.Data import (
     ASH_PER_ENERGY, COAL, COAL_ASH, COAL_PER_ENERGY, COAL_PLANT, OWN_POWER, POWER, POWER_SOURCES,
 )
 from Core.errors import InvalidInput, NoUsableOption, require_number
+from Core.Logic.BuildCost import raw_worth, setup_cost, worth_of
 from Core.Logic.Nodes import MAX_CONNECTIONS, TOLERANCE, Problem
 from Core.Logic.Options import ParcelOption
 from Core.Logic.Plan import Plan, Power, Step
@@ -19,14 +20,19 @@ from Core.Logic.SupEng import SupEng, SupplyOption
 
 ENERGY_UNIT = 512.0
 RAW_UNIT = 128.0
+BUILD_UNIT = 1024.0
 TIE_BREAK = 0.01
 
-# EFFICIENCY_TUNING: What each of the 3 plans saves on.
+# EFFICIENCY_TUNING: What each plan saves on.
 GOALS = {
     "Fewest parcels": Weights(parcels=1, energy=0, raw_material=0),
     "Least power": Weights(parcels=0.1, energy=1, raw_material=0),
     "Least raw": Weights(parcels=0.1, energy=0, raw_material=1),
+    "Least build cost": Weights(parcels=0.1, energy=0, raw_material=0, build=1),
 }
+# EFFICIENCY_TUNING: How far from the goal a plan may land, and in how many steps each way it looks.
+RATE_BAND = {"Least build cost": 0.05}
+BAND_STEPS = 2
 
 MAX_ATTEMPTS = 30
 MAX_ROUNDS = 60
@@ -103,11 +109,34 @@ class Optimizer:
         sources = POWER_SOURCES[switch.mode.name]
         self.power_source = None if switch.power == OWN_POWER else sources[switch.power]
         self.burns_coal = self.power_source is COAL_PLANT
+        self.recipes = switch.chain.production_chain
+        self.worth = raw_worth(self.recipes)
 
     def Projected(
         self, product: str, rate: float, supply_limits: Mapping[str, float] | None = None
     ) -> dict[str, Plan]:
-        return {goal: self.plan(product, rate, supply_limits, weights) for goal, weights in GOALS.items()}
+        return {
+            goal: self.plan(product, self.best_rate(product, rate, RATE_BAND.get(goal, 0.0), supply_limits, weights),
+                            supply_limits, weights)
+            for goal, weights in GOALS.items()
+        }
+
+    # EFFICIENCY_TUNING: Plans the goal a little under and over it, and keeps the rate whose plan costs least.
+    def best_rate(
+        self, product: str, rate: float, band: float, supply_limits: Mapping[str, float] | None = None,
+        weights: Weights | None = None,
+    ) -> float:
+        if not band:
+            return rate
+        scored = []
+        for step in range(-BAND_STEPS, BAND_STEPS + 1):
+            tried = rate * (1 + band * step / BAND_STEPS)
+            plan = self.plan(product, tried, supply_limits, weights)
+            scored.append((not plan.is_valid(), round(plan.cost, 9), abs(step), tried))
+        return min(scored)[3]
+
+    def _build_worth(self, option: ParcelOption) -> float:
+        return worth_of(setup_cost(option, self.recipes, self.switch.beacon_tier, self.switch.parcels[option.parcel].cost), self.worth)
 
     def plan(
         self, product: str, rate: float, supply_limits: Mapping[str, float] | None = None,
@@ -181,6 +210,10 @@ class Optimizer:
             per_energy += per_parcel / self.power_source.parcel_energy(self.power_parcel)
         if self.burns_coal:
             per_energy += COAL_PER_ENERGY * per_raw * scarcity[COAL]
+        per_build = weights.build / BUILD_UNIT
+        if per_build and self.power_source is not None:
+            generator = worth_of(self.power_source.cost, self.worth) / self.power_source.energy
+            per_energy += per_build * (generator + worth_of(self.power_parcel.cost, self.worth) / self.power_source.parcel_energy(self.power_parcel))
         per_energy *= self.switch.energy_multiplier
 
         prices: dict[str, float] = {}
@@ -196,7 +229,8 @@ class Optimizer:
                 own = scarcity[item] / option.output * (option.energy - option.idle) * per_energy
                 priced[item].append(Priced(
                     option,
-                    scarcity[item] * (per_parcel * (1 + option.connections / (MAX_CONNECTIONS - 2)) + option.idle * per_energy),
+                    scarcity[item] * (per_parcel * (1 + option.connections / (MAX_CONNECTIONS - 2)) + option.idle * per_energy)
+                    + (per_build * self._build_worth(option) if per_build else 0.0),
                     own + scarcity[item] * sum(qty * prices[name] for name, qty in takes),
                     self.switch.parcels[option.parcel].slots,
                     own,
@@ -232,6 +266,11 @@ class Optimizer:
         cost = weights.parcels * (sum(step.parcels for step in steps.values()) + power.parcels)
         cost += weights.energy * energy / ENERGY_UNIT
         cost += weights.raw_material * sum(option.needed for option in supply.values()) / RAW_UNIT
+        if weights.build:
+            built = sum(step.parcels * self._build_worth(step.option) for step in steps.values())
+            if self.power_source is not None:
+                built += power.parcels * (power.buildings * worth_of(self.power_source.cost, self.worth) + worth_of(self.power_parcel.cost, self.worth))
+            cost += weights.build * built / BUILD_UNIT
         return Plan(product, rate, steps, supply, draft.byproducts_used, power, cost, self._problems(needs, caps, supply))
 
     # EFFICIENCY_TUNING: Swaps setups like a bubble sort until the factory stops getting cheaper.

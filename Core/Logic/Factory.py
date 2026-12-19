@@ -9,7 +9,9 @@ import pandas as pd
 from Core.errors import InvalidInput, lookup
 from Core.Logic.FactorySim import FactoryRun, FactorySim
 from Core.Logic.Layout import Layout
-from Core.Logic.Optimizer import GOALS, Optimizer
+from Core.Logic.BuildCost import BuildCost
+from Core.Logic.Nodes import TOLERANCE
+from Core.Logic.Optimizer import GOALS, RATE_BAND, Optimizer
 from Core.Logic.Plan import Plan
 from Core.Logic.Selector import Selector, Weights
 from Core.Logic.SupEng import SupEng
@@ -152,6 +154,7 @@ class Factory:
         "Fewest parcels": lambda blueprint: blueprint.layout.total_parcels,
         "Least power": lambda blueprint: blueprint.run.power_used,
         "Least raw": lambda blueprint: blueprint.run.raw_used,
+        "Least build cost": lambda blueprint: BuildCost(blueprint).worth,
     }
     STRICTER = (0.3, 0.1)
 
@@ -159,45 +162,55 @@ class Factory:
         self.switch = switch or Selector()
         self.optimizer = Optimizer(self.switch)
 
-    # INFO: Builds the 3 plans and makes sure each one is the best at its own goal.
+    # INFO: Builds a plan for every goal and makes sure each one is the best at its own goal.
     def Projected(
         self, product: str = PRODUCT, rate: float = RATE, supply_limits: Mapping[str, float] | None = None,
         done: Callable[[str, Blueprint], object] = lambda goal, blueprint: None,
     ) -> dict[str, Blueprint]:
         plans = {}
         for goal, weights in GOALS.items():
-            plans[goal] = self.Build(product, rate, weights, supply_limits)
+            plans[goal] = self.Build(product, rate, weights, supply_limits, RATE_BAND.get(goal, 0.0))
             done(goal, plans[goal])
 
         for goal, weights in GOALS.items():
             for stricter in self.STRICTER:
-                if goal == "Fewest parcels" or self._winner(goal, plans) is plans[goal]:
+                if goal == "Fewest parcels" or self._winner(goal, plans, rate) is plans[goal]:
                     break
-                tried = self.Build(product, rate, replace(weights, parcels=weights.parcels * stricter), supply_limits)
-                plans[goal] = self._winner(goal, {"before": plans[goal], "stricter": tried})
-        winners = {goal: self._winner(goal, plans) for goal in plans}
+                tried = self.Build(product, rate, replace(weights, parcels=weights.parcels * stricter), supply_limits,
+                                   RATE_BAND.get(goal, 0.0))
+                plans[goal] = self._winner(goal, {"before": plans[goal], "stricter": tried}, rate)
+        winners = {goal: self._winner(goal, plans, rate) for goal in plans}
         for goal, winner in winners.items():
             if winner is not plans[goal]:
                 done(goal, winner)
         return winners
 
-    def _winner(self, goal: str, plans: Mapping[str, Blueprint]) -> Blueprint:
+    # SPECIAL_CASE: Only a goal with a band may win with a plan that makes less than asked.
+    def _winner(self, goal: str, plans: Mapping[str, Blueprint], rate: float) -> Blueprint:
         own = plans.get(goal)
-        return min(plans.values(), key=lambda plan: (not plan.works, self.BEST_AT[goal](plan), plan is not own))
+        band = RATE_BAND.get(goal, 0.0)
+        allowed = [plan for plan in plans.values() if plan.plan.rate >= rate * (1 - band) - TOLERANCE] or [own]
+        return min(allowed, key=lambda plan: (not plan.works, self.BEST_AT[goal](plan), plan is not own))
 
     @staticmethod
     def Same(blueprints: Mapping[str, Blueprint]) -> list[str]:
         goals: defaultdict[int, list[str]] = defaultdict(list)
         for goal, blueprint in blueprints.items():
             goals[id(blueprint)].append(goal)
-        return [f"{' and '.join(same)} are the same plan here: it's the best at both." if len(same) == 2
-                else "One plan is the best at everything here." for same in goals.values() if len(same) > 1]
+        return [
+            "One plan is the best at everything here." if len(same) == len(blueprints)
+            else f"{', '.join(same[:-1])} and {same[-1]} are the same plan here: it's the best at "
+                 + ("both." if len(same) == 2 else "all of them.")
+            for same in goals.values() if len(same) > 1
+        ]
 
     # INFO: Plans and simulates one factory, and gives more room to what ran short.
     def Build(
         self, product: str = PRODUCT, rate: float = RATE, weights: Weights | None = None,
-        supply_limits: Mapping[str, float] | None = None,
+        supply_limits: Mapping[str, float] | None = None, band: float = 0.0,
     ) -> Blueprint:
+        asked = rate
+        rate = self.optimizer.best_rate(product, rate, band, supply_limits, weights)
         boost: dict[str, float] = {}
         at_least: dict[str, float] = {}
         best: Blueprint | None = None
@@ -220,6 +233,11 @@ class Factory:
                 if item != product and step.made > step.needed:
                     at_least[item] = step.made + plan.byproducts.get(item, 0.0)
         assert best is not None
+        if abs(rate - asked) > TOLERANCE:
+            best.layout.notes.append(
+                f"This plan makes {rate:,.4g} per tick, {rate / asked:.1%} of the goal: within {band:.0%} of it, "
+                "that was the cheapest to build."
+            )
         return best
 
     @staticmethod

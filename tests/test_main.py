@@ -24,7 +24,7 @@ def test_enter_all_the_way_gives_200_drones(answers, opened, capsys):
     answers("", "", "", "", "", "", "", "gears", "gear", "")
     main.main()
     shown = capsys.readouterr().out
-    assert "3 factories for 200 drone per tick" in shown
+    assert "4 factories for 200 drone per tick" in shown
     for goal in ("Fewest parcels", "Least power", "Least raw"):
         assert re.search(rf"{goal}: \d+ parcels, 20\d\.\d per tick", shown)
     assert "Unknown item 'gear'. Did you mean 'gears'?" in shown

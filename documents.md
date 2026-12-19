@@ -1,6 +1,6 @@
 # Production Calculator for Incremental Factory
 
-A strategy guide, not the answer. You pick a product and how many per tick. The calculator plans three factories for it (**Fewest parcels**, **Least power**, **Least raw**), runs each one tick by tick the way the game does, and shows confident numbers. It never says "build this".
+A strategy guide, not the answer. You pick a product and how many per tick. The calculator plans four factories for it (**Fewest parcels**, **Least power**, **Least raw**, **Least build cost**), runs each one tick by tick the way the game does, and shows confident numbers. It never says "build this".
 
 It runs on its own (`main.py`) or inside the game as a mod (`mod.py`).
 
@@ -8,7 +8,7 @@ It runs on its own (`main.py`) or inside the game as a mod (`mod.py`).
 
 | Command | What it does |
 |---|---|
-| `.venv\Scripts\python.exe main.py` | Asks questions in the terminal, prints the 3 plans and opens the tree page in your browser. |
+| `.venv\Scripts\python.exe main.py` | Asks questions in the terminal, prints the 4 plans and opens the tree page in your browser. |
 | `.venv\Scripts\python.exe mod.py` | Puts the mod into the game and answers it. Keep the window open while you play. |
 | `.venv\Scripts\python.exe mod.py remove` | Takes the mod out and gives the game its own start page back. |
 | `.venv\Scripts\python.exe -m pytest` | Runs the tests. |
@@ -47,7 +47,7 @@ The door lists exactly what the rest of the project uses. A game fact nobody use
 
 `Core/__init__.py`, `Core/Logic/__init__.py` and `Core/Gui/__init__.py` are empty on purpose. They only mark the folders as packages so `from Core.Logic.Factory import Factory` works the same for Python, pytest and mypy. Logic files are imported by their own file name because they import each other a lot, and a door there would tie them in loops.
 
-## From a product to 3 plans
+## From a product to 4 plans
 
 ```
 Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──> Blueprint ──> TreeView / Bridge
@@ -65,7 +65,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 5. **Layout** (`Logic/Layout.py`) places the parcels and nodes and links them.
 6. **FactorySim** (`Logic/FactorySim.py`) runs the whole factory tick by tick, using **Tick** (`Logic/Tick.py`) for what one parcel makes and how links share items.
 7. **Factory** (`Logic/Factory.py`) does all of the above for the 3 goals and gives more room to whatever ran short. Each result is a **Blueprint**: the plan, its layout and its simulation, shown as tables.
-8. **BuildCost** (`Logic/BuildCost.py`) runs last, on a finished Blueprint. It reads the `Build` tags and the other costs and only adds them up, so planning never depends on it.
+8. **BuildCost** (`Logic/BuildCost.py`) adds up what a finished Blueprint costs to build from the `Build` tags and the other costs. `raw_worth` values every item by the raw material it takes, so a bill becomes one number: the Least build cost goal prices setups with it, and tries rates within `RATE_BAND` of the goal.
 9. **TreeView** (`Gui/TreeView.py`) turns the plans into one clickable page (`Gui/tree.html`) with the tabs Tree list, Items and Build cost.
 
 ## Core/Data: the game facts
@@ -88,7 +88,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 | File | Key players |
 |---|---|
 | `Selector.py` | `Selector`, `Weights` (how much parcels, power and raw count), `Part` |
-| `Optimizer.py` | `Optimizer`, `GOALS` (what each of the 3 plans saves on) |
+| `Optimizer.py` | `Optimizer`, `GOALS` (what each plan saves on), `RATE_BAND` (how far from the goal a plan may land: 5% for Least build cost), `best_rate` |
 | `Production.py` | `Producer`: what a parcel makes with any mix of makers and beacons. `fill_pace` |
 | `ProdEng.py` | `ProdEng`: every production parcel worth building for an item |
 | `ExtEng.py` | `ExtEng`: every way to fill an extraction parcel |
@@ -102,7 +102,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 | `FactorySim.py` | `FactorySim`, `FactoryRun` |
 | `Tree.py` | `FactoryTree`: a finished plan from the product down to raw materials |
 | `Factory.py` | `Factory`, `Blueprint`. The whole calculator in one place. |
-| `BuildCost.py` | `BuildCost`, `Bill`: what a finished plan costs to build, counted after planning |
+| `BuildCost.py` | `BuildCost`, `Bill`: what a finished plan costs to build. `raw_worth`, `setup_cost` |
 
 ## Core/Gui: what people see
 
@@ -141,7 +141,7 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
 | Address | Answer |
 |---|---|
 | `/choices?mode=&research=` | Modes, products (with what research each still needs), power, switches, tiers, how much research was synced |
-| `/plan?mode=&product=&rate=&power=&off=&headroom=&research=` | The tree page with the 3 plans |
+| `/plan?mode=&product=&rate=&power=&off=&headroom=&research=` | The tree page with the 4 plans |
 | Custom adds `base=macro\|infinite&tiers=beacon:2,...` | Every research, with a dial for each tier |
 
 **Custom** is the game's third mode, still "Coming soon" in 9.0.1. Until it has rules of its own, the calculator plans it on Factory Empire or Infinite rules and lets you set each tier.

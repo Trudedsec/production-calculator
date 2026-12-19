@@ -9,7 +9,7 @@ from Core.errors import InvalidInput, NoUsableOption, UnknownOption
 from Core.Logic.Factory import Factory
 from Core.Logic.FactorySim import FactorySim
 from Core.Logic.Layout import Layout
-from Core.Logic.Optimizer import GOALS, Optimizer
+from Core.Logic.Optimizer import GOALS, RATE_BAND, Optimizer
 from Core.Logic.Options import ParcelOption
 from Core.Logic.Selector import Selector
 from Core.Logic.SupEng import SupplyOption
@@ -51,8 +51,8 @@ def test_the_simulator_does_what_the_game_does(saved):
 def test_200_drones(mode):
     plans = FACTORIES[mode].Projected()
     assert list(plans) == list(GOALS)
-    for blueprint in plans.values():
-        assert blueprint.works and blueprint.run.output >= 199
+    for goal, blueprint in plans.items():
+        assert blueprint.works and blueprint.run.output >= 199 * (1 - RATE_BAND.get(goal, 0.0))
         assert blueprint.layout.problems() == []
         assert blueprint.run.power_share > 0.99
 
@@ -63,8 +63,18 @@ def test_200_drones(mode):
 def test_every_plan_is_the_best_at_its_own_goal(mode, product, rate):
     plans = FACTORIES[mode].Projected(product, rate)
     for goal, score in Factory.BEST_AT.items():
+        allowed = [blueprint for blueprint in plans.values() if blueprint.plan.rate >= rate * (1 - RATE_BAND.get(goal, 0.0)) - 1e-9]
         assert plans[goal].works
-        assert score(plans[goal]) == min(score(blueprint) for blueprint in plans.values()), goal
+        assert score(plans[goal]) == min(score(blueprint) for blueprint in allowed), goal
+
+
+def test_build_cost_plan_stays_within_its_band():
+    plans = FACTORIES["infinite"].Projected("gen2_chip", 20)
+    plan = plans["Least build cost"].plan
+    assert 20 * (1 - RATE_BAND["Least build cost"]) - 1e-9 <= plan.rate <= 20 * (1 + RATE_BAND["Least build cost"]) + 1e-9
+    for goal in GOALS:
+        if goal not in RATE_BAND:
+            assert plans[goal].plan.rate == 20
 
 
 def test_it_says_when_two_goals_have_the_same_plan():
@@ -73,6 +83,8 @@ def test_it_says_when_two_goals_have_the_same_plan():
     assert Factory.Same(plans) == ["Fewest parcels and Least power are the same plan here: it's the best at both."]
     assert Factory.Same({"a": plans["Least raw"], "b": plans["Least power"]}) == []
     assert Factory.Same(dict.fromkeys("abc", plans["Least raw"])) == ["One plan is the best at everything here."]
+    three = {"a": plans["Least raw"], "b": plans["Least raw"], "c": plans["Least raw"], "d": plans["Least power"]}
+    assert Factory.Same(three) == ["a, b and c are the same plan here: it's the best at all of them."]
 
 
 @pytest.mark.parametrize("mode, product", [(mode, product) for mode in FACTORIES for product in SCIENCE] + [("infinite", "white_science")])

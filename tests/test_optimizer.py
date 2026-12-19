@@ -20,7 +20,7 @@ def optimizer(mode="empire", **how):
 def test_everything_a_step_takes_is_made(mode, product, rate):
     for plan in OPTIMIZERS[mode].Projected(product, rate).values():
         assert plan.is_valid()
-        used = defaultdict(float, {product: rate, "coal": plan.power.coal})
+        used = defaultdict(float, {product: plan.rate, "coal": plan.power.coal})
         on_the_side = defaultdict(float, {"coal_ash": plan.power.coal_ash})
         for step in plan.steps.values():
             assert step.spare >= -1e-3 and step.option.fits
@@ -40,10 +40,11 @@ def test_everything_a_step_takes_is_made(mode, product, rate):
 @pytest.mark.parametrize("mode", OPTIMIZERS)
 def test_every_goal_is_the_best_at_its_own_thing(mode):
     plans = OPTIMIZERS[mode].Projected("drone", 200)
-    assert list(plans) == ["Fewest parcels", "Least power", "Least raw"]
-    assert plans["Fewest parcels"].parcels == min(plan.parcels for plan in plans.values())
-    assert plans["Least power"].energy == min(plan.energy for plan in plans.values())
-    assert plans["Least raw"].raw == min(plan.raw for plan in plans.values())
+    assert list(plans) == ["Fewest parcels", "Least power", "Least raw", "Least build cost"]
+    full = [plan for plan in plans.values() if plan.rate == 200]
+    assert plans["Fewest parcels"].parcels == min(plan.parcels for plan in full)
+    assert plans["Least power"].energy == min(plan.energy for plan in full)
+    assert plans["Least raw"].raw == min(plan.raw for plan in full)
 
 
 def test_ingredients_out_of_parcels_that_mostly_wait_count_for_what_they_cost():

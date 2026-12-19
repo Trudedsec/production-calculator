@@ -20,6 +20,7 @@ class Weights:
     parcels: float = 1.0
     energy: float = 1.0
     raw_material: float = 0.25
+    build: float = 0.0
 
     def __post_init__(self):
         for name, value in vars(self).items():
