@@ -105,7 +105,11 @@ def test_the_network_holds_every_link_and_says_what_each_end_is(drones):
     for blueprint, plan in zip(drones.values(), TreeView(drones).Data()["plans"]):
         layout = blueprint.layout
         assert sum(len(links) for links in plan["wires"].values()) == len(layout.wires)
-        assert {name for links in plan["wires"].values() for link in links for name in link} == set(plan["places"])
+        assert {name for links in plan["wires"].values() for link in links for name in link[:2]} == set(plan["places"])
+        into_exit = sum(flow for source, target, flow, _ in plan["wires"][blueprint.plan.product] if target == layout.exit)
+        assert into_exit == pytest.approx(blueprint.run.output, rel=0.01)
+        assert all(limit is None or flow <= limit + 1e-6 for links in plan["wires"].values() for _, _, flow, limit in links)
+        assert set(plan["trouble"]) <= set(plan["places"])
         assert {name for name, (kind, _) in plan["places"].items() if kind == "node"} == set(layout.nodes)
         assert all(item in plan["items"] for _, item in plan["places"].values())
         assert plan["estimate"] == blueprint.plan.estimate >= blueprint.plan.rate

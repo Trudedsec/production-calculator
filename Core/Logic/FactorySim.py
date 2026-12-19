@@ -33,6 +33,7 @@ class FactoryRun:
     steps: dict[str, StepRun]
     held_back_by: list[str]
     history: list[float] = field(repr=False)
+    flows: dict[str, list[float]] = field(default_factory=dict, repr=False)
 
     @property
     def share(self) -> float:
@@ -183,6 +184,8 @@ class FactorySim:
         self.held = self._held()
         self.made: dict[str, float] = dict.fromkeys(self.works, 0.0)
         self.raw: dict[str, float] = dict.fromkeys(self.layout.supply, 0.0)
+        for network in self.networks.values():
+            network.carried = [0.0] * len(network.wires)
         self.looks = 0
         self.waits: dict[str, defaultdict[str, float]] = {item: defaultdict(float) for item in self.layout.plan.steps}
 
@@ -242,6 +245,7 @@ class FactorySim:
             steps=steps,
             held_back_by=[] if output >= plan.rate * self.CLOSE_ENOUGH else self._bottlenecks(steps, raw, power_share),
             history=self.history,
+            flows={item: [amount / window for amount in network.carried] for item, network in self.networks.items()},
         )
 
     # INFO: Follows what the product waits for, down to what runs short.

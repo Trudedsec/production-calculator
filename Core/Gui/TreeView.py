@@ -11,6 +11,7 @@ from Core.Data import POWER, find_icon, shown_name
 from Core.errors import TEMP, InvalidInput
 from Core.Logic.BuildCost import BuildCost
 from Core.Logic.Factory import Blueprint, Factory
+from Core.Logic.Tick import UNLIMITED
 from Core.Logic.Tree import FactoryTree
 
 PAGE = Path(__file__).with_name("tree.html")
@@ -93,13 +94,15 @@ class TreeView:
             **TreeView._network(blueprint),
         }
 
-    # INFO: Every link of the layout by item, and what each end of a link is.
+    # INFO: Every link of the layout by item with what it carried in the simulation, what each end is and what is wrong with it.
     @staticmethod
     def _network(blueprint: Blueprint) -> dict:
-        layout = blueprint.layout
-        wires: dict[str, list[list[str]]] = {}
+        layout, flows = blueprint.layout, blueprint.run.flows
+        wires: dict[str, list[list]] = {}
         for wire in layout.wires:
-            wires.setdefault(wire.item, []).append([wire.source, wire.target])
+            links = wires.setdefault(wire.item, [])
+            carried = flows[wire.item][len(links)] if wire.item in flows else 0.0
+            links.append([wire.source, wire.target, carried, None if wire.limit >= UNLIMITED else wire.limit])
         places = {
             **{name: ["parcel", name.rsplit(" ", 1)[0]] for name in layout.parcels},
             **{name: ["power", POWER] for name in layout.power},
@@ -107,5 +110,17 @@ class TreeView:
             **{name: ["node", node.resource] for name, node in layout.nodes.items()},
             layout.exit: ["exit", blueprint.plan.product],
         }
-        used = {name for links in wires.values() for link in links for name in link}
-        return {"wires": wires, "places": {name: place for name, place in places.items() if name in used}}
+        used = {name for links in wires.values() for link in links for name in link[:2]}
+        trouble = {name: [problem.message for problem in node.problems()] for name, node in layout.nodes.items()}
+        connections: dict[str, int] = {}
+        for wire in layout.wires:
+            for name in (wire.source, wire.target):
+                connections[name] = connections.get(name, 0) + 1
+        for name, option in layout.parcels.items():
+            if connections.get(name, 0) > option.max_connections:
+                trouble[name] = [f"{name} uses {connections[name]} of {option.max_connections} connections."]
+        return {
+            "wires": wires,
+            "places": {name: place for name, place in places.items() if name in used},
+            "trouble": {name: found for name, found in trouble.items() if found},
+        }

@@ -8,12 +8,12 @@
 <style>
 :root {
   --ground: #eef1f3; --panel: #ffffff; --raised: #f5f7f8; --ink: #17212a; --soft: #566572; --line: #d3dbe0;
-  --accent: #b45309; --accent-soft: #fdf0dd; --meter: #3b7ea1; --track: #dde5ea; --good: #23734a; --bad: #b3261e;
+  --accent: #b45309; --accent-soft: #fdf0dd; --meter: #3b7ea1; --track: #dde5ea; --good: #23734a; --bad: #b3261e; --warn: #c27c0e;
   color-scheme: light;
 }
 :root[data-theme=dark] {
   --ground: #12181d; --panel: #1a2229; --raised: #212b33; --ink: #e6ecf0; --soft: #9aabb8; --line: #303d47;
-  --accent: #f0a53a; --accent-soft: #33291a; --meter: #6bb0d3; --track: #2c3841; --good: #6cc597; --bad: #f2938c;
+  --accent: #f0a53a; --accent-soft: #33291a; --meter: #6bb0d3; --track: #2c3841; --good: #6cc597; --bad: #f2938c; --warn: #e8a33d;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -106,26 +106,54 @@ th, td { padding: 0 12px; }
 .notes p { margin: 0; }
 .help { margin: 14px 0 0; color: var(--soft); max-width: 80ch; }
 
-.net-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+main.wide { max-width: none; }
+.net-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .net-bar strong { font-weight: 600; }
-.graph { position: relative; margin: 20px; }
-.graph svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.edge { fill: none; stroke: var(--soft); stroke-width: 1.5; opacity: .45; transition: opacity .12s; }
-.edge.side { stroke-dasharray: 5 4; }
-.graph .edge { pointer-events: visibleStroke; }
-.graph.hover .edge { opacity: .08; }
-.graph.hover .edge.on { opacity: 1; stroke: var(--accent); stroke-width: 2; }
-.graph.hover .box:not(.on) { opacity: .45; }
-.box { position: absolute; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; transition: opacity .12s; }
+.zoom { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.zoom [data-zoom=in], .zoom [data-zoom=out] { font-size: 18px; line-height: 1; padding: 0 4px; }
+#zoom-at { min-width: 3.2em; text-align: center; color: var(--soft); }
+.viewport { overflow: auto; max-height: calc(100vh - 230px); cursor: grab; }
+.viewport.dragging { cursor: grabbing; user-select: none; }
+.canvas { position: relative; padding: 20px; }
+.graph { position: relative; transform-origin: 0 0; }
+.graph svg { position: absolute; inset: 0; overflow: visible; }
+.wire { transition: opacity .12s; }
+.edge { fill: none; stroke: var(--soft); stroke-width: 1.5; opacity: .5; pointer-events: visibleStroke; }
+.wire.side .edge { stroke-dasharray: 5 4; }
+.wire.other .edge { stroke: var(--meter); }
+.wire.full .edge { stroke: var(--warn); stroke-width: 2.5; opacity: .8; }
+.rate { font-size: 11px; font-variant-numeric: tabular-nums; fill: var(--soft); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+.graph.hover .wire { opacity: .1; }
+.graph.hover .wire.on { opacity: 1; }
+.graph.hover .wire.on .edge { opacity: 1; stroke-width: 2.5; }
+.graph.hover .wire.on:not(.full):not(.other) .edge { stroke: var(--accent); }
+.graph.hover .wire.on .rate { fill: var(--ink); font-weight: 600; }
+.graph.hover .box:not(.on) { opacity: .4; }
+.box { position: absolute; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; cursor: default; transition: opacity .12s; }
+.box::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--stripe, transparent); }
+button.box { cursor: pointer; }
 button.box:hover { border-color: var(--accent); }
+.box.raw, .stripe.raw { --stripe: var(--meter); }
+.box.made, .stripe.made { --stripe: var(--soft); }
+.box.side, .stripe.side { --stripe: var(--good); }
+.box.power, .stripe.power { --stripe: var(--warn); }
 .box.product { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.box.node { background: var(--raised); border-style: dashed; justify-content: center; }
+.box.node { background: var(--raised); border-style: dashed; justify-content: center; padding: 0 8px; }
 .box.end { background: var(--accent-soft); }
+.box.group { box-shadow: 3px 3px 0 -1px var(--panel), 3px 3px 0 0 var(--line); overflow: visible; }
+.box.opened { border-style: dotted; }
+.box.bad { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
 .box .label { min-width: 0; }
-.box .label > span, .box .label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.box .label > span, .box .label small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .box .tag { margin-left: 6px; }
-.key { display: flex; gap: 16px; margin-left: auto; color: var(--soft); font-size: 13px; }
-.key svg { width: 26px; height: 8px; vertical-align: middle; margin-right: 4px; }
+.flag { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: auto; border-radius: 50%; background: var(--bad); color: var(--panel); font-size: 11px; font-style: normal; }
+.stripe { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--stripe); vertical-align: -1px; margin: 0 2px 0 8px; }
+.key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--soft); font-size: 13px; }
+.key svg { width: 26px; height: 8px; vertical-align: middle; margin-right: 4px; overflow: visible; }
+.key .edge { opacity: 1; }
+.trouble { color: var(--bad); }
+.trouble summary { cursor: pointer; font-weight: 600; }
+.trouble ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink); max-width: 70ch; }
 </style>
 </head>
 <body>
@@ -148,7 +176,7 @@ button.box:hover { border-color: var(--accent); }
 <script>
 const DATA = /*DATA*/null;
 const START_DEPTH = 2;
-const state = { plan: 0, view: "tree", sort: "needed", up: false, folds: new Map(), open: new Set(), focus: null };
+const state = { plan: 0, view: "tree", sort: "needed", up: false, folds: new Map(), open: new Set(), focus: null, expanded: new Set(), zoom: null, zoomed: 1 };
 const $ = id => document.getElementById(id);
 const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const name = item => item === "out" ? "Leaves the factory" : DATA.names[item] || item;
@@ -313,114 +341,310 @@ function drawCost() {
   $("help").textContent = "Everything this plan needs to build, once: makers, beacons, extenders, power, parcels, nodes and the hub or source upgrades. The list at the bottom is the whole bill.";
 }
 
-// Columns by the longest way in from where things start, then each column sorted by its neighbours so fewer lines cross.
-function layered(names, edges, last) {
-  const into = new Map(names.map(n => [n, []])), out = new Map(names.map(n => [n, []]));
-  edges.forEach(edge => { if (edge.from !== edge.to) { into.get(edge.to).push(edge.from); out.get(edge.from).push(edge.to); } });
+// Columns by the longest way in from where things start. A long line gets a stop in every column it crosses, so it runs through the gaps.
+const STOP = 10;
+function layered(nodes, edges, last) {
+  const ids = nodes.map(node => node.id), into = new Map(ids.map(id => [id, []]));
+  edges.forEach(edge => { if (edge.from !== edge.to) into.get(edge.to).push(edge.from); });
   const depth = new Map(), walking = new Set();
-  const deep = n => {
-    if (depth.has(n)) return depth.get(n);
-    if (walking.has(n)) return -1;
-    walking.add(n);
-    const found = Math.max(-1, ...into.get(n).map(deep)) + 1;
-    walking.delete(n);
-    depth.set(n, found);
+  const deep = id => {
+    if (depth.has(id)) return depth.get(id);
+    if (walking.has(id)) return -1;
+    walking.add(id);
+    const found = Math.max(-1, ...into.get(id).map(deep)) + 1;
+    walking.delete(id);
+    depth.set(id, found);
     return found;
   };
-  names.forEach(deep);
+  ids.forEach(deep);
   const most = Math.max(0, ...depth.values());
-  last.forEach(n => depth.set(n, most));
+  last.forEach(id => depth.set(id, most));
   const columns = Array.from({ length: most + 1 }, () => []);
-  names.forEach(n => columns[depth.get(n)].push(n));
+  ids.forEach(id => columns[depth.get(id)].push(id));
+  const up = new Map(ids.map(id => [id, []])), down = new Map(ids.map(id => [id, []]));
+  edges.forEach((edge, index) => {
+    const a = depth.get(edge.from), b = depth.get(edge.to);
+    edge.stops = [];
+    if (b <= a) { edge.back = true; return; }
+    let before = edge.from;
+    for (let c = a + 1; c < b; c++) {
+      const stop = `~${index}~${c}`;
+      columns[c].push(stop);
+      up.set(stop, []); down.set(stop, []);
+      edge.stops.push(stop);
+      up.get(stop).push(before); down.get(before).push(stop);
+      before = stop;
+    }
+    up.get(edge.to).push(before); down.get(before).push(edge.to);
+  });
   const row = new Map();
-  const number = column => column.forEach((n, i) => row.set(n, i - (column.length - 1) / 2));
+  const number = column => column.forEach((id, i) => row.set(id, i - (column.length - 1) / 2));
   columns.forEach(number);
-  const mean = (list, own) => list.length ? list.reduce((sum, n) => sum + row.get(n), 0) / list.length : own;
-  for (let pass = 0; pass < 8; pass++) {
+  const mean = (list, own) => list.length ? list.reduce((sum, id) => sum + row.get(id), 0) / list.length : own;
+  for (let pass = 0; pass < 12; pass++) {
     const back = pass % 2 === 1;
     (back ? [...columns].reverse() : columns).forEach(column => {
-      const keyed = column.map(n => [mean((back ? out : into).get(n), row.get(n)), n]).sort((a, b) => a[0] - b[0]);
-      column.splice(0, column.length, ...keyed.map(([, n]) => n));
+      const keyed = column.map(id => [mean((back ? down : up).get(id), row.get(id)), id]).sort((a, b) => a[0] - b[0]);
+      column.splice(0, column.length, ...keyed.map(([, id]) => id));
       number(column);
     });
   }
   return columns;
 }
 
-function graph(names, edges, box, [w, h, gapX, gapY], last = new Set()) {
-  edges = edges.filter(edge => names.includes(edge.from) && names.includes(edge.to));
-  const columns = layered(names, edges, last);
-  const tallest = Math.max(1, ...columns.map(column => column.length));
+// INFO: Boxes over one SVG. Lines come in and go out at their own place on a box, with what they carry written by the box they go into.
+function graph(nodes, edges, [w, base, gapX, gapY], last = new Set()) {
+  const known = new Set(nodes.map(node => node.id));
+  edges = edges.filter(edge => known.has(edge.from) && known.has(edge.to) && edge.from !== edge.to);
+  const ins = new Map(), outs = new Map();
+  edges.forEach(edge => {
+    ins.set(edge.to, (ins.get(edge.to) || 0) + 1);
+    outs.set(edge.from, (outs.get(edge.from) || 0) + 1);
+  });
+  const tall = new Map(nodes.map(node => [node.id, Math.max(base, 14 * Math.max(ins.get(node.id) || 0, outs.get(node.id) || 0) + 10)]));
+  const columns = layered(nodes, edges, last);
+  const size = id => id.startsWith("~") ? STOP : tall.get(id) + gapY;
+  const totals = columns.map(column => column.reduce((sum, id) => sum + size(id), 0));
+  const tallest = Math.max(0, ...totals);
   const at = new Map();
-  columns.forEach((column, c) => column.forEach((n, i) =>
-    at.set(n, [c * (w + gapX), (i + (tallest - column.length) / 2) * (h + gapY)])));
-  const width = columns.length * (w + gapX) - gapX, height = tallest * (h + gapY) - gapY;
-  const paths = edges.map(edge => {
-    const [x1, y1] = at.get(edge.from), [x2, y2] = at.get(edge.to);
-    const a = [x1 + w, y1 + h / 2], b = [x2, y2 + h / 2], bend = Math.max(40, Math.abs(b[0] - a[0]) / 2);
-    return `<path class="edge${edge.side ? " side" : ""}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" d="M${a} C${a[0] + bend},${a[1]} ${b[0] - bend},${b[1]} ${b}"><title>${esc(edge.title)}</title></path>`;
+  columns.forEach((column, c) => {
+    let y = (tallest - totals[c]) / 2;
+    column.forEach(id => { at.set(id, [c * (w + gapX), y]); y += size(id); });
+  });
+  const width = Math.max(w, columns.length * (w + gapX) - gapX), height = Math.max(base, tallest - gapY);
+  const middle = id => id.startsWith("~") ? at.get(id)[1] + STOP / 2 : at.get(id)[1] + tall.get(id) / 2;
+
+  const near = (edge, end) => end === "in" ? (edge.stops.at(-1) ?? edge.from) : (edge.stops[0] ?? edge.to);
+  const ports = new Map();
+  const spread = (id, list, end) => {
+    list.sort((a, b) => middle(near(a, end)) - middle(near(b, end)));
+    list.forEach((edge, i) => ports.set(`${end}|${edges.indexOf(edge)}`, at.get(id)[1] + tall.get(id) * (i + 1) / (list.length + 1)));
+  };
+  nodes.forEach(node => {
+    spread(node.id, edges.filter(edge => edge.to === node.id && !edge.back), "in");
+    spread(node.id, edges.filter(edge => edge.from === node.id && !edge.back), "out");
+  });
+
+  const wires = edges.map((edge, index) => {
+    const [x1] = at.get(edge.from), [x2] = at.get(edge.to);
+    const a = [x1 + w, ports.get(`out|${index}`) ?? middle(edge.from)], b = [x2, ports.get(`in|${index}`) ?? middle(edge.to)];
+    let d;
+    if (edge.back) {
+      const bend = Math.max(60, Math.abs(b[0] - a[0]) / 2);
+      d = `M${a} C${a[0] + bend},${a[1]} ${b[0] - bend},${b[1]} ${b}`;
+    } else {
+      const points = [a, ...edge.stops.flatMap(stop => { const [x, y] = at.get(stop); return [[x, y + STOP / 2], [x + w, y + STOP / 2]]; }), b];
+      d = `M${points[0]}`;
+      for (let i = 1; i < points.length; i++) {
+        const [px, py] = points[i - 1], [qx, qy] = points[i];
+        d += i % 2 ? ` C${(px + qx) / 2},${py} ${(px + qx) / 2},${qy} ${qx},${qy}` : ` L${qx},${qy}`;
+      }
+    }
+    const label = edge.label ? `<text class="rate" x="${b[0] - 6}" y="${b[1] - 3}" text-anchor="end">${esc(edge.label)}</text>` : "";
+    return `<g class="wire ${edge.cls || ""}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}"><title>${esc(edge.title)}</title><path class="edge" d="${d}"/>${label}</g>`;
   }).join("");
-  const boxes = names.map(n => {
-    const [x, y] = at.get(n), { html, kind = "", focus } = box(n);
-    const style = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
-    return focus === undefined
-      ? `<div class="box ${kind}" data-node="${esc(n)}" style="${style}">${html}</div>`
-      : `<button class="box ${kind}" data-node="${esc(n)}" data-focus="${esc(focus)}" style="${style}">${html}</button>`;
+
+  const boxes = nodes.map(node => {
+    const [x, y] = at.get(node.id);
+    const style = `left:${x}px;top:${y}px;width:${w}px;height:${tall.get(node.id)}px`;
+    const title = node.title ? ` title="${esc(node.title)}"` : "";
+    const act = node.focus !== undefined ? ` data-focus="${esc(node.focus)}"` : node.expand !== undefined ? ` data-expand="${esc(node.expand)}"` : "";
+    const tag = act ? "button" : "div";
+    return `<${tag} class="box ${node.cls || ""}" data-node="${esc(node.id)}"${act}${title} style="${style}">${node.html}</${tag}>`;
   }).join("");
-  return `<div class="graph" style="width:${width}px;height:${height}px"><svg width="${width}" height="${height}" aria-hidden="true">${paths}</svg>${boxes}</div>`;
+  return `<div class="graph" data-w="${width}" data-h="${height}" style="width:${width}px;height:${height}px"><svg width="${width}" height="${height}" aria-hidden="true">${wires}</svg>${boxes}</div>`;
 }
 
-const LINE = dash => `<svg viewBox="0 0 26 8"><path class="edge${dash ? " side" : ""}" style="opacity:1" d="M0 4H26"/></svg>`;
+const LINE = cls => `<svg viewBox="0 0 26 8"><g class="wire ${cls}"><path class="edge" d="M0 4H26"/></g></svg>`;
+const STRIPE = cls => `<i class="stripe ${cls}"></i>`;
+
+// INFO: What is wrong, by the place it is wrong at and by item, from the layout and the simulation.
+function troubles() {
+  const p = plan(), places = {}, items = {};
+  Object.entries(p.trouble).forEach(([where, found]) => {
+    places[where] = found;
+    const item = p.places[where]?.[1];
+    if (item) (items[item] ??= []).push(...found);
+  });
+  const short = new Set(p.works ? [] : p.held_back_by);
+  short.forEach(item => (items[item] ??= []).unshift(`The simulation found the plan short of ${name(item)}.`));
+  return { places, items, short };
+}
+
+function focusable() {
+  const p = plan();
+  return new Set([...Object.keys(p.wires), ...Object.values(p.places).filter(([kind]) => kind !== "node").map(([, item]) => item)]);
+}
+
+function trouble(found) {
+  if (!found.length) return "";
+  return `<details class="trouble"><summary>${plural(found.length, "problem")}</summary><ul>${found.map(text => `<li>${esc(text)}</li>`).join("")}</ul></details>`;
+}
+
+function zoomBar() {
+  return `<span class="zoom" role="group" aria-label="Zoom"><button class="link" data-zoom="out" aria-label="Zoom out">−</button><span id="zoom-at">100%</span><button class="link" data-zoom="in" aria-label="Zoom in">+</button><button class="link" data-zoom="fit">Fit</button><button class="link" data-zoom="1">100%</button></span>`;
+}
 
 function itemMap() {
-  const p = plan(), items = p.items, edges = [];
+  const p = plan(), items = p.items, bad = troubles(), open = focusable(), edges = [];
   Object.entries(items).forEach(([item, branch]) => {
     Object.entries(branch.takes).forEach(([from, qty]) =>
-      edges.push({ from, to: item, title: `${name(from)} into ${name(item)}: ${fmt(qty)} per tick` }));
+      edges.push({ from, to: item, label: fmt(qty), title: `${name(from)} into ${name(item)}: ${fmt(qty)} per tick` }));
     Object.entries(branch.on_the_side).forEach(([from, qty]) =>
-      edges.push({ from, to: item, side: true, title: `${name(item)} on the side from ${name(from)}: ${fmt(qty)} per tick` }));
+      edges.push({ from, to: item, cls: "side", label: fmt(qty), title: `${name(item)} on the side from ${name(from)}: ${fmt(qty)} per tick` }));
   });
-  const box = item => {
-    const branch = items[item], count = branch.used?.count;
+  const nodes = Object.keys(items).map(item => {
+    const branch = items[item], count = branch.used?.count, found = bad.items[item] || [];
     const said = branch.kind === "raw" ? "brought in" : branch.kind === "side" ? "on the side"
-      : plural(count, branch.kind === "power" ? "power parcel" : "parcel");
-    const html = `${icon(item)}<span class="label"><span>${esc(name(item))}${tag(branch.busy)}</span><small>${fmt(branch.needed)}${branch.kind === "power" ? "" : " per tick"} · ${said}</small></span>`;
-    return { html, kind: item === DATA.product ? "product" : "", focus: p.wires[item] ? item : undefined };
+      : branch.kind === "power" ? plural(count ?? 0, "power parcel") : plural(count, "parcel");
+    const flag = found.length ? `<b class="flag" aria-label="${plural(found.length, "problem")}">!</b>` : "";
+    const html = `${icon(item)}<span class="label"><span>${esc(name(item))}${tag(branch.busy)}</span><small>${fmt(branch.needed)}${branch.kind === "power" ? "" : " per tick"} · ${said}</small></span>${flag}`;
+    const cls = [branch.kind, item === DATA.product ? "product" : "", bad.short.has(item) || found.length ? "bad" : ""].join(" ");
+    const title = [branch.kind === "power" ? "Runs every maker." : "", ...found].filter(Boolean).join("\n");
+    return { id: item, html, cls, title, focus: open.has(item) ? item : undefined };
+  });
+  const all = Object.values(bad.items).flat();
+  return {
+    bar: `<span>Every item once. Click one to see its parcels and nodes.</span>${trouble(all)}
+      <span class="key">${STRIPE("raw")}brought in ${STRIPE("made")}made ${STRIPE("side")}on the side ${STRIPE("power")}power
+      <span>${LINE("")}goes into</span><span>${LINE("side")}on the side</span></span>${zoomBar()}`,
+    body: graph(nodes, edges, [220, 54, 92, 14]),
   };
-  return `<div class="net-bar"><span>Every item once. Click one to see its parcels and nodes.</span>
-    <span class="key"><span>${LINE(false)}goes into</span><span>${LINE(true)}on the side</span></span></div>`
-    + graph(Object.keys(items), edges, box, [210, 54, 72, 12]);
 }
 
-function itemNet(item) {
-  const p = plan(), links = p.wires[item], places = p.places;
-  const names = [...new Set(links.flat())];
-  const gives = new Set(links.map(([from]) => from)), takes = new Set(links.map(([, to]) => to));
-  const ends = names.filter(n => places[n][0] !== "node");
-  const givers = ends.filter(n => gives.has(n) && !takes.has(n)), takers = ends.filter(n => takes.has(n) && !gives.has(n));
-  const nodes = names.filter(n => places[n][0] === "node");
-  const box = n => {
-    const [kind, of] = places[n], number = n.slice(n.lastIndexOf(" ") + 1);
-    if (kind === "node") return { html: esc(capital(n.slice(item.length + 1))), kind: "node" };
-    if (kind === "exit") return { html: `${icon(of)}<span class="label"><span>${esc(capital(n))}</span></span>`, kind: "end" };
-    if (kind === "supply") return { html: `${icon(of)}<span class="label"><span>${esc(name(of))}</span><small>${esc(n.slice(of.length + 1))}</small></span>`, kind: "end" };
-    if (kind === "power") return { html: `<span class="label"><span>Power ${esc(number)}</span><small>${esc(n.slice(0, n.lastIndexOf(" ")))}</small></span>` };
-    const html = `${icon(of)}<span class="label"><span>${esc(name(of))} ${esc(number)}</span><small>${gives.has(n) ? "gives" : "takes"} ${esc(name(item))}</small></span>`;
-    return { html, focus: of !== item && p.wires[of] ? of : undefined };
+// INFO: One item's own links, and the links that bring its makers what they need, with parcels that do the same thing grouped.
+function itemNet(focus) {
+  const p = plan(), places = p.places, bad = troubles(), open = focusable();
+  const makes = n => {
+    const [kind, of] = places[n];
+    return of === focus && (kind === "parcel" || kind === "supply" || kind === "power");
   };
-  const edges = links.map(([from, to]) => ({ from, to, title: `${from} to ${to}` }));
-  return `<div class="net-bar"><button class="link" data-focus="">← All items</button>
-    <span>${icon(item)} <strong>${esc(name(item))}</strong></span>
-    <span class="soft">${fmt(givers.length)} give${givers.length === 1 ? "s" : ""} it · ${nodes.length ? plural(nodes.length, "node") : "no nodes"} · ${fmt(takers.length)} take${takers.length === 1 ? "s" : ""} it · ${plural(links.length, "link")}</span></div>`
-    + graph(names, edges, box, [160, 40, 64, 8], new Set(takers));
+  const links = [];
+  Object.entries(p.wires).forEach(([item, list]) => list.forEach(([from, to, flow, limit]) => {
+    if (item === focus || makes(to) || makes(from)) links.push({ item, from, to, flow, limit });
+  }));
+  const names = [...new Set(links.flatMap(link => [link.from, link.to]))];
+  const roleOf = n => {
+    const [kind, of] = places[n];
+    if (makes(n)) return { role: "make", item: focus };
+    if (kind === "node" && of === focus) return { role: "node", item: focus };
+    if (links.some(link => link.to === n && link.item === focus)) return { role: "take", item: focus };
+    const sends = links.find(link => link.from === n && makes(link.to));
+    if (sends) return { role: "in", item: sends.item };
+    return { role: "side", item: links.find(link => link.to === n)?.item ?? of };
+  };
+  const roles = new Map(names.map(n => [n, roleOf(n)]));
+
+  const groups = new Map();
+  names.forEach(n => {
+    const [kind, of] = places[n], { role, item } = roles.get(n);
+    if (kind !== "parcel" && kind !== "power") return;
+    const key = [role, item, kind, of].join("|");
+    if (!groups.has(key)) groups.set(key, { key, role, item, kind, of, members: [] });
+    groups.get(key).members.push(n);
+  });
+  const shut = [...groups.values()].filter(group => group.members.length > 1 && !state.expanded.has(group.key));
+  const shown = new Map();
+  shut.forEach(group => group.members.forEach(n => shown.set(n, "group:" + group.key)));
+  const id = n => shown.get(n) ?? n;
+
+  const merged = new Map();
+  links.forEach(link => {
+    const from = id(link.from), to = id(link.to), key = [from, to, link.item].join("\u0000");
+    const kind = link.item === focus ? "" : makes(link.to) ? "other" : "side";
+    const edge = merged.get(key) ?? { from, to, item: link.item, kind, flow: 0, room: 0, count: 0, full: false };
+    edge.flow += link.flow;
+    edge.room += link.limit ?? Infinity;
+    edge.count += 1;
+    edge.full ||= link.limit !== null && link.flow >= link.limit * .98;
+    merged.set(key, edge);
+  });
+  const edges = [...merged.values()].map(edge => ({
+    from: edge.from, to: edge.to,
+    cls: [edge.kind, edge.full ? "full" : ""].join(" "),
+    label: fmt(edge.flow) + (edge.count > 1 ? " (" + edge.count + ")" : ""),
+    title: (edge.count === 1 ? "1 link" : edge.count + " links") + " of " + name(edge.item) + ": " + fmt(edge.flow) + " per tick in the simulation"
+      + (Number.isFinite(edge.room) ? ", " + (edge.count === 1 ? "it carries " : "they carry ") + fmt(edge.room) : "") + (edge.full ? ". Full." : ""),
+  }));
+
+  const doing = (role, item, one) => ({
+    make: focus === "power" ? (one ? "makes" : "make") + " power" : (one ? "makes " : "make ") + name(focus),
+    take: (one ? "takes " : "take ") + name(focus),
+    in: (one ? "gives " : "give ") + name(item),
+    side: (one ? "takes " : "take ") + name(item) + " on the side",
+  })[role];
+  const nodes = shut.map(group => {
+    const found = group.members.flatMap(n => bad.places[n] || []);
+    const what = group.kind === "power" ? "power parcels" : name(group.of);
+    return {
+      id: "group:" + group.key, expand: group.key, role: group.role, cls: "group " + (found.length ? "bad" : ""), title: found.join("\n"),
+      html: (group.kind === "power" ? "" : icon(group.of)) + "<span class=\"label\"><span>" + fmt(group.members.length) + " × " + esc(what)
+        + "</span><small>" + esc(doing(group.role, group.item, false)) + " · open</small></span>",
+    };
+  });
+  const opened = new Set([...groups.values()].filter(group => group.members.length > 1 && state.expanded.has(group.key)).flatMap(group => group.members));
+  names.filter(n => !shown.has(n)).forEach(n => {
+    const [kind, of] = places[n], { role, item } = roles.get(n), found = bad.places[n] || [];
+    const number = n.slice(n.lastIndexOf(" ") + 1);
+    const node = { id: n, role, title: found.join("\n"), cls: (found.length ? "bad" : "") + (opened.has(n) ? " opened" : "") };
+    if (kind === "node") {
+      const rest = capital(n.slice(of.length + 1));
+      node.cls += " node";
+      node.html = of === focus ? esc(rest) : icon(of) + "<span class=\"label\"><span>" + esc(name(of)) + "</span><small>" + esc(rest) + "</small></span>";
+    } else if (kind === "exit" || kind === "supply") {
+      node.cls += " end";
+      node.html = icon(of) + "<span class=\"label\"><span>" + esc(kind === "exit" ? capital(n) : name(of)) + "</span>"
+        + (kind === "supply" ? "<small>" + esc(n.slice(of.length + 1)) + "</small>" : "") + "</span>";
+    } else {
+      const what = kind === "power" ? "Power " + number : name(of) + " " + number;
+      node.html = (kind === "power" ? "" : icon(of)) + "<span class=\"label\"><span>" + esc(what) + "</span><small>" + esc(doing(role, item, true)) + "</small></span>";
+    }
+    if (of !== focus && kind !== "exit" && open.has(of)) node.focus = of;
+    nodes.push(node);
+  });
+
+  const count = wanted => names.filter(n => roles.get(n).role === wanted).length;
+  const says = (number, word) => fmt(number) + " " + word + (number === 1 ? "s" : "");
+  const found = [...new Set(names.flatMap(n => bad.places[n] || []))];
+  const last = new Set(nodes.filter(node => node.role === "take" || node.role === "side").map(node => node.id));
+  const again = state.expanded.size ? "<button class=\"link\" data-shut>Group them again</button>" : "";
+  return {
+    bar: "<button class=\"link\" data-focus=\"\">← All items</button>"
+      + "<span>" + (focus === "power" ? "" : icon(focus)) + " <strong>" + esc(name(focus)) + "</strong></span>"
+      + "<span class=\"soft\">" + says(count("make"), "make") + " it · " + (count("node") ? plural(count("node"), "node") : "no nodes") + " · "
+      + says(count("take"), "take") + " it · " + plural(links.length, "link") + "</span>"
+      + trouble(found) + again
+      + "<span class=\"key\"><span>" + LINE("") + esc(name(focus)) + "</span><span>" + LINE("other") + "what its makers need</span><span>"
+      + LINE("side") + "on the side</span><span>" + LINE("full") + "full link</span></span>" + zoomBar(),
+    body: graph(nodes, edges, [196, 40, 84, 10], last),
+  };
 }
 
 function drawNetwork() {
-  if (state.focus && !plan().wires[state.focus]) state.focus = null;
-  $("network").innerHTML = state.focus ? itemNet(state.focus) : itemMap();
+  const p = plan();
+  if (state.focus && !focusable().has(state.focus)) state.focus = null;
+  const { bar, body } = state.focus ? itemNet(state.focus) : itemMap();
+  $("network").innerHTML = `<div class="net-bar">${bar}</div><div class="viewport" id="viewport"><div class="canvas">${body}</div></div>`;
+  zoomTo(state.zoom);
   $("help").textContent = state.focus
-    ? "Every parcel and node that moves this item, from the ones that give it on the left to the ones that take it on the right. Click a parcel to see its own item."
-    : "The whole factory as one map, from the raw materials on the left to the product on the right. Point at an item to light up what goes in and out of it.";
+    ? "Every link of this item, from what brings its makers what they need on the left to what takes it on the right. The numbers are what each link carried in the simulation; (3) means 3 links. Parcels that do the same thing are grouped: click a group to open it, click a parcel of another item to go to it. Ctrl and the wheel zoom, dragging moves around."
+    : "The whole factory as one map, from the raw materials on the left to the product on the right, with how much goes along each line per tick. Point at an item to light up what goes in and out of it. Ctrl and the wheel zoom, dragging moves around.";
+}
+
+function zoomTo(zoom) {
+  const view = $("viewport"), shown = view?.querySelector(".graph");
+  if (!shown) return;
+  const w = Number(shown.dataset.w), h = Number(shown.dataset.h);
+  if (zoom === null) {
+    const room = view.clientWidth - 40, high = view.clientHeight - 40;
+    zoom = room > 0 && high > 0 ? Math.min(1, Math.max(.5, Math.min(room / w, high / h))) : 1;
+  }
+  zoom = Math.min(2, Math.max(.2, zoom));
+  state.zoomed = zoom;
+  shown.style.transform = `scale(${zoom})`;
+  shown.parentElement.style.width = `${w * zoom + 40}px`;
+  shown.parentElement.style.height = `${h * zoom + 40}px`;
+  $("zoom-at").textContent = `${Math.round(zoom * 100)}%`;
 }
 
 function hover(node) {
@@ -429,10 +653,10 @@ function hover(node) {
   shown.classList.toggle("hover", node !== undefined);
   if (node === undefined) return;
   const near = new Set([node]);
-  shown.querySelectorAll(".edge").forEach(path => {
-    const on = path.dataset.from === node || path.dataset.to === node;
-    path.classList.toggle("on", on);
-    if (on) near.add(path.dataset.from).add(path.dataset.to);
+  shown.querySelectorAll(".wire").forEach(wire => {
+    const on = wire.dataset.from === node || wire.dataset.to === node;
+    wire.classList.toggle("on", on);
+    if (on) near.add(wire.dataset.from).add(wire.dataset.to);
   });
   shown.querySelectorAll(".box").forEach(box => box.classList.toggle("on", near.has(box.dataset.node)));
 }
@@ -440,14 +664,37 @@ $("network").addEventListener("mouseover", event => hover(event.target.closest("
 $("network").addEventListener("mouseleave", () => hover(undefined));
 $("network").addEventListener("focusin", event => hover(event.target.closest(".box")?.dataset.node));
 $("network").addEventListener("focusout", () => hover(undefined));
+$("network").addEventListener("wheel", event => {
+  if (!event.ctrlKey || !event.target.closest(".viewport")) return;
+  event.preventDefault();
+  state.zoom = state.zoomed * (event.deltaY < 0 ? 1.15 : 1 / 1.15);
+  zoomTo(state.zoom);
+}, { passive: false });
+let dragging = null;
+$("network").addEventListener("mousedown", event => {
+  const view = event.target.closest(".viewport");
+  if (!view || event.button !== 0 || event.target.closest("button, a, summary")) return;
+  dragging = { view, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop };
+  view.classList.add("dragging");
+  event.preventDefault();
+});
+addEventListener("mousemove", event => {
+  if (!dragging) return;
+  dragging.view.scrollLeft = dragging.left - (event.clientX - dragging.x);
+  dragging.view.scrollTop = dragging.top - (event.clientY - dragging.y);
+});
+addEventListener("mouseup", () => { dragging?.view.classList.remove("dragging"); dragging = null; });
+addEventListener("resize", () => { if (state.view === "graph" && state.zoom === null) zoomTo(null); });
 
 function draw() {
   const graphed = state.view === "graph";
   $("table").hidden = graphed;
+  document.querySelector("main").classList.toggle("wide", graphed);
   $("network").hidden = !graphed;
   if (graphed) {
     document.querySelectorAll("[data-view]").forEach(button => button.setAttribute("aria-selected", button.dataset.view === state.view));
     $("folding").hidden = $("csv").hidden = true;
+    $("done").textContent = "";
     drawNetwork();
     return;
   }
@@ -528,8 +775,20 @@ document.addEventListener("click", event => {
   } else if (at("focus") !== undefined) {
     const from = state.focus;
     state.focus = at("focus") || null;
+    state.expanded.clear();
+    state.zoom = null;
     draw();
     document.querySelector(state.focus ? "[data-focus='']" : `#network [data-node="${CSS.escape(from)}"]`)?.focus();
+  } else if (at("expand") !== undefined) {
+    state.expanded.add(at("expand"));
+    draw();
+  } else if (event.target.closest("[data-shut]")) {
+    state.expanded.clear();
+    draw();
+  } else if (at("zoom")) {
+    const how = at("zoom");
+    state.zoom = how === "fit" ? null : how === "1" ? 1 : state.zoomed * (how === "in" ? 1.25 : 0.8);
+    zoomTo(state.zoom);
   } else if (at("plan") !== undefined) {
     state.plan = Number(at("plan"));
     drawPlans();

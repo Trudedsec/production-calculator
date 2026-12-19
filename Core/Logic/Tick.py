@@ -156,6 +156,7 @@ class Network:
         self.takers = [(name, storage[name], links) for name, links in self.into.items() if name in storage]
         self.givers = [(name, links) for name, links in self.out_of.items() if name in storage]
         self.nodes = [(name, self.into.get(name, []), self.out_of.get(name, [])) for name in self._node_order()]
+        self.carried = [0.0] * len(self.wires)
 
     def _node_order(self) -> list[str]:
         feeds: dict[str, list[str]] = {}
@@ -224,6 +225,7 @@ class Network:
         for i, amount in zip(links, share(total, [booked[i] for i in links])):
             if amount > EPS:
                 moved[i] = amount
+                self.carried[i] += amount
                 target = self.wires[i].target
                 arrived[target] = arrived.get(target, 0.0) + amount
                 sent += amount
