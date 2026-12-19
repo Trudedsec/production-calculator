@@ -77,6 +77,30 @@ class BreakdownEngine:
             raise CycleError(f"'{product}' has a recipe loop: {loop}.") from error
         return order[::-1]
 
+    # CALC_MATH: How much of every product that uses this item can be made if all of the rate goes into that one product.
+    def supported_by(self, item: str, rate: float) -> Dict[str, float]:
+        rate = require_number("Rate", rate, above=0)
+        self.production_chain.get_recipe(item)
+        return {
+            product: rate / self.per_unit_totals(product)[item]
+            for product in self.production_chain.production_chain
+            if product != item and self.per_unit_totals(product).get(item, 0) > 0
+        }
+
+    def steps_away(self, item: str) -> Dict[str, int]:
+        users: Dict[str, List[str]] = defaultdict(list)
+        for product, recipe in self.production_chain.production_chain.items():
+            for ingredient in ingredients_of(recipe):
+                users[ingredient].append(product)
+        steps = {item: 0}
+        reached = [item]
+        for found in reached:
+            for product in users[found]:
+                if product not in steps:
+                    steps[product] = steps[found] + 1
+                    reached.append(product)
+        return steps
+
     @lru_cache(maxsize=None)
     def per_unit_tree(self, product: str) -> List[TreeEdge]:
         self.products_first(product)
@@ -120,3 +144,14 @@ class BreakdownManager:
         if save:
             df.to_parquet(self.temp_dir / f"{product}_producer.parquet")
         return df
+
+    def get_Supported(self, item: str, rate: float) -> pd.DataFrame:
+        supported = self.engine.supported_by(item, rate)
+        steps = self.engine.steps_away(item)
+        rows = []
+        for product, amount in supported.items():
+            raw = self.engine.raw_requirements(product, amount)
+            also = ", ".join(f"{name} {qty:,.4g}" for name, qty in sorted(raw.items(), key=lambda pair: -pair[1]) if name != item)
+            rows.append((product, amount, steps[product], also))
+        df = pd.DataFrame(rows, columns=["Product", "Supported", "Steps", "Also needs"])
+        return df.sort_values(["Steps", "Supported"], ascending=[True, False]).reset_index(drop=True)

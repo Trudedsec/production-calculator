@@ -1,11 +1,12 @@
 import sys
 import webbrowser
 
-from Core.Data import MODES, OWN_POWER, POWER_SOURCES
+from Core.Data import MODES, OWN_POWER, POWER_SOURCES, Production_Chain
 from Core.errors import CalcError, lookup, require_number, run
 from Core.Gui.TreeView import TreeView
 from Core.Logic.Factory import PRODUCT, RATE, Blueprint, Factory
 from Core.Logic.Optimizer import GOALS
+from Core.Logic.RecipeBreakDown import BreakdownManager
 from Core.Logic.Selector import Selector
 
 
@@ -73,5 +74,15 @@ def main():
     look_closer(plans[goal])
 
 
+# INFO: Asks for an item and a rate and shows how much of everything made from it that rate can keep going.
+def supported():
+    mode = choose("Mode", list(MODES))
+    item = input("Which item do you have [quartz]: ").strip() or "quartz"
+    rate = require_number("Rate", input(f"How much '{item}' per tick [256]: ").strip() or 256, above=0)
+    table = BreakdownManager(Production_Chain(mode)).get_Supported(item, rate)
+    print(f"\n{rate:,.10g} {item} per tick, all of it going into one product at a time:\n")
+    print(table.to_string(index=False, formatters={"Supported": "{:,.4g}".format}))
+
+
 if __name__ == "__main__":
-    sys.exit(run(main))
+    sys.exit(run(supported if sys.argv[1:] == ["supports"] else main))

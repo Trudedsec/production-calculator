@@ -45,3 +45,11 @@ def test_a_choice_goes_by_number_or_name(answers):
     answers("3")
     with pytest.raises(main.CalcError, match="Unknown choice '3'"):
         main.choose("Which", ["a", "B"])
+
+
+def test_supported_shows_what_256_quartz_keeps_going(answers, capsys):
+    answers("", "", "")
+    main.supported()
+    shown = capsys.readouterr().out
+    assert "256 quartz per tick" in shown
+    assert re.search(r"silicon\s+85\.33\s+1", shown)

@@ -74,3 +74,36 @@ def test_producer_table_says_what_each_row_is_for(manager):
     assert types["copper_cables"] == "Crafted"
     assert types["copper_ore"] == "Raw Material"
     assert set(df.loc[df["Ingredient"] == "coal", "Source Product"]) == {"silicon", "copper_plates"}
+
+
+def test_quartz_supports_by_hand(engine):
+    supported = engine.supported_by("quartz", 256)
+    assert supported["silicon"] == pytest.approx(256 / 3)
+    assert supported["gen1_chip"] == pytest.approx(1 / engine.per_unit_totals("gen1_chip")["quartz"] * 256)
+    assert "quartz" not in supported and "iron_plates" not in supported
+
+
+@pytest.mark.parametrize("product", ["gen1_chip", "blue_science", "drone"])
+def test_supported_rate_uses_exactly_the_rate(engine, product):
+    made = engine.supported_by("quartz", 256)[product]
+    assert engine.total_requirements(product, made)["quartz"] == pytest.approx(256)
+
+
+def test_supported_works_from_a_made_item_and_counts_steps(engine):
+    assert engine.supported_by("silicon", 10)["gen1_chip"] > 0
+    steps = engine.steps_away("quartz")
+    assert (steps["silicon"], steps["gen1_chip"], steps["blue_science"]) == (1, 2, 2)
+
+
+def test_supported_rejects_bad_input(engine):
+    with pytest.raises(RecipeNotFound):
+        engine.supported_by("quarts", 1)
+    with pytest.raises(InvalidInput):
+        engine.supported_by("quartz", 0)
+
+
+def test_supported_table_leaves_the_item_out_of_also_needs(manager):
+    df = manager.get_Supported("quartz", 256)
+    assert list(df.columns) == ["Product", "Supported", "Steps", "Also needs"]
+    assert df.iloc[0]["Steps"] == 1
+    assert not df["Also needs"].str.contains("quartz").any()
