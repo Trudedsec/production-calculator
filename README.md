@@ -17,7 +17,7 @@ Made for game version **9.0.1**: Factory Empire, Infinite, and the upcoming Cust
 
 - **Plans** every parcel, maker, beacon, hub and link for any product, from gears to science packs and drones.
 - **Simulates** each plan tick by tick and reports what it really makes, not just what it should make.
-- **Shows** the plans as a clickable tree: what each item needs, how many parcels, power, and how busy each one is. A checkbox per row lets you tick off what you've built.
+- **Shows** the plans as a clickable tree: what each item needs, how many parcels, power, and how busy each one is. A checkbox per row lets you tick off what you've built. An Items list, a Build cost bill and a Network map of the whole factory sit next to it.
 - **Runs inside the game** as a panel (Alt+C). It reads your save, so it knows your mode and research. Products you can't make yet are marked with the research they need.
 - **Matches the game's look**: light or dark theme, and the colour of the mode you're playing.
 

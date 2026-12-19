@@ -105,6 +105,27 @@ th, td { padding: 0 12px; }
 .notes { margin: 16px 0 0; padding: 12px 16px; background: var(--accent-soft); border-radius: 8px; }
 .notes p { margin: 0; }
 .help { margin: 14px 0 0; color: var(--soft); max-width: 80ch; }
+
+.net-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.net-bar strong { font-weight: 600; }
+.graph { position: relative; margin: 20px; }
+.graph svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.edge { fill: none; stroke: var(--soft); stroke-width: 1.5; opacity: .45; transition: opacity .12s; }
+.edge.side { stroke-dasharray: 5 4; }
+.graph .edge { pointer-events: visibleStroke; }
+.graph.hover .edge { opacity: .08; }
+.graph.hover .edge.on { opacity: 1; stroke: var(--accent); stroke-width: 2; }
+.graph.hover .box:not(.on) { opacity: .45; }
+.box { position: absolute; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; transition: opacity .12s; }
+button.box:hover { border-color: var(--accent); }
+.box.product { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.box.node { background: var(--raised); border-style: dashed; justify-content: center; }
+.box.end { background: var(--accent-soft); }
+.box .label { min-width: 0; }
+.box .label > span, .box .label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.box .tag { margin-left: 6px; }
+.key { display: flex; gap: 16px; margin-left: auto; color: var(--soft); font-size: 13px; }
+.key svg { width: 26px; height: 8px; vertical-align: middle; margin-right: 4px; }
 </style>
 </head>
 <body>
@@ -114,20 +135,20 @@ th, td { padding: 0 12px; }
   <div class="plans" id="plans" role="group" aria-label="Plans"></div>
   <div id="notes"></div>
   <div class="tabs" role="tablist" aria-label="View">
-    <button role="tab" data-view="tree">Tree list</button><button role="tab" data-view="items">Items</button><button role="tab" data-view="cost">Build cost</button>
+    <button role="tab" data-view="tree">Tree list</button><button role="tab" data-view="items">Items</button><button role="tab" data-view="cost">Build cost</button><button role="tab" data-view="graph">Network</button>
   </div>
   <div class="bar">
     <span id="folding"><button class="link" id="open-all">Open all</button> &nbsp; <button class="link" id="close-all">Close all</button></span>
     <button class="link" id="csv">Save list as CSV</button>
     <span class="done" id="done"></span>
   </div>
-  <div class="sheet"><table class="main" id="table"><thead id="head"></thead><tbody id="body"></tbody><tfoot id="foot"></tfoot></table></div>
+  <div class="sheet"><div id="network" hidden></div><table class="main" id="table"><thead id="head"></thead><tbody id="body"></tbody><tfoot id="foot"></tfoot></table></div>
   <p class="help" id="help"></p>
 </main>
 <script>
 const DATA = /*DATA*/null;
 const START_DEPTH = 2;
-const state = { plan: 0, view: "tree", sort: "needed", up: false, folds: new Map(), open: new Set() };
+const state = { plan: 0, view: "tree", sort: "needed", up: false, folds: new Map(), open: new Set(), focus: null };
 const $ = id => document.getElementById(id);
 const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const name = item => item === "out" ? "Leaves the factory" : DATA.names[item] || item;
@@ -262,6 +283,7 @@ function drawPlans() {
     <button class="plan" data-plan="${index}" aria-pressed="${index === state.plan}">
       <span class="big">${esc(p.goal)}</span>
       <dl><dt>Parcels, all together</dt>${cell(p, "total")}<dt>Power</dt>${cell(p, "power")}<dt>Raw materials per tick</dt>${cell(p, "raw")}
+      <dt>Made per tick, by the math</dt><dd>${fmt(p.estimate, 1)}</dd>
       <dt>Made per tick, simulated</dt><dd>${fmt(p.output, 1)}</dd></dl>
       ${p.works ? "" : `<span class="short">Falls short${p.held_back_by.length ? `: ${esc(p.held_back_by.map(name).join(", "))}` : ""}</span>`}
     </button>`).join("");
@@ -291,7 +313,144 @@ function drawCost() {
   $("help").textContent = "Everything this plan needs to build, once: makers, beacons, extenders, power, parcels, nodes and the hub or source upgrades. The list at the bottom is the whole bill.";
 }
 
+// Columns by the longest way in from where things start, then each column sorted by its neighbours so fewer lines cross.
+function layered(names, edges, last) {
+  const into = new Map(names.map(n => [n, []])), out = new Map(names.map(n => [n, []]));
+  edges.forEach(edge => { if (edge.from !== edge.to) { into.get(edge.to).push(edge.from); out.get(edge.from).push(edge.to); } });
+  const depth = new Map(), walking = new Set();
+  const deep = n => {
+    if (depth.has(n)) return depth.get(n);
+    if (walking.has(n)) return -1;
+    walking.add(n);
+    const found = Math.max(-1, ...into.get(n).map(deep)) + 1;
+    walking.delete(n);
+    depth.set(n, found);
+    return found;
+  };
+  names.forEach(deep);
+  const most = Math.max(0, ...depth.values());
+  last.forEach(n => depth.set(n, most));
+  const columns = Array.from({ length: most + 1 }, () => []);
+  names.forEach(n => columns[depth.get(n)].push(n));
+  const row = new Map();
+  const number = column => column.forEach((n, i) => row.set(n, i - (column.length - 1) / 2));
+  columns.forEach(number);
+  const mean = (list, own) => list.length ? list.reduce((sum, n) => sum + row.get(n), 0) / list.length : own;
+  for (let pass = 0; pass < 8; pass++) {
+    const back = pass % 2 === 1;
+    (back ? [...columns].reverse() : columns).forEach(column => {
+      const keyed = column.map(n => [mean((back ? out : into).get(n), row.get(n)), n]).sort((a, b) => a[0] - b[0]);
+      column.splice(0, column.length, ...keyed.map(([, n]) => n));
+      number(column);
+    });
+  }
+  return columns;
+}
+
+function graph(names, edges, box, [w, h, gapX, gapY], last = new Set()) {
+  edges = edges.filter(edge => names.includes(edge.from) && names.includes(edge.to));
+  const columns = layered(names, edges, last);
+  const tallest = Math.max(1, ...columns.map(column => column.length));
+  const at = new Map();
+  columns.forEach((column, c) => column.forEach((n, i) =>
+    at.set(n, [c * (w + gapX), (i + (tallest - column.length) / 2) * (h + gapY)])));
+  const width = columns.length * (w + gapX) - gapX, height = tallest * (h + gapY) - gapY;
+  const paths = edges.map(edge => {
+    const [x1, y1] = at.get(edge.from), [x2, y2] = at.get(edge.to);
+    const a = [x1 + w, y1 + h / 2], b = [x2, y2 + h / 2], bend = Math.max(40, Math.abs(b[0] - a[0]) / 2);
+    return `<path class="edge${edge.side ? " side" : ""}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" d="M${a} C${a[0] + bend},${a[1]} ${b[0] - bend},${b[1]} ${b}"><title>${esc(edge.title)}</title></path>`;
+  }).join("");
+  const boxes = names.map(n => {
+    const [x, y] = at.get(n), { html, kind = "", focus } = box(n);
+    const style = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+    return focus === undefined
+      ? `<div class="box ${kind}" data-node="${esc(n)}" style="${style}">${html}</div>`
+      : `<button class="box ${kind}" data-node="${esc(n)}" data-focus="${esc(focus)}" style="${style}">${html}</button>`;
+  }).join("");
+  return `<div class="graph" style="width:${width}px;height:${height}px"><svg width="${width}" height="${height}" aria-hidden="true">${paths}</svg>${boxes}</div>`;
+}
+
+const LINE = dash => `<svg viewBox="0 0 26 8"><path class="edge${dash ? " side" : ""}" style="opacity:1" d="M0 4H26"/></svg>`;
+
+function itemMap() {
+  const p = plan(), items = p.items, edges = [];
+  Object.entries(items).forEach(([item, branch]) => {
+    Object.entries(branch.takes).forEach(([from, qty]) =>
+      edges.push({ from, to: item, title: `${name(from)} into ${name(item)}: ${fmt(qty)} per tick` }));
+    Object.entries(branch.on_the_side).forEach(([from, qty]) =>
+      edges.push({ from, to: item, side: true, title: `${name(item)} on the side from ${name(from)}: ${fmt(qty)} per tick` }));
+  });
+  const box = item => {
+    const branch = items[item], count = branch.used?.count;
+    const said = branch.kind === "raw" ? "brought in" : branch.kind === "side" ? "on the side"
+      : plural(count, branch.kind === "power" ? "power parcel" : "parcel");
+    const html = `${icon(item)}<span class="label"><span>${esc(name(item))}${tag(branch.busy)}</span><small>${fmt(branch.needed)}${branch.kind === "power" ? "" : " per tick"} · ${said}</small></span>`;
+    return { html, kind: item === DATA.product ? "product" : "", focus: p.wires[item] ? item : undefined };
+  };
+  return `<div class="net-bar"><span>Every item once. Click one to see its parcels and nodes.</span>
+    <span class="key"><span>${LINE(false)}goes into</span><span>${LINE(true)}on the side</span></span></div>`
+    + graph(Object.keys(items), edges, box, [210, 54, 72, 12]);
+}
+
+function itemNet(item) {
+  const p = plan(), links = p.wires[item], places = p.places;
+  const names = [...new Set(links.flat())];
+  const gives = new Set(links.map(([from]) => from)), takes = new Set(links.map(([, to]) => to));
+  const ends = names.filter(n => places[n][0] !== "node");
+  const givers = ends.filter(n => gives.has(n) && !takes.has(n)), takers = ends.filter(n => takes.has(n) && !gives.has(n));
+  const nodes = names.filter(n => places[n][0] === "node");
+  const box = n => {
+    const [kind, of] = places[n], number = n.slice(n.lastIndexOf(" ") + 1);
+    if (kind === "node") return { html: esc(capital(n.slice(item.length + 1))), kind: "node" };
+    if (kind === "exit") return { html: `${icon(of)}<span class="label"><span>${esc(capital(n))}</span></span>`, kind: "end" };
+    if (kind === "supply") return { html: `${icon(of)}<span class="label"><span>${esc(name(of))}</span><small>${esc(n.slice(of.length + 1))}</small></span>`, kind: "end" };
+    if (kind === "power") return { html: `<span class="label"><span>Power ${esc(number)}</span><small>${esc(n.slice(0, n.lastIndexOf(" ")))}</small></span>` };
+    const html = `${icon(of)}<span class="label"><span>${esc(name(of))} ${esc(number)}</span><small>${gives.has(n) ? "gives" : "takes"} ${esc(name(item))}</small></span>`;
+    return { html, focus: of !== item && p.wires[of] ? of : undefined };
+  };
+  const edges = links.map(([from, to]) => ({ from, to, title: `${from} to ${to}` }));
+  return `<div class="net-bar"><button class="link" data-focus="">← All items</button>
+    <span>${icon(item)} <strong>${esc(name(item))}</strong></span>
+    <span class="soft">${fmt(givers.length)} give${givers.length === 1 ? "s" : ""} it · ${nodes.length ? plural(nodes.length, "node") : "no nodes"} · ${fmt(takers.length)} take${takers.length === 1 ? "s" : ""} it · ${plural(links.length, "link")}</span></div>`
+    + graph(names, edges, box, [160, 40, 64, 8], new Set(takers));
+}
+
+function drawNetwork() {
+  if (state.focus && !plan().wires[state.focus]) state.focus = null;
+  $("network").innerHTML = state.focus ? itemNet(state.focus) : itemMap();
+  $("help").textContent = state.focus
+    ? "Every parcel and node that moves this item, from the ones that give it on the left to the ones that take it on the right. Click a parcel to see its own item."
+    : "The whole factory as one map, from the raw materials on the left to the product on the right. Point at an item to light up what goes in and out of it.";
+}
+
+function hover(node) {
+  const shown = $("network").querySelector(".graph");
+  if (!shown) return;
+  shown.classList.toggle("hover", node !== undefined);
+  if (node === undefined) return;
+  const near = new Set([node]);
+  shown.querySelectorAll(".edge").forEach(path => {
+    const on = path.dataset.from === node || path.dataset.to === node;
+    path.classList.toggle("on", on);
+    if (on) near.add(path.dataset.from).add(path.dataset.to);
+  });
+  shown.querySelectorAll(".box").forEach(box => box.classList.toggle("on", near.has(box.dataset.node)));
+}
+$("network").addEventListener("mouseover", event => hover(event.target.closest(".box")?.dataset.node));
+$("network").addEventListener("mouseleave", () => hover(undefined));
+$("network").addEventListener("focusin", event => hover(event.target.closest(".box")?.dataset.node));
+$("network").addEventListener("focusout", () => hover(undefined));
+
 function draw() {
+  const graphed = state.view === "graph";
+  $("table").hidden = graphed;
+  $("network").hidden = !graphed;
+  if (graphed) {
+    document.querySelectorAll("[data-view]").forEach(button => button.setAttribute("aria-selected", button.dataset.view === state.view));
+    $("folding").hidden = $("csv").hidden = true;
+    drawNetwork();
+    return;
+  }
   const cost = state.view === "cost";
   document.querySelectorAll("[data-view]").forEach(button => button.setAttribute("aria-selected", button.dataset.view === state.view));
   $("table").classList.toggle("cost", cost);
@@ -366,6 +525,11 @@ document.addEventListener("click", event => {
     setBuilt(event.target.dataset.built, event.target.checked);
     const row = event.target.closest(".row").dataset.row;
     redraw(`[data-row="${CSS.escape(row)}"] input`);
+  } else if (at("focus") !== undefined) {
+    const from = state.focus;
+    state.focus = at("focus") || null;
+    draw();
+    document.querySelector(state.focus ? "[data-focus='']" : `#network [data-node="${CSS.escape(from)}"]`)?.focus();
   } else if (at("plan") !== undefined) {
     state.plan = Number(at("plan"));
     drawPlans();

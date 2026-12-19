@@ -99,3 +99,13 @@ def test_names_are_the_games_own():
 @pytest.mark.parametrize("mode", [EMPIRE, INFINITE])
 def test_every_item_has_a_picture(mode):
     assert [item for item in [*Production_Chain(mode).production_chain, "power"] if not find_icon(item)] == []
+
+
+def test_the_network_holds_every_link_and_says_what_each_end_is(drones):
+    for blueprint, plan in zip(drones.values(), TreeView(drones).Data()["plans"]):
+        layout = blueprint.layout
+        assert sum(len(links) for links in plan["wires"].values()) == len(layout.wires)
+        assert {name for links in plan["wires"].values() for link in links for name in link} == set(plan["places"])
+        assert {name for name, (kind, _) in plan["places"].items() if kind == "node"} == set(layout.nodes)
+        assert all(item in plan["items"] for _, item in plan["places"].values())
+        assert plan["estimate"] == blueprint.plan.estimate >= blueprint.plan.rate

@@ -61,12 +61,12 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 1. **Selector** (`Logic/Selector.py`) is the switch. It holds the mode, the research you have, the power source and anything you switched off, and says what the factory may use.
 2. **Optimizer** (`Logic/Optimizer.py`) prices every way to fill a parcel for every item, then picks the cheapest mix for each goal in `GOALS`. It swaps setups like a bubble sort until the factory stops getting cheaper, and skips setups that can't win, like a quick sort.
 3. **ProdEng**, **ExtEng** and **SupEng** find every parcel worth building: production, extraction and raw supply.
-4. **Plan** (`Logic/Plan.py`) is the result: every step, its parcels, power and raw material.
+4. **Plan** (`Logic/Plan.py`) is the result: every step, its parcels, power and raw material. `estimate` is what it can make by the math alone, from its tightest parcels or raw material.
 5. **Layout** (`Logic/Layout.py`) places the parcels and nodes and links them.
-6. **FactorySim** (`Logic/FactorySim.py`) runs the whole factory tick by tick, using **Tick** (`Logic/Tick.py`) for what one parcel makes and how links share items.
+6. **FactorySim** (`Logic/FactorySim.py`) runs the whole factory tick by tick, using **Tick** (`Logic/Tick.py`) for what one parcel makes and how links share items. It runs longer until two windows agree, or stops as soon as a window makes what `Plan.estimate` says (within `AT_ESTIMATE`) while no stock is running down (`DRAINING`).
 7. **Factory** (`Logic/Factory.py`) does all of the above for the 3 goals and gives more room to whatever ran short. Each result is a **Blueprint**: the plan, its layout and its simulation, shown as tables.
 8. **BuildCost** (`Logic/BuildCost.py`) adds up what a finished Blueprint costs to build from the `Build` tags and the other costs. `raw_worth` values every item by the raw material it takes, so a bill becomes one number: the Least build cost goal prices setups with it, and tries rates within `RATE_BAND` of the goal.
-9. **TreeView** (`Gui/TreeView.py`) turns the plans into one clickable page (`Gui/tree.html`) with the tabs Tree list, Items and Build cost.
+9. **TreeView** (`Gui/TreeView.py`) turns the plans into one clickable page (`Gui/tree.html`) with the tabs Tree list, Items, Build cost and Network. Network draws one box per item; clicking one shows every parcel and node that moves it, from the layout's own links.
 
 ## Core/Data: the game facts
 

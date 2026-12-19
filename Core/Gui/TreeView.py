@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 
-from Core.Data import find_icon, shown_name
+from Core.Data import POWER, find_icon, shown_name
 from Core.errors import TEMP, InvalidInput
 from Core.Logic.BuildCost import BuildCost
 from Core.Logic.Factory import Blueprint, Factory
@@ -74,6 +74,7 @@ class TreeView:
             "works": blueprint.works,
             "held_back_by": run.held_back_by,
             "output": run.output,
+            "estimate": blueprint.plan.estimate,
             "parcels": len(layout.parcels),
             "power_parcels": len(layout.power),
             "nodes": len(layout.nodes),
@@ -89,4 +90,22 @@ class TreeView:
                 item: [start, nodes, end]
                 for item, start, nodes, end in blueprint.Nodes().itertuples(index=False, name=None)
             },
+            **TreeView._network(blueprint),
         }
+
+    # INFO: Every link of the layout by item, and what each end of a link is.
+    @staticmethod
+    def _network(blueprint: Blueprint) -> dict:
+        layout = blueprint.layout
+        wires: dict[str, list[list[str]]] = {}
+        for wire in layout.wires:
+            wires.setdefault(wire.item, []).append([wire.source, wire.target])
+        places = {
+            **{name: ["parcel", name.rsplit(" ", 1)[0]] for name in layout.parcels},
+            **{name: ["power", POWER] for name in layout.power},
+            **{name: ["supply", option.item] for name, option in layout.supply.items()},
+            **{name: ["node", node.resource] for name, node in layout.nodes.items()},
+            layout.exit: ["exit", blueprint.plan.product],
+        }
+        used = {name for links in wires.values() for link in links for name in link}
+        return {"wires": wires, "places": {name: place for name, place in places.items() if name in used}}
