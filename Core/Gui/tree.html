@@ -36,18 +36,19 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .plan dd.least { color: var(--good); font-weight: 600; }
 .plan .short { display: block; margin-top: 6px; color: var(--bad); }
 
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 24px 0 10px; }
-.switch { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
-.switch button { padding: 6px 16px; }
-.switch button:focus-visible { outline-offset: -2px; }
-.switch [aria-pressed=true] { background: var(--ink); color: var(--panel); }
+.tabs { display: flex; gap: 4px; margin: 24px 0 0; border-bottom: 1px solid var(--line); }
+.tabs button { padding: 10px 18px; margin-bottom: -1px; color: var(--soft); font-weight: 600; border-bottom: 2px solid transparent; }
+.tabs button:hover { color: var(--ink); }
+.tabs [aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 28px; margin: 12px 0 10px; }
 .link { color: var(--accent); padding: 4px 0; }
 .link:hover { text-decoration: underline; }
 .bar .done { margin-left: auto; color: var(--soft); font-variant-numeric: tabular-nums; }
 
 .sheet { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 table { border-collapse: collapse; width: 100%; }
-.main { min-width: 940px; }
+.main { min-width: 640px; }
+.main.items { min-width: 940px; }
 th { font-size: 13px; font-weight: 600; color: var(--soft); text-align: left; white-space: nowrap; }
 th, td { padding: 0 12px; }
 .main > thead th { height: 38px; border-bottom: 1px solid var(--line); }
@@ -62,7 +63,7 @@ th, td { padding: 0 12px; }
 .tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); vertical-align: middle; cursor: pointer; }
 .icon { width: 24px; height: 24px; flex: none; object-fit: contain; }
 .letter { display: inline-grid; place-items: center; background: var(--track); border-radius: 4px; font-size: 12px; font-weight: 600; }
-.tree { display: flex; align-items: center; height: 40px; white-space: nowrap; }
+.tree { display: flex; align-items: center; height: 52px; white-space: nowrap; }
 .rail { align-self: stretch; width: 24px; flex: none; position: relative; }
 .rail.through::before, .rail.tee::before, .rail.last::before { content: ""; position: absolute; left: 11px; top: 0; bottom: 0; border-left: 1px solid var(--soft); opacity: .55; }
 .rail.last::before { bottom: 50%; }
@@ -71,6 +72,11 @@ th, td { padding: 0 12px; }
 .fold svg, .sort svg { width: 10px; height: 10px; fill: currentColor; }
 .fold[aria-expanded=true] svg { transform: rotate(90deg); }
 .name { display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; }
+.label { display: flex; flex-direction: column; line-height: 1.3; }
+.label small { color: var(--soft); font-size: 12.5px; }
+.tag { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: hsl(var(--h) 75% 34%); }
+:root[data-theme=dark] .tag { color: hsl(var(--h) 70% 64%); }
+.from { font-weight: 600; margin-right: 4px; }
 .sort { color: inherit; font-weight: inherit; }
 .sort:hover, .sort[aria-pressed=true] { color: var(--ink); }
 .busy { display: inline-flex; align-items: center; gap: 8px; }
@@ -100,21 +106,21 @@ th, td { padding: 0 12px; }
   <p class="sub" id="sub"></p>
   <div class="plans" id="plans" role="group" aria-label="Plans"></div>
   <div id="notes"></div>
+  <div class="tabs" role="tablist" aria-label="View">
+    <button role="tab" data-view="tree">Tree list</button><button role="tab" data-view="items">Items</button>
+  </div>
   <div class="bar">
-    <div class="switch" role="group" aria-label="View">
-      <button data-view="tree">Tree</button><button data-view="list">List</button>
-    </div>
     <span id="folding"><button class="link" id="open-all">Open all</button> &nbsp; <button class="link" id="close-all">Close all</button></span>
     <button class="link" id="csv">Save list as CSV</button>
     <span class="done" id="done"></span>
   </div>
-  <div class="sheet"><table class="main"><thead id="head"></thead><tbody id="body"></tbody><tfoot id="foot"></tfoot></table></div>
+  <div class="sheet"><table class="main" id="table"><thead id="head"></thead><tbody id="body"></tbody><tfoot id="foot"></tfoot></table></div>
   <p class="help" id="help"></p>
 </main>
 <script>
 const DATA = /*DATA*/null;
 const START_DEPTH = 2;
-const state = { plan: 0, view: "tree", sort: null, up: false, folds: new Map(), open: new Set() };
+const state = { plan: 0, view: "tree", sort: "needed", up: false, folds: new Map(), open: new Set() };
 const $ = id => document.getElementById(id);
 const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const name = item => item === "out" ? "Leaves the factory" : DATA.names[item] || item;
@@ -139,32 +145,55 @@ function setBuilt(item, yes) {
   try { localStorage.setItem(KEY, JSON.stringify(built)); } catch { }
 }
 
+const plural = (count, word) => `${fmt(count)} ${esc(word)}${count === 1 ? "" : "s"}`;
+const kit = (branch, used) => plural(used.makers, branch.kind === "power" ? "generator" : "maker")
+  + (used.beacons ? ` + ${plural(used.beacons, `${used.beacon_type.toLowerCase()} beacon`)}` : "")
+  + (used.extenders ? ` + ${plural(used.extenders, "extender")}` : "");
+
 function inside(branch) {
   const used = branch.used;
   if (!used) return branch.kind === "side" ? "comes on the side" : "you bring it yourself";
   if (branch.kind === "raw") return esc(used.what);
-  const makers = branch.kind === "power" ? `${used.makers} generators` : `${used.makers} maker${used.makers === 1 ? "" : "s"}`;
-  const beacons = used.beacons ? ` + ${used.beacons} ${used.beacon_type.toLowerCase()} beacon${used.beacons === 1 ? "" : "s"}` : "";
-  const extenders = used.extenders ? ` + ${used.extenders} extender${used.extenders === 1 ? "" : "s"}` : "";
-  return `${makers}${beacons}${extenders} <span class="soft">${esc(used.what)}</span>`;
+  return `${kit(branch, used)} <span class="soft">${esc(used.what)}</span>`;
 }
+
+function summary(branch, share) {
+  const used = branch.used, said = [];
+  if (!used) said.push(branch.kind === "side" ? "Comes on the side" : "You bring it yourself");
+  else if (branch.kind === "raw") said.push(`${fmt(used.count)}× ${esc(used.what)}`);
+  else {
+    const part = share < 1 - 1e-6;
+    const count = part ? `${fmt(used.count * share)} of ${fmt(used.count)}` : fmt(used.count);
+    const parcels = `parcel${used.count === 1 && !part ? "" : "s"}`;
+    const [parcel, source] = used.what.split(", ");
+    said.push(`${count} ${esc(parcel)} ${parcels}`);
+    said.push(branch.kind === "power" ? `${plural(used.makers, `${source.toLowerCase()} generator`)} each` : `${kit(branch, used)} each`);
+  }
+  if (branch.nodes) said.push(plural(branch.nodes, "node"));
+  return said.join(" · ");
+}
+
+const SOURCE = { made: "Made", raw: "Brought in", side: "On the side", power: "Power" };
+const tag = value => value === null ? "" :
+  `<em class="tag" style="--h:${Math.round(Math.min(1, value) * 130)}" title="How busy">${percent(value)}</em>`;
 const busy = value => value === null ? "" :
   `<span class="busy"><span class="meter"><i style="width:${Math.min(100, value * 100)}%"></i></span>${percent(value)}</span>`;
 
-const COLUMNS = [
+const TREE_COLUMNS = [["needed", "Per tick"], ["energy", "Power"]];
+const ITEM_COLUMNS = [
   ["needed", "Per tick", branch => branch.needed],
+  ["from", "Comes from", null],
   ["count", "How many", branch => branch.used?.count ?? 0],
-  ["inside", "In each one", null],
   ["nodes", "Nodes", branch => branch.nodes],
   ["energy", "Power", branch => branch.energy],
-  ["busy", "Busy", branch => branch.busy ?? 0],
+  ["busy", "Busy", branch => branch.busy ?? -1],
 ];
 
 function rows() {
   const items = plan().items;
-  if (state.view === "list") {
+  if (state.view === "items") {
     const list = Object.keys(items).map(item => ({ item, path: item, share: 1, amount: items[item].needed, rails: [] }));
-    const column = COLUMNS.find(([key]) => key === state.sort);
+    const column = ITEM_COLUMNS.find(([key]) => key === state.sort);
     if (column) list.sort((a, b) => (column[2](items[b.item]) - column[2](items[a.item])) * (state.up ? -1 : 1));
     return list;
   }
@@ -234,49 +263,55 @@ function drawPlans() {
 }
 
 function draw() {
-  const p = plan(), list = state.view === "list";
-  document.querySelectorAll("[data-view]").forEach(button => button.setAttribute("aria-pressed", button.dataset.view === state.view));
+  const p = plan(), list = state.view === "items";
+  document.querySelectorAll("[data-view]").forEach(button => button.setAttribute("aria-selected", button.dataset.view === state.view));
   $("folding").hidden = list;
   $("csv").hidden = !list;
+  $("table").classList.toggle("items", list);
 
-  const columns = COLUMNS.filter(([key]) => list || key !== "nodes");
+  const columns = list ? ITEM_COLUMNS : TREE_COLUMNS;
   $("head").innerHTML = `<tr><th class="tick">Built</th><th>Item</th>${columns.map(([key, label, value]) => {
-    const side = ["inside", "busy"].includes(key) ? "" : "num";
+    const side = ["from", "busy"].includes(key) ? "" : "num";
     if (!list || !value) return `<th class="${side}">${label}</th>`;
     const on = state.sort === key;
     return `<th class="${side}"${on ? ` aria-sort="${state.up ? "ascending" : "descending"}"` : ""}><button class="sort" data-sort="${key}" aria-pressed="${on}">${label}${on ? (state.up ? " ↑" : " ↓") : ""}</button></th>`;
   }).join("")}</tr>`;
 
   $("body").innerHTML = rows().map(row => {
-    const branch = p.items[row.item], part = row.share < 1 - 1e-6, count = branch.used?.count;
+    const branch = p.items[row.item], count = branch.used?.count;
     const open = state.open.has(row.path);
-    const fold = list ? "" : row.children
+    const fold = row.children
       ? `<button class="fold" data-fold="${esc(row.path)}" aria-expanded="${row.unfolded}" aria-label="What goes into ${esc(name(row.item))}">${ARROW}</button>`
       : `<span class="fold"></span>`;
+    const item = list
+      ? `<button class="name" data-open="${esc(row.path)}" aria-expanded="${open}">${icon(row.item)}${esc(name(row.item))}</button>`
+      : `<div class="tree">${row.rails.map(rail => `<span class="rail ${rail}"></span>`).join("")}${fold}<button class="name" data-open="${esc(row.path)}" aria-expanded="${open}">${icon(row.item)}<span class="label"><span>${esc(name(row.item))}${tag(branch.busy)}</span><small>${summary(branch, row.share)}</small></span></button></div>`;
     const cells = {
       needed: `<td class="num">${fmt(row.amount)}</td>`,
-      count: `<td class="num">${count === undefined ? "" : part ? `${fmt(count * row.share)} <span class="of">of ${fmt(count)}</span>` : fmt(count)}</td>`,
-      inside: `<td>${inside(branch)}</td>`,
+      from: `<td><span class="from">${SOURCE[branch.kind]}</span>${branch.used ? `<span class="soft">${inside(branch)}</span>` : ""}</td>`,
+      count: `<td class="num">${count === undefined ? "" : fmt(count)}</td>`,
       nodes: `<td class="num">${branch.nodes || ""}</td>`,
       energy: `<td class="num">${branch.energy ? fmt(branch.energy * row.share) : ""}</td>`,
       busy: `<td>${busy(branch.busy)}</td>`,
     };
     return `<tr class="row${open ? " open" : ""}${isBuilt(row.item) ? " built" : ""}" data-row="${esc(row.path)}">
       <td class="tick">${branch.used ? `<input type="checkbox" data-built="${esc(row.item)}" aria-label="${esc(name(row.item))} is built"${isBuilt(row.item) ? " checked" : ""}>` : ""}</td>
-      <td><div class="tree">${row.rails.map(rail => `<span class="rail ${rail}"></span>`).join("")}${fold}<button class="name" data-open="${esc(row.path)}" aria-expanded="${open}">${icon(row.item)}${esc(name(row.item))}</button></div></td>
+      <td>${item}</td>
       ${columns.map(([key]) => cells[key]).join("")}</tr>` +
       (open ? `<tr class="details"><td colspan="${columns.length + 2}">${details(row.item)}</td></tr>` : "");
   }).join("");
 
   const power = Object.values(p.items).reduce((sum, branch) => sum + branch.energy, 0);
-  $("foot").innerHTML = `<tr><td></td><td>Whole factory</td><td></td><td class="num">${fmt(p.parcels + p.power_parcels)}</td><td class="soft">parcels${list ? "" : `, and ${fmt(p.nodes)} nodes`}</td>${list ? `<td class="num">${fmt(p.nodes)}</td>` : ""}<td class="num">${fmt(power)}</td><td></td></tr>`;
+  $("foot").innerHTML = list
+    ? `<tr><td></td><td>Whole factory</td><td></td><td></td><td class="num">${fmt(p.parcels + p.power_parcels)}</td><td class="num">${fmt(p.nodes)}</td><td class="num">${fmt(power)}</td><td></td></tr>`
+    : `<tr><td></td><td>Whole factory <span class="soft">· ${plural(p.parcels + p.power_parcels, "parcel")} · ${plural(p.nodes, "node")}</span></td><td></td><td class="num">${fmt(power)}</td></tr>`;
 
   const parcels = Object.entries(p.items).filter(([, branch]) => branch.used && branch.kind !== "raw");
   const sum = entries => entries.reduce((total, [, branch]) => total + branch.used.count, 0);
   $("done").textContent = `${fmt(sum(parcels.filter(([item]) => isBuilt(item))))} of ${fmt(sum(parcels))} parcels built`;
   $("help").textContent = (list
     ? "Every item once, with everything the factory makes of it. Click a heading to sort."
-    : "Every item shows up everywhere it is used. “1.5 of 4” means this branch takes 1.5 of the 4 parcels you build in total.")
+    : "Every item shows up everywhere it is used. “1.5 of 4 workshop parcels” means this branch takes 1.5 of the 4 you build in total. The coloured number is how busy they are.")
     + " Click an item for its links and the other ways to make it. How busy it is comes from the simulation, for raw materials from the plan.";
 }
 
@@ -318,10 +353,10 @@ $("open-all").onclick = () => { state.folds = new Map([["*", true]]); draw(); };
 $("close-all").onclick = () => { state.folds = new Map([["*", false]]); draw(); };
 $("csv").onclick = () => {
   const items = plan().items;
-  const lines = [["Item", "Per tick", "How many", "In each one", "Nodes", "Power", "Busy"], ...rows().map(({ item }) => {
+  const lines = [["Item", "Per tick", "Comes from", "How many", "In each one", "Nodes", "Power", "Busy"], ...rows().map(({ item }) => {
     const branch = items[item];
     const what = new DOMParser().parseFromString(inside(branch), "text/html").body.textContent;
-    return [name(item), branch.needed, branch.used?.count ?? "", what, branch.nodes, branch.energy, branch.busy ?? ""];
+    return [name(item), branch.needed, SOURCE[branch.kind], branch.used?.count ?? "", what, branch.nodes, branch.energy, branch.busy ?? ""];
   })];
   const text = lines.map(line => line.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\r\n");
   const link = document.createElement("a");
