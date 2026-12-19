@@ -83,6 +83,8 @@ The code is split three ways:
 
 [documents.md](documents.md) explains every file, the path from a product to 3 plans, how the mod talks to the calculator, and what the tags in the code notes mean.
 
+[history.md](history.md) tells how the calculator grew, from a spreadsheet in September 2024 to now.
+
 ## Not covered yet
 
 - Edge Throughput Tiers 4–5 and Input/Output Parcels Limit Tier 10.
