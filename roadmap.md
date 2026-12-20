@@ -74,4 +74,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-19 | Roadmap: why some parcels hold 16 slots and others 32 | 47cc9e4 |
 | 2026-12-20 | Analyzer G1: read a pasted plan from the save and show it | 0497416 |
 | 2026-12-20 | Analyzer: copy in the game, paste into the calculator; Sources stay outside ends | 04d33bc |
-| 2026-12-20 | Analyzer G3: run the copy tick by tick, what holds it back and the fix, the math at full speed | (next commit) |
+| 2026-12-20 | Analyzer G3: run the copy tick by tick, what holds it back and the fix, the math at full speed | dfbd960 |
