@@ -78,4 +78,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-20 | Analyzer: copy in the game, paste into the calculator; Sources stay outside ends | 04d33bc |
 | 2026-12-20 | Analyzer G3: run the copy tick by tick, what holds it back and the fix, the math at full speed | dfbd960 |
 | 2026-12-20 | Analyzer G6: the copy drawn as the game draws it, with each link's flow | b39f0d1 |
-| 2026-12-20 | Analyzer G7: tabs per function, each parcel's change and prediction, the player's own inputs run again | (next commit) |
+| 2026-12-20 | Analyzer G7: tabs per function, each parcel's change and prediction, the player's own inputs run again | 9ce914d |
