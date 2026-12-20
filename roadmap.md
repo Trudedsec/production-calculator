@@ -26,7 +26,15 @@ Thorium ore, refined thorium, reactor fuel, used fuel, coolant and used coolant 
 ### 6. Smaller ones
 - Planned (ghost) buildings in a parcel (`plannedBuildings`).
 - Speed and use modifiers per building inside a parcel (`buildingProductionRateModifiers`).
-- Edge Throughput tiers 4 and 5, I/O Parcels 10.
+- Construction Cost Reduction (Infinite, repeatable with dark science): parcels cost 3% less per tier, down to half. Build cost doesn't use it yet.
+- Connection Extenders add a link on every parcel type, also on top of Connection Tech's table, and don't count as active buildings for that table. Today Connection Tech is Empire only and extenders Infinite only, so the two never meet.
+
+### 7. How the game shows a parcel (its own parcel view)
+The game's parcel view (`nodes/0.*.js`, function `ine`) splits a parcel into stacks (one per kind of building), internal flows (an item one stack makes and another uses) and boundary flows (one per port, each port is a link). Each stack is running, stalled (an input below 1), blocked (an output full) or idle. The ×N and +N/t buttons only show counts and rates; "flush" isn't wired up yet. A good model for showing mixed parcels in focus E.
+
+### Checked and fine
+- Edge Throughput tiers 4 and 5 say 40 and 48 per tick, but the code (`Io`) stays at 32. I/O Parcels 10 says 17 ports, the code stops at 16. Known to the calculator now, changing nothing.
+- Node output multipliers 2, 4, 8, 12, 24, 40 match the game.
 
 ## Mixed parcels, step by step
 
@@ -48,4 +56,5 @@ Thorium ore, refined thorium, reactor fuel, used fuel, coolant and used coolant 
 | 2026-12-19 | Network tab: what is inside each parcel | 4328a27 |
 | 2026-12-19 | Mixed parcels B: a parcel runs several kinds of building on one stock | b3bf04b |
 | 2026-12-19 | Have/Check page follows the research setting; raw materials first in the from picker | a57b31a |
-| 2026-12-20 | Network tab: slots used on the title line, so they aren't cut off | (next commit) |
+| 2026-12-19 | Network tab: slots used on the title line, so they aren't cut off | 2265703 |
+| 2026-12-20 | Research: Edge Throughput 4-5 and I/O Parcels 10 known; parcel code findings in the roadmap | (next commit) |

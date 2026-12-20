@@ -1,6 +1,6 @@
 import pytest
 
-from Core.Data import EMPIRE
+from Core.Data import EMPIRE, GAME_FOLDERS, progress
 from Core.errors import InvalidInput, NotAvailable, UnknownOption
 from Core.Logic.Selector import Selector, Weights
 
@@ -91,3 +91,12 @@ def test_bad_settings():
         Selector(headroom=-0.1)
     with pytest.raises(InvalidInput, match="Weight 'energy'"):
         Weights(energy=-1)
+
+
+@pytest.mark.skipif(not any((folder / "index.html").is_file() for folder in GAME_FOLDERS), reason="the game isn't installed")
+def test_research_past_the_games_real_limits_is_known_and_changes_nothing():
+    done = [f"edgeThroughputResearchTier{tier}" for tier in range(1, 6)] + [f"maxInputOutputParcelsTier{tier}" for tier in range(1, 11)]
+    research, _, unknown = progress(done, EMPIRE)
+    assert unknown == [] and {"Edge Throughput Tier 5", "Input/Output Parcels Limit Tier 10"} <= set(research)
+    switch = Selector(EMPIRE, research)
+    assert switch.tiers["edge_throughput"] == 3 and switch.ports == 16

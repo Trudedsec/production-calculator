@@ -74,6 +74,10 @@ RESEARCH: Dict[str, Research] = {
     **_ladder('Edge Throughput Tier', 3, 'edge_throughput', (EMPIRE,)),
     **_ladder('Node Output Tech Tier', 5, 'node_output', (EMPIRE,), ('Edge Throughput Tier 1',)),
     **_ladder('Input/Output Parcels Limit Tier', 9, 'hub_ports', (EMPIRE,), ('Edge Throughput Tier 1',)),
+    # SPECIAL_CASE: The game says these raise edges to 40 and 48 and hubs to 17 ports, but its code stops at 32 and 16.
+    'Edge Throughput Tier 4': Research((), ('Edge Throughput Tier 3',), (EMPIRE,)),
+    'Edge Throughput Tier 5': Research((), ('Edge Throughput Tier 4',), (EMPIRE,)),
+    'Input/Output Parcels Limit Tier 10': Research((), ('Input/Output Parcels Limit Tier 9',), (EMPIRE,)),
 
     **_ladder('Energy Efficiency Tier', LAST_ENERGY_TIER, 'energy_efficiency', BOTH),
 }
