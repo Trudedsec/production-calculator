@@ -1,10 +1,17 @@
 from __future__ import annotations
 
+import math
+from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from Core.Data import EXTENDER, EXTENDER_SLOTS, item_names
+from Core.Data import (
+    COAL_ASH, COAL_PLANT, EXTENDER, EXTENDER_SLOTS, NODE_ROUTE, SOLAR_ARRAY, UNLIMITED_ROUTE, BeaconInfo,
+    game_buildings, ingredients_of, item_names, route,
+)
 from Core.errors import InvalidInput, require_number, require_whole
+from Core.Logic.Selector import Selector
+from Core.Logic.Tick import EPS, UNLIMITED, Network, Wire, Work, run_parcel
 
 
 @dataclass(frozen=True)
@@ -111,3 +118,319 @@ class FactoryPlan:
             raise InvalidInput("A copied link has no ends.")
         item = str(raw.get("item", ""))
         return PlannedLink(str(raw["source"]), str(raw["target"]), item_names().get(item, item), int(raw.get("lanes") or 1))
+
+
+@dataclass(frozen=True)
+class KindRun:
+    parcel: str
+    building: str
+    item: str
+    count: int
+    made: float
+    full: float
+    short: dict[str, float]
+    blocked: float
+
+    @property
+    def uptime(self) -> float:
+        return self.made / self.full if self.full else 0.0
+
+
+@dataclass(frozen=True)
+class LinkRun:
+    link: PlannedLink
+    carried: float
+    limit: float
+
+    @property
+    def busy(self) -> float:
+        return self.carried / self.limit if self.limit < UNLIMITED else 0.0
+
+
+@dataclass
+class ItemCheck:
+    item: str
+    made_full: float = 0.0
+    used_full: float = 0.0
+    made: float = 0.0
+    used: float = 0.0
+    taken_in: float = 0.0
+    sent_out: float = 0.0
+    in_limit: float = 0.0
+    maker: str = ""
+    each: float = 0.0
+
+    # CALC_MATH: Makers this item is short of (above 0) or has to spare (below 0) to feed its users inside at full speed.
+    @property
+    def makers_off(self) -> float:
+        if not self.each or not self.used_full or self.in_limit:
+            return 0.0
+        return (self.used_full - self.made_full) / self.each
+
+
+@dataclass(frozen=True)
+class LinkShort:
+    parcel: str
+    item: str
+    way: str
+    carry: float
+    need: float
+    links: int
+    each: float
+    others: tuple[str, ...] = ()
+
+    @property
+    def share(self) -> float:
+        return self.carry / self.need
+
+    @property
+    def more(self) -> int:
+        return math.ceil((self.need - self.carry) / self.each - 1e-9)
+
+
+@dataclass(frozen=True)
+class CopyRun:
+    ticks: int
+    kinds: list[KindRun]
+    links: list[LinkRun]
+    items: dict[str, ItemCheck]
+    power_used: float
+    power_made: float
+    skipped: list[tuple[str, str]]
+
+
+# INFO: Runs a copy exactly as built, tick by tick, with whatever its outside links bring in and room for all it sends out.
+class CopySim:
+    LOOK = 7
+    SHORTEST = 1000
+    LONGEST = 32000
+    SAME = 0.002
+
+    def __init__(self, plan: FactoryPlan, switch: Selector, quirks: bool = True, open_links: bool = False):
+        self.plan, self.switch, self.quirks, self.open_links = plan, switch, quirks, open_links
+        self.solar = 0.0
+        self.beacon_energy = 0.0
+        self.skipped: list[tuple[str, str]] = []
+        self.kinds: dict[str, list[tuple[str, Work]]] = {name: self._kinds(parcel) for name, parcel in plan.parcels.items()}
+        self.works = {name: [work for _, work in kinds] for name, kinds in self.kinds.items() if kinds}
+
+        kind_of = {name: parcel.kind for name, parcel in plan.parcels.items()}
+        kind_of.update({name: end.kind for name, end in plan.outside.items()})
+        storage = {name: parcel.storage for name, parcel in plan.parcels.items() if parcel.kind != "node"}
+        self.feeds: dict[str, set[str]] = defaultdict(set)
+        self.ends: set[str] = set()
+        for link in plan.links_out:
+            end = link.target if link.source in plan.parcels else link.source
+            storage[end] = UNLIMITED
+            self.ends.add(end)
+            if end == link.source:
+                self.feeds[end].add(link.item)
+        self.storage = storage
+        self.stocks: dict[str, dict[str, float]] = {name: {} for name in storage}
+
+        self.wires: dict[str, list[tuple[PlannedLink, Wire]]] = defaultdict(list)
+        for link in plan.links + plan.links_out:
+            limit = self._limit(kind_of.get(link.source, "unknown"), kind_of.get(link.target, "unknown"), link.lanes)
+            self.wires[link.item].append((link, Wire(link.source, link.target, link.item, limit)))
+        try:
+            self.networks = {item: Network(item, [wire for _, wire in pairs], storage) for item, pairs in self.wires.items()}
+        except ValueError as error:
+            raise InvalidInput(f"This copy can't be run: {error}") from error
+
+        self.tick = 0
+        self._start_counting()
+
+    def _kinds(self, parcel: PlannedParcel) -> list[tuple[str, Work]]:
+        speed = productivity = 0.0
+        for building, count in parcel.buildings:
+            beacon = BeaconInfo.from_building(building)
+            if beacon:
+                bonus = BeaconInfo.efficiency(*beacon) * count
+                speed += bonus if beacon[0] == "Speed" else 0.0
+                productivity += bonus if beacon[0] == "Productivity" else 0.0
+                self.beacon_energy += BeaconInfo.energy(beacon[1]) * count
+        names, items = game_buildings(), item_names()
+        kinds = []
+        for building, count in parcel.buildings:
+            if building == EXTENDER or BeaconInfo.from_building(building):
+                continue
+            if building == SOLAR_ARRAY.building:
+                self.solar += SOLAR_ARRAY.energy * count
+                continue
+            if building == COAL_PLANT.building:
+                kinds.append((building, Work(
+                    COAL_ASH, count, tuple(COAL_PLANT.inputs.items()), tuple(COAL_PLANT.outputs.items()),
+                    parcel.storage, makes_energy=COAL_PLANT.energy,
+                )))
+                continue
+            _, makes = names.get(building, (building, ()))
+            item = items.get(makes[0]) if makes else None
+            recipe = self.switch.chain.production_chain.get(item) if item else None
+            if recipe is None:
+                self.skipped.append((parcel.id, building))
+                continue
+            kinds.append((building, Work(
+                item, count, tuple(ingredients_of(recipe).items()),
+                ((item, recipe["output"]), *recipe.get("Byproduct", {}).items()), parcel.storage,
+                energy=recipe["Energy"], production=1 + speed + productivity, speed=1 + speed,
+            )))
+        return kinds
+
+    # INFO: The fewest patch cable lanes this research allows that make the links carry enough, with what one link then carries.
+    def Lanes(self, short: LinkShort) -> tuple[int, float] | None:
+        cables = self.switch.mode.patch_cables
+        tier = min(self.switch.tiers["patch_cable"], len(cables) - 1) if self.switch.will("patch_cable") else 0
+        for lanes in range(2, tier + 2):
+            if short.each * cables[lanes - 1] * short.links >= short.need - EPS:
+                return lanes, short.each * cables[lanes - 1]
+        return None
+
+    # RESOURCE_LIMIT: The game's link capacity: by the route between the two parcel types, times the patch cable lanes researched.
+    def _limit(self, source: str, target: str, lanes: int) -> float:
+        how = route(source, target)
+        if how == UNLIMITED_ROUTE or self.open_links:
+            return UNLIMITED
+        limits, cables = self.switch.limits, self.switch.mode.patch_cables
+        tier = self.switch.tiers["patch_cable"] if self.switch.will("patch_cable") else 0
+        boost = cables[lanes - 1] if 1 < lanes <= len(cables) and lanes - 1 <= tier else 1
+        return limits.edge_throughput * (limits.node_multiplier if how == NODE_ROUTE else 1) * boost
+
+    # RESOURCE_LIMIT: Each parcel's links that carry less than its buildings take in or send out at full speed.
+    def Shorts(self) -> list[LinkShort]:
+        kinds = {name: parcel.kind for name, parcel in self.plan.parcels.items()}
+        kinds.update({name: end.kind for name, end in self.plan.outside.items()})
+        found = []
+        for name, works in self.works.items():
+            flow: defaultdict[str, float] = defaultdict(float)
+            for work in works:
+                for item, qty in work.inputs:
+                    flow[item] -= work.count * qty * work.speed
+                for item, value in work.outputs:
+                    flow[item] += work.count * value * work.production
+            for item, amount in flow.items():
+                way, side = ("out", "source") if amount > 0 else ("in", "target")
+                wires = [wire for _, wire in self.wires.get(item, ()) if getattr(wire, side) == name]
+                if abs(amount) <= EPS or any(wire.limit >= UNLIMITED for wire in wires):
+                    continue
+                carry = sum(wire.limit for wire in wires)
+                ends = ("node", kinds[name]) if way == "in" else (kinds[name], "node")
+                each = max((wire.limit for wire in wires), default=self._limit(*ends, 1))
+                others = tuple(dict.fromkeys(wire.target if way == "out" else wire.source for wire in wires))
+                if carry < abs(amount) - EPS:
+                    found.append(LinkShort(name, item, way, carry, abs(amount), len(wires), each, others))
+        return found
+
+    def Tick(self) -> None:
+        stocks = self.stocks
+        for name, works in self.works.items():
+            for place, (work, made) in enumerate(zip(works, run_parcel(works, stocks[name], 1.0, 1.0, self.quirks))):
+                self.made[name, place] += made.output
+                self.wanted += made.wanted
+                self.coal_power += made.coal_power
+                for item, qty in work.inputs:
+                    self.used[item] += qty * made.used
+                for item, value in work.outputs[1:]:
+                    self.byproducts[item] += value * made.used * work.production
+        for end in self.ends:
+            for item in self.feeds[end]:
+                stocks[end][item] = UNLIMITED
+        for network in self.networks.values():
+            network.move(stocks)
+        for name in self.ends:
+            stocks[name] = {item: amount for item, amount in stocks[name].items() if item in self.feeds[name]}
+        for name, stock in stocks.items():
+            if name in self.ends:
+                continue
+            limit = self.storage[name]
+            for item, amount in stock.items():
+                stock[item] = min(max(amount, 0.0), limit)
+        self.tick += 1
+        if self.tick % self.LOOK == 0:
+            self._look()
+
+    def Run(self) -> CopyRun:
+        length, before = self.SHORTEST, None
+        while True:
+            last = length >= self.LONGEST
+            window = length // 4 if last else length // 2
+            self._advance(length - window - self.tick)
+            self._start_counting()
+            self._advance(window)
+            now = sum(self.made.values()) / window
+            if last or (before is not None and abs(now - before) <= self.SAME * max(now, before)):
+                return self._result(window)
+            before = now
+            length *= 2
+
+    def _advance(self, ticks: int) -> None:
+        for _ in range(ticks):
+            self.Tick()
+
+    def _start_counting(self) -> None:
+        self.made: defaultdict[tuple[str, int], float] = defaultdict(float)
+        self.used: defaultdict[str, float] = defaultdict(float)
+        self.byproducts: defaultdict[str, float] = defaultdict(float)
+        self.wanted = self.coal_power = 0.0
+        self.short: defaultdict[tuple[str, int], defaultdict[str, float]] = defaultdict(lambda: defaultdict(float))
+        self.blocked: defaultdict[tuple[str, int], int] = defaultdict(int)
+        self.looks = 0
+        for network in self.networks.values():
+            network.carried = [0.0] * len(network.wires)
+
+    # INFO: Notes for each kind of building whether it waits for an input or has no room left for what it makes.
+    def _look(self) -> None:
+        self.looks += 1
+        for name, works in self.works.items():
+            stock = self.stocks[name]
+            for place, work in enumerate(works):
+                if stock.get(work.outputs[0][0], 0.0) >= work.storage - EPS:
+                    self.blocked[name, place] += 1
+                if work.inputs:
+                    crafts, item = min((stock.get(item, 0.0) / qty, item) for item, qty in work.inputs)
+                    if crafts < work.count:
+                        self.short[name, place][item] += 1 - math.floor(crafts) / work.count
+
+    def _result(self, window: int) -> CopyRun:
+        looks = max(self.looks, 1)
+        kinds, items = [], {}
+        check = lambda item: items.setdefault(item, ItemCheck(item))
+        names = game_buildings()
+        for name, pairs in self.kinds.items():
+            for place, (building, work) in enumerate(pairs):
+                item, value = work.outputs[0]
+                full = work.count * value * work.production
+                kind = KindRun(
+                    name, building, item, work.count, self.made[name, place] / window, full,
+                    {short: lost / looks for short, lost in self.short[name, place].items()},
+                    self.blocked[name, place] / looks,
+                )
+                kinds.append(kind)
+                made = check(item)
+                made.made_full += full
+                made.made += kind.made
+                if not made.maker or full / work.count > made.each:
+                    made.maker, made.each = names.get(building, (building, ()))[0], full / work.count
+                for needed, qty in work.inputs:
+                    check(needed).used_full += work.count * qty * work.speed
+        for item, amount in self.used.items():
+            check(item).used = amount / window
+        for item, amount in self.byproducts.items():
+            check(item).made += amount / window
+
+        links = []
+        for item, pairs in self.wires.items():
+            carried = self.networks[item].carried
+            for (link, wire), amount in zip(pairs, carried):
+                links.append(LinkRun(link, amount / window, wire.limit))
+                if link.source in self.ends:
+                    check(item).taken_in += amount / window
+                    check(item).in_limit += wire.limit
+                elif link.target in self.ends:
+                    check(item).sent_out += amount / window
+        multiplier = self.switch.energy_multiplier
+        return CopyRun(
+            ticks=self.tick, kinds=kinds, links=links, items=items,
+            power_used=(self.wanted / window + self.beacon_energy) * multiplier,
+            power_made=self.coal_power / window + self.solar,
+            skipped=self.skipped,
+        )

@@ -75,19 +75,21 @@ class Bridge(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            if urlparse(self.path).path != "/analyze":
+            url = urlparse(self.path)
+            if url.path != "/analyze":
                 self._reply(404, b'{"error": "Nothing here."}', "application/json")
                 return
             size = int(self.headers.get("Content-Length") or 0)
             if not 0 < size <= LARGEST_PLAN:
                 raise InvalidInput("The plan sent from the game is empty or too big.")
-            self._reply(200, self.Analyze(self.rfile.read(size)).encode(), "text/html; charset=utf-8")
+            ask = {key: values[-1] for key, values in parse_qs(url.query).items()}
+            self._reply(200, self.Analyze(self.rfile.read(size), ask).encode(), "text/html; charset=utf-8")
         except CalcError as error:
             self._reply(400, json.dumps({"error": str(error)}).encode(), "application/json")
 
-    # CODE_INTERACT: Reads a plan pasted in the game and keeps a copy of it, so a run can be looked at again later.
-    @staticmethod
-    def Analyze(body: bytes) -> str:
+    # CODE_INTERACT: Reads a copy from the game with the panel's research, in the copy's own mode, and keeps it to look at again.
+    @classmethod
+    def Analyze(cls, body: bytes, ask: dict[str, str] | None = None) -> str:
         try:
             data = json.loads(body)
         except (ValueError, UnicodeDecodeError) as error:
@@ -95,7 +97,10 @@ class Bridge(BaseHTTPRequestHandler):
         plan = FactoryPlan(data)
         LAST_PLAN.parent.mkdir(parents=True, exist_ok=True)
         LAST_PLAN.write_text(json.dumps(data, indent=1), encoding="utf-8")
-        return AnalyzeView(plan).Page()
+        ask = dict(ask or {})
+        if ask.get("mode") != "custom":
+            ask["mode"] = plan.mode
+        return AnalyzeView(plan, cls._switch(ask)[0]).Page()
 
     # CODE_INTERACT: What can be built with this save's research, so players don't have to check.
     @classmethod

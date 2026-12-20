@@ -44,9 +44,10 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | Focus | What | State |
 |---|---|---|
 | G1 | Copy in the game, paste into the calculator, show what it got, outside ends included | done |
-| G2 | Constraints: slots, links, storage, link capacity, research | |
-| G3 | Run the exact plan tick by tick: what each parcel makes, stalls and blocks, the bottleneck chain | |
-| G4 | Improvements, compared with the calculator's own plan for the same outputs | |
+| G2 | Constraints: link capacity by the game's route table and patch cable lanes (with their research), room for more links at both ends; slots and link counts shown. Still to do: storage, research the copy needs | part |
+| G3 | Run the exact copy tick by tick (CopySim): what each parcel makes and what holds it back, as built and with every link big enough. Same as the game's own code to 1e-12 on a real copy, beacons and a mixed parcel (tools/versus_copy.py) | done |
+| G4 | Improvements: more links or the fewest patch cable lanes that do, makers short or spare. Still to do: compare with the calculator's own plan for the same outputs | part |
+| G5 | Outside ends: a Source's real rate and power from the rest of the factory (now taken as enough) | |
 
 ## Mixed parcels, step by step
 
@@ -73,3 +74,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-19 | Roadmap: why some parcels hold 16 slots and others 32 | 47cc9e4 |
 | 2026-12-20 | Analyzer G1: read a pasted plan from the save and show it | 0497416 |
 | 2026-12-20 | Analyzer: copy in the game, paste into the calculator; Sources stay outside ends | 04d33bc |
+| 2026-12-20 | Analyzer G3: run the copy tick by tick, what holds it back and the fix, the math at full speed | (next commit) |

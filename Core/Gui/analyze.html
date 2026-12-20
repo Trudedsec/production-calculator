@@ -39,6 +39,20 @@ li b { font-variant-numeric: tabular-nums; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; color: var(--soft); }
 .chip .icon { width: 18px; height: 18px; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.warn { color: var(--accent); }
+.note { margin: 8px 2px 0; color: var(--soft); font-size: 13px; max-width: 900px; }
+table.small { min-width: 0; }
+.why { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; font-size: 13px; }
+.why span { display: inline-flex; align-items: center; gap: 4px; color: var(--soft); }
+.why .icon, .fixes .icon, td .icon { width: 18px; height: 18px; }
+td > .icon { margin-right: 6px; }
+.fixes { display: grid; gap: 10px; }
+.fixes li { display: block; white-space: normal; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: 8px; padding: 10px 14px; }
+.fixes p { margin: 0; }
+.fixes .icon { margin: 0 3px; }
+.fix { margin-top: 4px !important; color: var(--good); }
 .chip.outside { border: 1px dashed var(--line); border-radius: 10px; padding: 0 6px 0 2px; font-size: 13px; }
 </style>
 </head>
@@ -59,17 +73,95 @@ const linked = (ports, list, word) => chips(ports) + ends(list, word) || '<span 
 const used = ([have, most]) => `<span class="${have > most ? "over" : ""}">${have}/${most}</span>`;
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-// INFO: Every copied group with each parcel's buildings, slots and links, as the calculator read them.
+const num = value => Number(value).toLocaleString("en", { maximumFractionDigits: 2 });
+const rate = value => `${num(value)}/t`;
+const thing = item => `${icon(item)}${esc(name(item))}`;
+const percent = share => `${Math.round(share * 100)}%`;
+const briefly = names => names.length > 3 ? `${esc(names[0])} … ${esc(names[names.length - 1])}` : names.map(esc).join(", ");
+
+// CALC_MATH: The run's verdict on one item: makers short or spare to feed its users at full speed.
+function verdict(row) {
+  if (row.off > 0.05) return `<span class="bad">short: +${Math.ceil(row.off - 1e-9)} ${esc(row.maker)}</span>`;
+  if (row.off < -0.05) return `<span class="warn">${Math.floor(-row.off + 1e-9) || "under 1"} ${esc(row.maker)} to spare</span>`;
+  if (row.made_full && row.used_full) return `<span class="good">balanced</span>`;
+  if (row.taken_in) return `<span class="soft">comes from outside</span>`;
+  return `<span class="soft">leaves the copy</span>`;
+}
+
+function why(running) {
+  if (!running) return '<span class="soft">—</span>';
+  const [kind, item, carry, need] = running.why || [];
+  const text = kind === "in" ? `${thing(item)} in: links carry ${rate(carry)} of ${rate(need)}`
+    : kind === "out" ? `${thing(item)} out: links carry ${rate(carry)} of ${rate(need)}`
+    : kind === "blocked" ? `full: no room for ${thing(item)}`
+    : kind === "waits" ? `waits for ${thing(item)}` : "";
+  const share = `<b class="${running.share < 0.995 ? "bad" : "good"}">${percent(running.share)}</b>`;
+  return `<div class="why">${share}${text ? `<span>${text}</span>` : ""}</div>`;
+}
+
+function fix(fix) {
+  const each = fix.parcels.length > 1 ? " each" : "";
+  const room = fix.free >= fix.more ? `${plural(fix.free, "link")} free` : `only ${fix.free} free, so the parcel needs more links first`;
+  const way = fix.way === "in" ? "brings in" : "sends out";
+  const takes = fix.way === "in" ? "take" : "make";
+  const lanes = fix.lanes ? ` Or a ${fix.lanes[0]}-lane patch cable on the link${fix.links > 1 ? "s" : ""} it has: ${rate(fix.lanes[1])} a link.` : "";
+  const added = fix.more * fix.parcels.length;
+  const others = fix.lanes ? "" : fix.others.map(([other, room]) => room >= added
+    ? ` ${esc(other)} has ${room} links free for them.`
+    : ` <span class="bad">${esc(other)} has only ${room} links free for the ${added} new ones: add a node next to it.</span>`).join("");
+  return `<li>
+    <p><strong>${plural(fix.parcels.length, "parcel")}</strong> <span class="soft">(${briefly(fix.parcels)})</span>:
+      the ${thing(fix.item)} link${fix.links === 1 ? "" : "s"} ${way} ${rate(fix.carry)}, the buildings ${takes} ${rate(fix.need)} at full speed,
+      so they run at <b class="bad">${percent(fix.carry / fix.need)}</b>.</p>
+    <p class="fix">Fix: ${fix.more} more ${esc(name(fix.item))} link${fix.more === 1 ? "" : "s"}${each} (${rate(fix.each)} a link, ${room}).${others}${lanes}</p>
+  </li>`;
+}
+
+// INFO: The answers first: what the copy makes, what it takes, what holds it back and whether its numbers add up.
+function answers() {
+  const a = DATA.answers;
+  const gain = a.out.some(([, now, open]) => open > now * 1.005);
+  return `
+    <h2>What it makes</h2>
+    <div class="sheet"><table class="small">
+      <thead><tr><th>Leaves the copy</th><th class="num">As built</th><th class="num">With links big enough</th></tr></thead>
+      <tbody>${a.out.map(([item, now, open]) => `<tr><td>${thing(item)}</td><td class="num">${rate(now)}</td>
+        <td class="num ${open > now * 1.005 ? "good" : ""}">${rate(open)}${open > now * 1.005 ? ` <span class="soft">(${num(open / now)}×)</span>` : ""}</td></tr>`).join("")
+        || '<tr><td colspan="3" class="soft">Nothing leaves the copy: none of its links go to a parcel outside it.</td></tr>'}</tbody>
+      <thead><tr><th>Comes in from outside</th><th class="num">As built</th><th class="num">With links big enough</th></tr></thead>
+      <tbody>${a.in.map(([item, now, open]) => `<tr><td>${thing(item)}</td><td class="num">${rate(now)}</td><td class="num">${rate(open)}</td></tr>`).join("")
+        || '<tr><td colspan="3" class="soft">Nothing comes in from outside.</td></tr>'}</tbody>
+    </table></div>
+    <p class="note">Run tick by tick with the game's own rules. Parcels outside the copy (like a Source) are taken to give
+      as much as their links carry and to take all that's sent. Power counts as enough: the copy uses ${num(a.power[0])}${a.power[1] ? ` and makes ${num(a.power[1])}` : ""}.</p>
+    ${a.skipped.length ? `<p class="note bad">Not run, the calculator doesn't know these yet: ${a.skipped.map(([parcel, building]) => `${esc(building)} in ${esc(parcel)}`).join(", ")}.</p>` : ""}
+
+    <h2>What holds it back</h2>
+    ${a.fixes.length ? `<ul class="fixes">${a.fixes.map(fix).join("")}</ul>`
+      : `<p class="soft">${gain ? "No single link is too small, but the links together hold it back: see the parcels below." : "No link holds it back."}</p>`}
+
+    <h2>Check the math</h2>
+    <div class="sheet"><table>
+      <thead><tr><th>Item</th><th class="num">Made at full speed</th><th class="num">Used at full speed</th><th class="num">In from outside</th>
+        <th class="num">Made in the run</th><th class="num">Used in the run</th><th>Verdict</th></tr></thead>
+      <tbody>${a.math.map(row => `<tr><td>${thing(row.item)}</td><td class="num">${rate(row.made_full)}</td><td class="num">${rate(row.used_full)}</td>
+        <td class="num">${row.taken_in ? rate(row.taken_in) : '<span class="soft">—</span>'}</td>
+        <td class="num">${rate(row.made)}</td><td class="num">${rate(row.used)}</td><td>${verdict(row)}</td></tr>`).join("")}</tbody>
+    </table></div>`;
+}
+
+// INFO: Every copied group with each parcel's buildings, slots, links and how hard it runs.
 function show() {
   const parcels = DATA.groups.flat().length;
   document.getElementById("page").innerHTML = `
     <h1>Your copy</h1>
     <p class="sub">${esc(DATA.save || "Save")} · ${plural(parcels, "parcel")} · ${plural(DATA.links, "link")} between them · ${plural(DATA.groups.length, "group")}.
       Dashed: linked to a parcel outside the copy, like a Source.</p>
+    ${answers()}
     ${DATA.groups.map((group, number) => `
       <h2>Group ${number + 1} · ${plural(group.length, "parcel")}</h2>
       <div class="sheet"><table>
-        <thead><tr><th>Parcel</th><th>Buildings, in build order</th><th class="num">Slots</th><th class="num">Links</th><th>Linked in</th><th>Linked out</th></tr></thead>
+        <thead><tr><th>Parcel</th><th>Buildings, in build order</th><th class="num">Slots</th><th class="num">Links</th><th>Linked in</th><th>Linked out</th><th>Running</th></tr></thead>
         <tbody>${group.map(parcel => `
           <tr>
             <td><strong>${esc(parcel.name)}</strong><br><span class="soft">${esc(parcel.kind)}${parcel.split !== "equal-share" ? " · " + esc(parcel.split) : ""}</span></td>
@@ -78,6 +170,7 @@ function show() {
             <td class="num">${used(parcel.links)}</td>
             <td><div class="chips">${linked(parcel.into, parcel.from, "from")}</div></td>
             <td><div class="chips">${linked(parcel.out, parcel.to, "to")}</div></td>
+            <td>${why(parcel.running)}</td>
           </tr>`).join("")}</tbody>
       </table></div>`).join("")}`;
 }

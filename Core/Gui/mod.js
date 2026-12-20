@@ -324,7 +324,7 @@
 		if (!clipboard) throw new Error('Nothing copied yet. Select parcels in the game and press Ctrl+C (it needs the Blueprint research, like the game\'s own copy).');
 		let reply;
 		try {
-			reply = await fetch(`${SERVER}/analyze`, {
+			reply = await fetch(`${SERVER}/analyze?${query()}`, {
 				method: 'POST', headers: { 'Content-Type': 'text/plain' },
 				body: JSON.stringify({ mode: clipboard.mode, save: save?.name ?? '', ...clipboard }),
 			});

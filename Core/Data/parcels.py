@@ -12,6 +12,25 @@ EXTENDER = "connectionExtender"
 EXTENDER_COST = {"copper_cables": 200, "gen1_chip": 50}
 
 
+# RESOURCE_LIMIT: What a link carries by the game's route table (unlimited, a node's output, or the edge throughput); HQ links unlimited as the hub.
+UNLIMITED_ROUTE, NODE_ROUTE, BASE_ROUTE = "unlimited", "nodeOutput", "base"
+ROUTES = {
+    "extraction": {"node": UNLIMITED_ROUTE, "connectorInput": UNLIMITED_ROUTE},
+    "node": {"node": UNLIMITED_ROUTE, "connector": UNLIMITED_ROUTE, "connectorInput": UNLIMITED_ROUTE,
+             "warehouse": UNLIMITED_ROUTE, "*": NODE_ROUTE},
+    "connector": {"*": UNLIMITED_ROUTE},
+    "connectorOutput": {"*": UNLIMITED_ROUTE},
+    "source": {"*": UNLIMITED_ROUTE},
+    "HQ": {"*": UNLIMITED_ROUTE},
+    "*": {"connectorInput": UNLIMITED_ROUTE, "HQ": UNLIMITED_ROUTE},
+}
+
+
+def route(source: str, target: str) -> str:
+    own, every = ROUTES.get(source, {}), ROUTES["*"]
+    return own.get(target) or own.get("*") or every.get(target) or every.get("*") or BASE_ROUTE
+
+
 @dataclass(frozen=True)
 class ParcelType:
     name: str

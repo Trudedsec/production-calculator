@@ -1,3 +1,5 @@
+import re
+
 from Core.errors import UnknownOption, lookup
 
 SPEED_BONUS = {"Tier 1": 0.04, "Tier 2": 0.08, "Tier 3": 0.16}
@@ -40,6 +42,12 @@ class BeaconInfo:
     @classmethod
     def building(cls, kind: str, tier: str) -> str:
         return f"{cls.kind(kind).lower()}BeaconT{cls.tier(tier).split()[-1]}"
+
+    # INFO: The kind and tier of a beacon from the game's building id, or None for any other building.
+    @staticmethod
+    def from_building(building: str) -> tuple[str, str] | None:
+        found = re.fullmatch(r"(speed|productivity)BeaconT(\d)", building)
+        return (found[1].capitalize(), f"Tier {found[2]}") if found and f"Tier {found[2]}" in SPEED_BONUS else None
 
     @classmethod
     def energy(cls, tier: str) -> int:
