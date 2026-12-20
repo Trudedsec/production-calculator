@@ -16,6 +16,7 @@ class PowerSource:
     inputs: Dict[str, float] = field(default_factory=dict)
     outputs: Dict[str, float] = field(default_factory=dict)
     cost: Dict[str, float] = field(default_factory=dict)
+    building: str = ""
 
     def parcel_energy(self, parcel: ParcelType) -> float:
         return self.energy * parcel.slots
@@ -26,8 +27,8 @@ COAL = "coal"
 COAL_ASH = "coal_ash"
 OWN_POWER = "own"
 
-COAL_PLANT = PowerSource("coal", 16, {COAL: 0.5}, {COAL_ASH: 0.1}, {"iron_plates": 15, "bricks": 15})
-SOLAR_ARRAY = PowerSource("solar", 16, cost={"steel": 150, "copper_cables": 150, "gen1_chip": 50})
+COAL_PLANT = PowerSource("coal", 16, {COAL: 0.5}, {COAL_ASH: 0.1}, {"iron_plates": 15, "bricks": 15}, "coalPowerPlant")
+SOLAR_ARRAY = PowerSource("solar", 16, cost={"steel": 150, "copper_cables": 150, "gen1_chip": 50}, building="solarArray")
 COAL_PER_ENERGY = COAL_PLANT.inputs[COAL] / COAL_PLANT.energy
 ASH_PER_ENERGY = COAL_PLANT.outputs[COAL_ASH] / COAL_PLANT.energy
 

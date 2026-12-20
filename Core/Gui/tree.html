@@ -146,6 +146,9 @@ button.box:hover { border-color: var(--accent); }
 .box .label { min-width: 0; }
 .box .label > span, .box .label small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .box .tag { margin-left: 6px; }
+.box .inside { display: block; margin: 3px 0 0; padding: 0; list-style: none; font-size: 12px; line-height: 15px; color: var(--soft); }
+.box .inside li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.box .inside b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .flag { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: auto; border-radius: 50%; background: var(--bad); color: var(--panel); font-size: 11px; font-style: normal; }
 .stripe { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--stripe); vertical-align: -1px; margin: 0 2px 0 8px; }
 .key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--soft); font-size: 13px; }
@@ -401,7 +404,7 @@ function graph(nodes, edges, [w, base, gapX, gapY], last = new Set()) {
     ins.set(edge.to, (ins.get(edge.to) || 0) + 1);
     outs.set(edge.from, (outs.get(edge.from) || 0) + 1);
   });
-  const tall = new Map(nodes.map(node => [node.id, Math.max(base, 14 * Math.max(ins.get(node.id) || 0, outs.get(node.id) || 0) + 10)]));
+  const tall = new Map(nodes.map(node => [node.id, Math.max(base, node.tall || 0, 14 * Math.max(ins.get(node.id) || 0, outs.get(node.id) || 0) + 10)]));
   const columns = layered(nodes, edges, last);
   const size = id => id.startsWith("~") ? STOP : tall.get(id) + gapY;
   const totals = columns.map(column => column.reduce((sum, id) => sum + size(id), 0));
@@ -567,6 +570,13 @@ function itemNet(focus) {
       + (Number.isFinite(edge.room) ? ", " + (edge.count === 1 ? "it carries " : "they carry ") + fmt(edge.room) : "") + (edge.full ? ". Full." : ""),
   }));
 
+  const inside = n => p.inside?.[n];
+  const slots = n => inside(n) ? " · " + inside(n).slots[0] + "/" + inside(n).slots[1] + " slots" : "";
+  const parts = n => inside(n) ? "<ul class=\"inside\">" + inside(n).parts.map(([what, count]) =>
+    "<li><b>" + fmt(count) + "</b> × " + esc(what) + "</li>").join("") + "</ul>" : "";
+  const told = n => inside(n) ? inside(n).parts.map(([what, count]) => fmt(count) + " × " + what).join("\n")
+    + "\n" + inside(n).slots[0] + " of " + inside(n).slots[1] + " slots in a " + inside(n).parcel + " parcel" : "";
+  const height = n => inside(n) ? 44 + 15 * inside(n).parts.length : 0;
   const doing = (role, item, one) => ({
     make: focus === "power" ? (one ? "makes" : "make") + " power" : (one ? "makes " : "make ") + name(focus),
     take: (one ? "takes " : "take ") + name(focus),
@@ -576,10 +586,12 @@ function itemNet(focus) {
   const nodes = shut.map(group => {
     const found = group.members.flatMap(n => bad.places[n] || []);
     const what = group.kind === "power" ? "power parcels" : name(group.of);
+    const first = group.members[0];
     return {
-      id: "group:" + group.key, expand: group.key, role: group.role, cls: "group " + (found.length ? "bad" : ""), title: found.join("\n"),
+      id: "group:" + group.key, expand: group.key, role: group.role, cls: "group " + (found.length ? "bad" : ""),
+      title: [found.join("\n"), inside(first) ? "Each one:\n" + told(first) : ""].filter(Boolean).join("\n\n"), tall: height(first),
       html: (group.kind === "power" ? "" : icon(group.of)) + "<span class=\"label\"><span>" + fmt(group.members.length) + " × " + esc(what)
-        + "</span><small>" + esc(doing(group.role, group.item, false)) + " · open</small></span>",
+        + "</span><small>" + esc(doing(group.role, group.item, false) + slots(first)) + " · open</small>" + parts(first) + "</span>",
     };
   });
   const opened = new Set([...groups.values()].filter(group => group.members.length > 1 && state.expanded.has(group.key)).flatMap(group => group.members));
@@ -597,7 +609,9 @@ function itemNet(focus) {
         + (kind === "supply" ? "<small>" + esc(n.slice(of.length + 1)) + "</small>" : "") + "</span>";
     } else {
       const what = kind === "power" ? "Power " + number : name(of) + " " + number;
-      node.html = (kind === "power" ? "" : icon(of)) + "<span class=\"label\"><span>" + esc(what) + "</span><small>" + esc(doing(role, item, true)) + "</small></span>";
+      node.title = [node.title, told(n)].filter(Boolean).join("\n\n");
+      node.tall = height(n);
+      node.html = (kind === "power" ? "" : icon(of)) + "<span class=\"label\"><span>" + esc(what) + "</span><small>" + esc(doing(role, item, true) + slots(n)) + "</small>" + parts(n) + "</span>";
     }
     if (of !== focus && kind !== "exit" && open.has(of)) node.focus = of;
     nodes.push(node);

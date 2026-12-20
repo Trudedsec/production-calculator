@@ -38,5 +38,9 @@ class BeaconInfo:
         return {"Speed": bonus, "Productivity": bonus / 2}.get(cls.kind(kind), 0.0)
 
     @classmethod
+    def building(cls, kind: str, tier: str) -> str:
+        return f"{cls.kind(kind).lower()}BeaconT{cls.tier(tier).split()[-1]}"
+
+    @classmethod
     def energy(cls, tier: str) -> int:
         return BEACON_ENERGY[cls.tier(tier)]

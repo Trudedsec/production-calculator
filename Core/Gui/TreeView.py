@@ -7,7 +7,9 @@ from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 
-from Core.Data import POWER, find_icon, shown_name
+from Core.Data import (
+    EXTENDER, EXTENDER_SLOTS, POWER, POWER_SOURCES, BeaconInfo, building_names, find_icon, maker_name, shown_name,
+)
 from Core.errors import TEMP, InvalidInput
 from Core.Logic.BuildCost import BuildCost
 from Core.Logic.Factory import Blueprint, Factory
@@ -123,4 +125,27 @@ class TreeView:
             "wires": wires,
             "places": {name: place for name, place in places.items() if name in used},
             "trouble": {name: found for name, found in trouble.items() if found},
+            "inside": TreeView._inside(blueprint),
         }
+
+    # INFO: What is built inside each parcel, by the game's own building names, and how many of its slots that takes.
+    @staticmethod
+    def _inside(blueprint: Blueprint) -> dict:
+        layout, switch, power = blueprint.layout, blueprint.layout.switch, blueprint.plan.power
+        names = building_names()[0]
+        inside = {}
+        for name, option in layout.parcels.items():
+            parts = [[maker_name(option.recipe), option.buildings]]
+            if option.beacons:
+                beacon = BeaconInfo.building(option.beacon_type, switch.beacon_tier)
+                parts.append([names.get(beacon, f"{option.beacon_type} Beacon {switch.beacon_tier}"), option.beacons])
+            if option.extenders:
+                parts.append([names.get(EXTENDER, "Connection Extender"), option.extenders])
+            used = option.buildings + option.beacons + option.extenders * EXTENDER_SLOTS
+            inside[name] = {"parts": parts, "slots": [used, switch.parcels[option.parcel].slots], "parcel": option.parcel}
+        source = POWER_SOURCES[switch.mode.name].get(power.source)
+        for name, count in layout.power.items():
+            building = names.get(source.building, f"{power.source.title()} power") if source else f"{power.source.title()} power"
+            total = switch.parcels[power.parcel].slots if power.parcel in switch.parcels else count
+            inside[name] = {"parts": [[building, count]], "slots": [count, total], "parcel": power.parcel}
+        return inside

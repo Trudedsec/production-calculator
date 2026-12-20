@@ -8,6 +8,7 @@ CONNECTION_TECH = ((8, 2), (7, 8), (6, 14), (5, 20), (4, 26), (3, 32))
 
 # RESOURCE_LIMIT: Slots one Connection Extender takes for 1 more link.
 EXTENDER_SLOTS = 4
+EXTENDER = "connectionExtender"
 EXTENDER_COST = {"copper_cables": 200, "gen1_chip": 50}
 
 

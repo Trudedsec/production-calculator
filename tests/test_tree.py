@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 from Core.Data import (
-    EMPIRE, GAME_ICONS, INFINITE, OWN_POWER, Production_Chain, find_icon, icon_file, shown_name,
+    EMPIRE, EXTENDER, GAME_FOLDERS, GAME_ICONS, INFINITE, OWN_POWER, BeaconInfo, Production_Chain, building_names,
+    find_icon, game_id, icon_file, maker_name, shown_name,
 )
 from Core.errors import InvalidInput
 from Core.Gui.TreeView import TreeView
@@ -113,3 +114,29 @@ def test_the_network_holds_every_link_and_says_what_each_end_is(drones):
         assert {name for name, (kind, _) in plan["places"].items() if kind == "node"} == set(layout.nodes)
         assert all(item in plan["items"] for _, item in plan["places"].values())
         assert plan["estimate"] == blueprint.plan.estimate >= blueprint.plan.rate
+
+
+def test_the_network_says_what_is_inside_each_parcel(drones):
+    for blueprint, plan in zip(drones.values(), TreeView(drones).Data()["plans"]):
+        layout = blueprint.layout
+        assert set(plan["inside"]) == set(layout.parcels) | set(layout.power)
+        for name, option in layout.parcels.items():
+            inside = plan["inside"][name]
+            counts = [count for _, count in inside["parts"]]
+            assert counts[0] == option.buildings and sum(counts) == option.buildings + option.beacons + option.extenders
+            assert inside["slots"][0] <= inside["slots"][1] and inside["parcel"] == option.parcel
+
+
+@pytest.mark.skipif(not any((folder / "index.html").is_file() for folder in GAME_FOLDERS), reason="the game isn't installed")
+def test_buildings_go_by_the_games_own_names():
+    assert (maker_name("gears"), maker_name("aluminum"), maker_name("drone")) == ("Gear Press", "Aluminium Smelter", "Drone Factory")
+    names = building_names()[0]
+    assert names[EXTENDER] == "Connection Extender" and names[BeaconInfo.building("Speed", "Tier 2")] == "Speed Beacon T2"
+    assert "testBuilding" not in names
+    for mode in (EMPIRE, INFINITE):
+        assert all(game_id(item) in building_names()[1] for item in Production_Chain(mode).production_chain)
+
+
+def test_a_building_without_the_game_gets_a_plain_name(monkeypatch):
+    monkeypatch.setattr("Core.Data.game.building_names", lambda: ({}, {}))
+    assert maker_name("gears") == "Gears maker"

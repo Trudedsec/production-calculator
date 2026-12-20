@@ -41,10 +41,13 @@ def shown_name(item: str) -> str:
     return SPELLED[item][1] if item in SPELLED else item.replace('_', ' ').title()
 
 
-def icon_file(item: str) -> str:
+def game_id(item: str) -> str:
     first, *rest = item.split('_')
-    name = SPELLED[item][0] if item in SPELLED else first + ''.join(word.title() for word in rest)
-    return f"{name}-96.png"
+    return SPELLED[item][0] if item in SPELLED else first + ''.join(word.title() for word in rest)
+
+
+def icon_file(item: str) -> str:
+    return f"{game_id(item)}-96.png"
 
 
 # INFO: Finds an item's picture in the game's folder.
