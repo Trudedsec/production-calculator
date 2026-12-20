@@ -238,7 +238,12 @@
 		if ($('product').selectedOptions[0]?.disabled !== false) $('product').value = ready[0]?.id ?? '';
 		$('rate').value ||= settings.rate;
 		$('have').value ||= settings.have;
-		$('item').replaceChildren(...choices.items.map((item) => new Option(item.name, item.id, false, item.id === settings.item)));
+		const kind = (label, raw) => {
+			const box = Object.assign(document.createElement('optgroup'), { label });
+			box.append(...choices.items.filter((item) => item.raw === raw).map((item) => new Option(item.name, item.id, false, item.id === settings.item)));
+			return box;
+		};
+		$('item').replaceChildren(kind('Raw materials', true), kind('Made items', false));
 		look(settings.look);
 		$('power').replaceChildren(...choices.power.map((name) => new Option(name, name, false, name === settings.power)));
 

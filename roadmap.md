@@ -46,3 +46,5 @@ Thorium ore, refined thorium, reactor fuel, used fuel, coolant and used coolant 
 | 2026-12-19 | Supported by: how much of every product an input rate keeps going | 34a87d1 |
 | 2026-12-19 | Game panel: I want / I have / Can I make | 925b3f8 |
 | 2026-12-19 | Network tab: what is inside each parcel | 4328a27 |
+| 2026-12-19 | Mixed parcels B: a parcel runs several kinds of building on one stock | b3bf04b |
+| 2026-12-20 | Have/Check page follows the research setting; raw materials first in the from picker | (this commit) |

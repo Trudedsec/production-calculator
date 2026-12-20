@@ -85,7 +85,7 @@ const icon = item => DATA.icons[item]
 const chips = also => Object.entries(also).sort((a, b) => b[1] - a[1]).map(([item, qty]) =>
   `<span class="chip" title="${esc(name(item))}">${icon(item)}${fmt(qty)}</span>`).join("") || '<span class="soft">Nothing else</span>';
 const ask = (product, rate) => parent.postMessage({ calculator: "plan", product, rate }, "*");
-const state = { sort: "steps", up: true, steps: "all", ready: false };
+const state = { sort: "steps", up: true, steps: "all" };
 
 // INFO: Everything the item can feed, one product at a time, sortable and clickable into a full plan.
 function supports() {
@@ -95,7 +95,7 @@ function supports() {
     steps: (a, b) => a.steps - b.steps || b.rate - a.rate,
   }[state.sort];
   const rows = DATA.rows
-    .filter(row => (state.steps === "all" || row.steps === Number(state.steps)) && !(state.ready && row.locked))
+    .filter(row => state.steps === "all" || row.steps === Number(state.steps))
     .sort((a, b) => order(a, b) * (state.up ? 1 : -1));
   const head = (key, label, right) => `<th${right ? ' class="num"' : ""}><button data-sort="${key}"${state.sort === key ? ` aria-sort="${state.up ? "ascending" : "descending"}"` : ""}>${label}${state.sort === key ? (state.up ? " ▲" : " ▼") : ""}</button></th>`;
   const most = Math.max(...DATA.rows.map(row => row.steps), 0);
@@ -105,21 +105,19 @@ function supports() {
     <div class="bar">
       <label>Steps away <select id="steps"><option value="all">All</option>${Array.from({ length: most }, (_, i) =>
         `<option${String(i + 1) === state.steps ? " selected" : ""}>${i + 1}</option>`).join("")}</select></label>
-      <label><input type="checkbox" id="ready"${state.ready ? " checked" : ""}> Only what my research can build</label>
-      <span class="done">${rows.length} of ${DATA.rows.length} products</span>
+      <span class="done">${rows.length} of ${DATA.rows.length} products${DATA.locked ? ` · ${DATA.locked} more need research first` : ""}</span>
     </div>
     <div class="sheet"><table>
       <thead><tr>${head("product", "Product")}${head("rate", "Per tick", true)}${head("steps", "Steps away", true)}<th>Also needs per tick</th></tr></thead>
       <tbody>${rows.map(row => `
         <tr class="row" tabindex="0" data-product="${esc(row.product)}" data-rate="${row.rate}">
-          <td><span class="name">${icon(row.product)}${esc(name(row.product))}${row.locked ? `<span class="tag">${esc(row.locked)}</span>` : ""}</span></td>
+          <td><span class="name">${icon(row.product)}${esc(name(row.product))}</span></td>
           <td class="num">${fmt(row.rate)}</td>
           <td class="num">${row.steps}</td>
           <td><div class="chips">${chips(row.also)}</div></td>
-        </tr>`).join("") || `<tr><td colspan="4" class="empty">Nothing here. ${esc(name(DATA.item))} isn't used to make anything.</td></tr>`}</tbody>
+        </tr>`).join("") || `<tr><td colspan="4" class="empty">${DATA.locked ? `Everything made from ${esc(name(DATA.item))} needs research first.` : DATA.rows.length ? "Nothing this many steps away." : `${esc(name(DATA.item))} isn't used to make anything.`}</td></tr>`}</tbody>
     </table></div>`;
   $("steps").onchange = event => { state.steps = event.target.value; supports(); };
-  $("ready").onchange = event => { state.ready = event.target.checked; supports(); };
   for (const button of document.querySelectorAll("[data-sort]")) button.onclick = () => {
     state.up = state.sort === button.dataset.sort ? !state.up : button.dataset.sort !== "rate";
     state.sort = button.dataset.sort;

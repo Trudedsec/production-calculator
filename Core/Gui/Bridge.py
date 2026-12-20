@@ -81,7 +81,10 @@ class Bridge(BaseHTTPRequestHandler):
                 {"id": item, "name": shown_name(item), "needs": next(iter(switch.missing(item).values()), "")}
                 for item in made
             ],
-            "items": [{"id": item, "name": shown_name(item)} for item in sorted(switch.chain.production_chain, key=shown_name)],
+            "items": [
+                {"id": item, "name": shown_name(item), "raw": item in switch.supply}
+                for item in sorted(switch.chain.production_chain, key=shown_name)
+            ],
             "power": [*(name for name in POWER_SOURCES[switch.mode.name] if switch.will(f"{name}_power")), OWN_POWER],
             "switches": [part.name for part in switch.parts.values() if part.kind in SWITCHES and part.can],
             "tiers": {name: tier for name, tier in switch.tiers.items() if name != "supply"},

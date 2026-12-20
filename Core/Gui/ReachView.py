@@ -11,7 +11,7 @@ from Core.Logic.Selector import Selector
 REACH_PAGE = PAGE.with_name("reach.html")
 
 
-# INFO: Turns "I have this much of an item" into a page: everything it can feed, or whether it makes a chosen product.
+# INFO: Turns "I have this much of an item" into a page: everything the research can build from it, or whether it makes a chosen product.
 class ReachView:
     def __init__(self, switch: Selector, item: str, have: float, product: str | None = None, want: float | None = None):
         self.switch = switch
@@ -29,13 +29,13 @@ class ReachView:
             steps = self.engine.steps_away(self.item)
             rows = [
                 {
-                    "product": product, "rate": rate, "steps": steps[product], "locked": self._locked(product),
+                    "product": product, "rate": rate, "steps": steps[product],
                     "also": {name: qty for name, qty in self.engine.raw_requirements(product, rate).items() if name != self.item},
                 }
-                for product, rate in supported.items()
+                for product, rate in supported.items() if not self._locked(product)
             ]
             rows.sort(key=lambda row: (row["steps"], -row["rate"]))
-            body = {"kind": "supports", "item": self.item, "have": self.have, "rows": rows}
+            body = {"kind": "supports", "item": self.item, "have": self.have, "rows": rows, "locked": len(supported) - len(rows)}
             items = {self.item, *supported, *(name for row in rows for name in row["also"])}
         return {
             "mode": self.switch.mode.name,

@@ -87,7 +87,7 @@ def test_the_game_is_looked_for_in_every_steam_library():
 def test_reach_with_only_an_item_lists_what_it_can_make():
     page = Bridge.Reach({"mode": "macro", "item": "quartz", "have": "256"})
     assert '"kind":"supports"' in page and '"product":"silicon","rate":85.33' in page
-    assert {"id": "quartz", "name": "Quartz"} in Bridge.Choices({"mode": "macro"})["items"]
+    assert {"id": "quartz", "name": "Quartz", "raw": True} in Bridge.Choices({"mode": "macro"})["items"]
 
 
 def test_reach_with_a_product_says_yes_or_no():
@@ -98,3 +98,16 @@ def test_reach_with_a_product_says_yes_or_no():
 def test_reach_says_when_a_product_is_not_made_from_the_item():
     with pytest.raises(InvalidInput, match="'silicon' isn't made from 'iron_ore'"):
         Bridge.Reach({"mode": "macro", "item": "iron_ore", "have": "256", "product": "silicon", "rate": "1"})
+
+
+@pytest.mark.skipif(not any((folder / "index.html").is_file() for folder in GAME_FOLDERS), reason="the game isn't installed")
+def test_reach_follows_the_research_setting_instead_of_a_toggle():
+    synced = Bridge.Reach({"mode": "macro", "item": "iron_ore", "have": "256", "research": "steelMaking"})
+    everything = Bridge.Reach({"mode": "macro", "item": "iron_ore", "have": "256"})
+    assert '"product":"steel"' in synced and '"product":"drone"' not in synced
+    assert '"product":"drone"' in everything and '"locked":0' in everything
+
+
+def test_the_from_picker_knows_the_raw_materials():
+    items = {item["id"]: item["raw"] for item in Bridge.Choices({"mode": "macro"})["items"]}
+    assert items["iron_ore"] and items["quartz"] and not items["steel"]
