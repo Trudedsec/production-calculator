@@ -107,3 +107,22 @@ def test_supported_table_leaves_the_item_out_of_also_needs(manager):
     assert list(df.columns) == ["Product", "Supported", "Steps", "Also needs"]
     assert df.iloc[0]["Steps"] == 1
     assert not df["Also needs"].str.contains("quartz").any()
+
+
+def test_reach_iron_ore_to_steel_by_hand(engine):
+    short = engine.reach("iron_ore", 256, "steel", 32)
+    assert (short.needs, short.most, short.can, short.left) == (pytest.approx(320), pytest.approx(25.6), False, pytest.approx(-64))
+    assert short.between == pytest.approx({"iron_plates": 160}) and short.also == pytest.approx({"coal": 32})
+    enough = engine.reach("iron_ore", 320, "steel", 32)
+    assert enough.can and enough.left == pytest.approx(0)
+
+
+def test_reach_most_matches_supported_by(engine):
+    assert engine.reach("quartz", 256, "gen2_chip", 1).most == pytest.approx(engine.supported_by("quartz", 256)["gen2_chip"])
+
+
+def test_reach_rejects_a_product_not_made_from_the_item(engine):
+    with pytest.raises(InvalidInput):
+        engine.reach("iron_ore", 256, "silicon", 1)
+    with pytest.raises(InvalidInput):
+        engine.reach("steel", 10, "steel", 1)

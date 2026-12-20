@@ -11,7 +11,7 @@ from typing import Dict, List
 import pandas as pd
 
 from Core.Data import EXTRACTED_RESOURCES, Production_Chain, ingredients_of
-from Core.errors import TEMP, CycleError, require_number
+from Core.errors import TEMP, CycleError, InvalidInput, require_number
 
 
 @dataclass(frozen=True)
@@ -20,6 +20,26 @@ class TreeEdge:
     ingredient: str
     qty_per_1: float
     level: int
+
+
+@dataclass(frozen=True)
+class Reach:
+    item: str
+    have: float
+    product: str
+    want: float
+    needs: float
+    most: float
+    between: Dict[str, float]
+    also: Dict[str, float]
+
+    @property
+    def can(self) -> bool:
+        return self.needs <= self.have * (1 + 1e-9)
+
+    @property
+    def left(self) -> float:
+        return self.have - self.needs
 
 
 # INFO: Breaks a product down into everything it takes to make it.
@@ -86,6 +106,20 @@ class BreakdownEngine:
             for product in self.production_chain.production_chain
             if product != item and self.per_unit_totals(product).get(item, 0) > 0
         }
+
+    # CALC_MATH: Whether this much of an item makes that much of a product, and the most it can make.
+    def reach(self, item: str, have: float, product: str, want: float) -> Reach:
+        have = require_number("Rate you have", have, above=0)
+        totals = self.total_requirements(product, want)
+        self.production_chain.get_recipe(item)
+        if product == item or totals.get(item, 0) <= 0:
+            raise InvalidInput(f"'{product}' isn't made from '{item}'.")
+        between = {
+            name: qty for name, qty in totals.items()
+            if name not in (item, product) and self.per_unit_totals(name).get(item, 0) > 0
+        }
+        also = {name: qty for name, qty in self.raw_requirements(product, want).items() if name != item}
+        return Reach(item, have, product, want, totals[item], have / totals[item] * want, between, also)
 
     def steps_away(self, item: str) -> Dict[str, int]:
         users: Dict[str, List[str]] = defaultdict(list)

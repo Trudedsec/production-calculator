@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What it can make</title>
+<script>document.documentElement.dataset.theme ||= matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
+<style>
+:root {
+  --ground: #eef1f3; --panel: #ffffff; --raised: #f5f7f8; --ink: #17212a; --soft: #566572; --line: #d3dbe0;
+  --accent: #b45309; --good: #23734a; --bad: #b3261e;
+  color-scheme: light;
+}
+:root[data-theme=dark] {
+  --ground: #12181d; --panel: #1a2229; --raised: #212b33; --ink: #e6ecf0; --soft: #9aabb8; --line: #303d47;
+  --accent: #f0a53a; --good: #6cc597; --bad: #f2938c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+h1, h2, .big, th { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
+h1 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 28px; font-weight: 600; text-wrap: balance; }
+h1 .icon { width: 40px; height: 40px; }
+h2 { margin: 28px 0 10px; font-size: 18px; font-weight: 600; }
+.sub { margin: 4px 0 20px; color: var(--soft); }
+.soft { color: var(--soft); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.icon { width: 24px; height: 24px; flex: none; object-fit: contain; }
+.letter { display: inline-grid; place-items: center; border-radius: 4px; background: var(--raised); color: var(--soft); font-size: 13px; font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 10px; }
+.bar label { display: flex; align-items: center; gap: 6px; color: var(--soft); }
+.bar input, .bar select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
+.bar .done { margin-left: auto; color: var(--soft); }
+.sheet { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; }
+th { font-size: 13px; font-weight: 600; color: var(--soft); text-align: left; white-space: nowrap; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+th button:hover, th [aria-sort] { color: var(--ink); }
+td { height: 44px; padding: 4px 12px; border-bottom: 1px solid var(--line); }
+tbody tr:last-child td { border-bottom: 0; }
+.row { cursor: pointer; }
+.row:hover { background: var(--raised); }
+.name { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.tag { font-size: 12px; font-weight: 400; color: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; color: var(--soft); }
+.chip .icon { width: 20px; height: 20px; }
+
+.verdict { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--good); border-radius: 8px; padding: 16px 18px; max-width: 760px; }
+.verdict.no { border-left-color: var(--bad); }
+.verdict .big { display: block; font-size: 22px; font-weight: 600; color: var(--good); }
+.verdict.no .big { color: var(--bad); }
+.verdict p { margin: 6px 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.actions button { border: 1px solid var(--accent); border-radius: 4px; padding: 6px 12px; color: var(--accent); font-weight: 600; }
+.actions button:hover { background: var(--accent); color: var(--panel); }
+.path { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.path li { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.path li + li::before { content: "→"; color: var(--soft); margin: 0 4px 0 -2px; }
+.path small { display: block; color: var(--soft); }
+.list { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; max-width: 760px; }
+.list li { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.list li:last-child { border-bottom: 0; }
+.list .num { margin-left: auto; }
+.empty { color: var(--soft); padding: 16px; }
+</style>
+</head>
+<body>
+<main id="page"></main>
+<script>
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const name = item => DATA.names[item] || item;
+const fmt = (value, digits) => {
+  digits ??= value >= 1000 ? 0 : value >= 10 ? 1 : 2;
+  return value.toLocaleString("en-US", { maximumFractionDigits: digits });
+};
+const icon = item => DATA.icons[item]
+  ? `<img class="icon" src="${DATA.icons[item]}" alt="">`
+  : `<span class="icon letter" aria-hidden="true">${esc(name(item)[0])}</span>`;
+const chips = also => Object.entries(also).sort((a, b) => b[1] - a[1]).map(([item, qty]) =>
+  `<span class="chip" title="${esc(name(item))}">${icon(item)}${fmt(qty)}</span>`).join("") || '<span class="soft">Nothing else</span>';
+const ask = (product, rate) => parent.postMessage({ calculator: "plan", product, rate }, "*");
+const state = { sort: "steps", up: true, steps: "all", ready: false };
+
+// INFO: Everything the item can feed, one product at a time, sortable and clickable into a full plan.
+function supports() {
+  const order = {
+    product: (a, b) => name(a.product).localeCompare(name(b.product)),
+    rate: (a, b) => a.rate - b.rate,
+    steps: (a, b) => a.steps - b.steps || b.rate - a.rate,
+  }[state.sort];
+  const rows = DATA.rows
+    .filter(row => (state.steps === "all" || row.steps === Number(state.steps)) && !(state.ready && row.locked))
+    .sort((a, b) => order(a, b) * (state.up ? 1 : -1));
+  const head = (key, label, right) => `<th${right ? ' class="num"' : ""}><button data-sort="${key}"${state.sort === key ? ` aria-sort="${state.up ? "ascending" : "descending"}"` : ""}>${label}${state.sort === key ? (state.up ? " ▲" : " ▼") : ""}</button></th>`;
+  const most = Math.max(...DATA.rows.map(row => row.steps), 0);
+  $("page").innerHTML = `
+    <h1>${icon(DATA.item)}${fmt(DATA.have)} ${esc(name(DATA.item))} per tick</h1>
+    <p class="sub">${esc(DATA.mode)} · what it can keep going if all of it goes into one product. Each row is on its own, so they don't add up. Click a row to plan it.</p>
+    <div class="bar">
+      <label>Steps away <select id="steps"><option value="all">All</option>${Array.from({ length: most }, (_, i) =>
+        `<option${String(i + 1) === state.steps ? " selected" : ""}>${i + 1}</option>`).join("")}</select></label>
+      <label><input type="checkbox" id="ready"${state.ready ? " checked" : ""}> Only what my research can build</label>
+      <span class="done">${rows.length} of ${DATA.rows.length} products</span>
+    </div>
+    <div class="sheet"><table>
+      <thead><tr>${head("product", "Product")}${head("rate", "Per tick", true)}${head("steps", "Steps away", true)}<th>Also needs per tick</th></tr></thead>
+      <tbody>${rows.map(row => `
+        <tr class="row" tabindex="0" data-product="${esc(row.product)}" data-rate="${row.rate}">
+          <td><span class="name">${icon(row.product)}${esc(name(row.product))}${row.locked ? `<span class="tag">${esc(row.locked)}</span>` : ""}</span></td>
+          <td class="num">${fmt(row.rate)}</td>
+          <td class="num">${row.steps}</td>
+          <td><div class="chips">${chips(row.also)}</div></td>
+        </tr>`).join("") || `<tr><td colspan="4" class="empty">Nothing here. ${esc(name(DATA.item))} isn't used to make anything.</td></tr>`}</tbody>
+    </table></div>`;
+  $("steps").onchange = event => { state.steps = event.target.value; supports(); };
+  $("ready").onchange = event => { state.ready = event.target.checked; supports(); };
+  for (const button of document.querySelectorAll("[data-sort]")) button.onclick = () => {
+    state.up = state.sort === button.dataset.sort ? !state.up : button.dataset.sort !== "rate";
+    state.sort = button.dataset.sort;
+    supports();
+  };
+  for (const row of document.querySelectorAll(".row")) {
+    row.onclick = () => ask(row.dataset.product, Number(row.dataset.rate));
+    row.onkeydown = event => event.key === "Enter" && row.onclick();
+  }
+}
+
+// INFO: Says whether the rate you have makes the rate you want, and what it can make instead.
+function check() {
+  const { item, have, product, want, needs, most, can, left } = DATA;
+  const told = can
+    ? `<span class="big">Yes</span><p>${fmt(want)} ${esc(name(product))} takes ${fmt(needs)} ${esc(name(item))} per tick. You have ${fmt(have)}, so ${fmt(left)} is left over.</p>`
+    : `<span class="big">No</span><p>${fmt(want)} ${esc(name(product))} takes ${fmt(needs)} ${esc(name(item))} per tick. You have ${fmt(have)}, so you are ${fmt(-left)} short.</p>`;
+  const path = [[item, needs, "you use"], ...Object.entries(DATA.between).map(([one, qty]) => [one, qty, "made"]), [product, want, "out"]];
+  $("page").innerHTML = `
+    <h1>${icon(item)}${fmt(have)} ${esc(name(item))} → ${icon(product)}${fmt(want)} ${esc(name(product))}</h1>
+    <p class="sub">${esc(DATA.mode)} · per tick${DATA.locked ? ` · ${esc(name(product))}: ${esc(DATA.locked)}` : ""}</p>
+    <div class="verdict${can ? "" : " no"}">${told}
+      <p>The most ${fmt(have)} ${esc(name(item))} can make is <strong>${fmt(most)} ${esc(name(product))}</strong> per tick.</p>
+      <div class="actions">
+        <button data-rate="${want}">Plan ${fmt(want)} ${esc(name(product))}</button>
+        ${Math.abs(most - want) > 1e-9 ? `<button data-rate="${most}">Plan the most: ${fmt(most)}</button>` : ""}
+      </div>
+    </div>
+    <h2>On the way, for ${fmt(want)} per tick</h2>
+    <ol class="path">${path.map(([one, qty, what]) => `<li>${icon(one)}<span>${esc(name(one))}<small>${fmt(qty)} ${what}</small></span></li>`).join("")}</ol>
+    <h2>Raw materials it also needs</h2>
+    <ul class="list">${Object.entries(DATA.also).sort((a, b) => b[1] - a[1]).map(([one, qty]) =>
+      `<li>${icon(one)}${esc(name(one))}<span class="num">${fmt(qty)}</span></li>`).join("") || '<li class="soft">Nothing else</li>'}</ul>`;
+  for (const button of document.querySelectorAll("[data-rate]")) button.onclick = () => ask(product, Number(button.dataset.rate));
+}
+
+(DATA.kind === "check" ? check : supports)();
+</script>
+</body>
+</html>

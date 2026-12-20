@@ -5,6 +5,7 @@
 	const DEFAULTS = {
 		sync: true, mode: 'game', base: 'macro', tiers: {}, rate: 200, power: 'coal', headroom: 5,
 		off: [], hotkey: 'C', corner: 'right', button: true, theme: 'game', product: 'drone',
+		look: 'want', item: 'quartz', have: 256,
 	};
 	// CODE_INTERACT: Each mode's colour, taken from the game's own mode picker.
 	const ACCENT = {
@@ -50,7 +51,9 @@
 	#where { color: var(--soft); }
 	#where b { color: var(--accent); font-weight: 600; transition: color .3s; }
 	header .end { margin-left: auto; display: flex; gap: 6px; }
-	#rate { width: 90px; }
+	#rate, #have { width: 90px; }
+	#ask [data-in] { display: none; }
+	#ask[data-look=want] [data-in~=want], #ask[data-look=have] [data-in~=have], #ask[data-look=both] [data-in~=both] { display: revert; }
 	#note { padding: 6px 10px; min-height: 30px; color: var(--soft); }
 	#note.bad { color: #ff8a7a; }
 	.body { position: relative; flex: 1; display: flex; min-height: 0; }
@@ -79,10 +82,18 @@
 		</span>
 	</header>
 	<form id="ask">
-		<select id="product" title="What to make"></select>
-		<input id="rate" type="number" min="0" step="any" title="Per tick">
-		<span>per tick on</span>
-		<select id="power" title="Power"></select>
+		<select id="look" title="What to work out">
+			<option value="want">I want</option><option value="have">I have</option><option value="both">Can I make</option>
+		</select>
+		<span data-in="both">from</span>
+		<input id="have" data-in="have both" type="number" min="0" step="any" title="Per tick you have">
+		<select id="item" data-in="have both" title="What you have"></select>
+		<span data-in="have">per tick: what can it make?</span>
+		<span data-in="both">per tick:</span>
+		<input id="rate" data-in="want both" type="number" min="0" step="any" title="Per tick">
+		<select id="product" data-in="want both" title="What to make"></select>
+		<span data-in="want">per tick on</span>
+		<select id="power" data-in="want" title="Power"></select>
 		<button id="plan" class="primary" type="submit">Plan</button>
 	</form>
 	<div id="note"></div>
@@ -226,6 +237,9 @@
 		$('product').replaceChildren(group('Ready to build', ready), ...(locked.length ? [group('Needs research first', locked)] : []));
 		if ($('product').selectedOptions[0]?.disabled !== false) $('product').value = ready[0]?.id ?? '';
 		$('rate').value ||= settings.rate;
+		$('have').value ||= settings.have;
+		$('item').replaceChildren(...choices.items.map((item) => new Option(item.name, item.id, false, item.id === settings.item)));
+		look(settings.look);
 		$('power').replaceChildren(...choices.power.map((name) => new Option(name, name, false, name === settings.power)));
 
 		field('mode').replaceChildren(new Option(`Follow the game (${gameMode()})`, 'game'),
@@ -262,15 +276,27 @@
 		note(settings.sync && !save && mode() !== 'custom' ? 'No save found yet, so every research counts.' : '');
 	}
 
+	// INFO: Switches the form between the three questions: what a product needs, what an item can make, and whether one makes the other.
+	function look(kind) {
+		settings.look = kind;
+		$('look').value = kind;
+		$('ask').dataset.look = kind;
+		$('plan').textContent = { want: 'Plan', have: 'Show', both: 'Check' }[kind];
+	}
+
 	async function plan(event) {
 		event?.preventDefault();
-		settings.product = $('product').value;
-		settings.power = $('power').value;
+		Object.assign(settings, { product: $('product').value, power: $('power').value, item: $('item').value, have: Number($('have').value) });
 		keep();
 		$('plan').disabled = true;
-		note('Planning and simulating 3 factories. A big one can take a minute...');
+		const asking = {
+			want: () => `/plan?${query({ product: settings.product, rate: $('rate').value, power: settings.power })}`,
+			have: () => `/reach?${query({ item: settings.item, have: $('have').value })}`,
+			both: () => `/reach?${query({ item: settings.item, have: $('have').value, product: settings.product, rate: $('rate').value })}`,
+		}[settings.look];
+		note(settings.look === 'want' ? 'Planning and simulating 3 factories. A big one can take a minute...' : 'Working it out...');
 		try {
-			const page = await (await ask(`/plan?${query({ product: settings.product, rate: $('rate').value, power: settings.power })}`)).text();
+			const page = await (await ask(asking())).text();
 			const frame = $('panel').querySelector('iframe');
 			frame.classList.remove('ready');
 			frame.onload = () => {
@@ -319,6 +345,18 @@
 		load().catch(fail);
 	};
 	$('ask').onsubmit = plan;
+	$('look').onchange = () => {
+		look($('look').value);
+		keep();
+	};
+	// CODE_INTERACT: A row or button on the have/check page asks for the full plan of that product at that rate.
+	addEventListener('message', (event) => {
+		if (event.source !== $('panel').querySelector('iframe').contentWindow || event.data?.calculator !== 'plan') return;
+		look('want');
+		$('product').value = event.data.product;
+		$('rate').value = Math.round(event.data.rate * 1000) / 1000;
+		plan();
+	});
 	$('settings').addEventListener('change', change);
 	$('settings').onsubmit = (event) => event.preventDefault();
 	root.addEventListener('keydown', (event) => {

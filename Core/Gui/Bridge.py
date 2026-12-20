@@ -10,6 +10,7 @@ from Core.Data import (
     EMPIRE, INFINITE, OWN_POWER, POWER_SOURCES, game_folder, mode_from_game, progress, shown_name,
 )
 from Core.errors import CalcError, log, require_number, require_whole
+from Core.Gui.ReachView import ReachView
 from Core.Gui.TreeView import TreeView
 from Core.Logic.Factory import Factory
 from Core.Logic.Selector import Selector
@@ -61,6 +62,8 @@ class Bridge(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps(self.Choices(ask)).encode(), "application/json")
             elif url.path == "/plan":
                 self._reply(200, self.Plan(ask).encode(), "text/html; charset=utf-8")
+            elif url.path == "/reach":
+                self._reply(200, self.Reach(ask).encode(), "text/html; charset=utf-8")
             else:
                 self._reply(404, b'{"error": "Nothing here."}', "application/json")
         except CalcError as error:
@@ -78,6 +81,7 @@ class Bridge(BaseHTTPRequestHandler):
                 {"id": item, "name": shown_name(item), "needs": next(iter(switch.missing(item).values()), "")}
                 for item in made
             ],
+            "items": [{"id": item, "name": shown_name(item)} for item in sorted(switch.chain.production_chain, key=shown_name)],
             "power": [*(name for name in POWER_SOURCES[switch.mode.name] if switch.will(f"{name}_power")), OWN_POWER],
             "switches": [part.name for part in switch.parts.values() if part.kind in SWITCHES and part.can],
             "tiers": {name: tier for name, tier in switch.tiers.items() if name != "supply"},
@@ -91,6 +95,14 @@ class Bridge(BaseHTTPRequestHandler):
             cls.factories[key] = Factory(cls._switch(ask)[0])
         rate = require_number("Amount", ask.get("rate"), above=0)
         return TreeView(cls.factories[key].Projected(ask.get("product", ""), rate)).Page()
+
+    # INFO: The page for a rate you have: everything it can feed, or, with a product, whether it makes that much.
+    @classmethod
+    def Reach(cls, ask: dict[str, str]) -> str:
+        have = require_number("Rate you have", ask.get("have"), above=0)
+        product = ask.get("product") or None
+        want = require_number("Rate you want", ask.get("rate"), above=0) if product else None
+        return ReachView(cls._switch(ask)[0], ask.get("item", ""), have, product, want).Page()
 
     # SPECIAL_CASE: Custom has every research and lets each tier dial go anywhere up to the game's top.
     @staticmethod
