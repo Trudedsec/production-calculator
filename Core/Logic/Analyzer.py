@@ -3,7 +3,8 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass
+from copy import copy
+from dataclasses import dataclass, replace
 
 from Core.Data import (
     COAL_ASH, COAL_PLANT, EXTENDER, EXTENDER_SLOTS, NODE_ROUTE, SOLAR_ARRAY, UNLIMITED_ROUTE, BeaconInfo,
@@ -11,7 +12,7 @@ from Core.Data import (
 )
 from Core.errors import InvalidInput, require_number, require_whole
 from Core.Logic.Selector import Selector
-from Core.Logic.Tick import EPS, UNLIMITED, Network, Wire, Work, run_parcel
+from Core.Logic.Tick import EPS, UNLIMITED, Network, Wire, Work, power, run_parcel
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,15 @@ class FactoryPlan:
             if link.source == parcel:
                 out_of[link.item] = out_of.get(link.item, 0) + 1
         return into, out_of
+
+    def Used(self, parcel: str) -> int:
+        return sum(parcel in (link.source, link.target) for link in self.links + self.links_out)
+
+    def With(self, links: list[PlannedLink]) -> FactoryPlan:
+        changed = copy(self)
+        changed.links = [link for link in links if link.source in self.parcels and link.target in self.parcels]
+        changed.links_out = [link for link in links if (link.source in self.parcels) != (link.target in self.parcels)]
+        return changed
 
     def Outside(self, parcel: str) -> tuple[list[tuple[str, OutsideEnd]], list[tuple[str, OutsideEnd]]]:
         unknown = OutsideEnd("a parcel outside the copy", "unknown")
@@ -209,6 +219,7 @@ class CopyRun:
     power_used: float
     power_made: float
     skipped: list[tuple[str, str]]
+    power_share: float = 1.0
 
 
 # INFO: Runs a copy exactly as built, tick by tick, with whatever its outside links bring in and room for all it sends out.
@@ -218,8 +229,14 @@ class CopySim:
     LONGEST = 32000
     SAME = 0.002
 
-    def __init__(self, plan: FactoryPlan, switch: Selector, quirks: bool = True, open_links: bool = False):
+    def __init__(
+        self, plan: FactoryPlan, switch: Selector, quirks: bool = True, open_links: bool = False,
+        supply: Mapping[str, float] | None = None, energy: float | None = None,
+    ):
         self.plan, self.switch, self.quirks, self.open_links = plan, switch, quirks, open_links
+        self.supply = {name: float(rate) for name, rate in (supply or {}).items() if rate is not None}
+        self.energy = energy
+        self.demand = self.last_coal = 0.0
         self.solar = 0.0
         self.beacon_energy = 0.0
         self.skipped: list[tuple[str, str]] = []
@@ -334,18 +351,27 @@ class CopySim:
 
     def Tick(self) -> None:
         stocks = self.stocks
+        coal_share, share = 1.0, 1.0
+        if self.energy is not None:
+            coal_share, share = power(self.demand, self.last_coal, self.energy + self.solar)
+        demand = coal = 0.0
         for name, works in self.works.items():
-            for place, (work, made) in enumerate(zip(works, run_parcel(works, stocks[name], 1.0, 1.0, self.quirks))):
+            for place, (work, made) in enumerate(zip(works, run_parcel(works, stocks[name], share, coal_share, self.quirks))):
                 self.made[name, place] += made.output
                 self.wanted += made.wanted
                 self.coal_power += made.coal_power
+                demand += made.wanted
+                coal += made.coal_power
                 for item, qty in work.inputs:
                     self.used[item] += qty * made.used
                 for item, value in work.outputs[1:]:
                     self.byproducts[item] += value * made.used * work.production
+        self.demand = (demand + self.beacon_energy) * self.switch.energy_multiplier
+        self.last_coal = coal
+        self.shares += share
         for end in self.ends:
             for item in self.feeds[end]:
-                stocks[end][item] = UNLIMITED
+                stocks[end][item] = self.supply.get(end, UNLIMITED)
         for network in self.networks.values():
             network.move(stocks)
         for name in self.ends:
@@ -360,7 +386,12 @@ class CopySim:
         if self.tick % self.LOOK == 0:
             self._look()
 
-    def Run(self) -> CopyRun:
+    def Run(self, ticks: int | None = None) -> CopyRun:
+        if ticks is not None:
+            self._advance(ticks // 2)
+            self._start_counting()
+            self._advance(ticks - ticks // 2)
+            return self._result(ticks - ticks // 2)
         length, before = self.SHORTEST, None
         while True:
             last = length >= self.LONGEST
@@ -382,7 +413,7 @@ class CopySim:
         self.made: defaultdict[tuple[str, int], float] = defaultdict(float)
         self.used: defaultdict[str, float] = defaultdict(float)
         self.byproducts: defaultdict[str, float] = defaultdict(float)
-        self.wanted = self.coal_power = 0.0
+        self.wanted = self.coal_power = self.shares = 0.0
         self.short: defaultdict[tuple[str, int], defaultdict[str, float]] = defaultdict(lambda: defaultdict(float))
         self.blocked: defaultdict[tuple[str, int], int] = defaultdict(int)
         self.looks = 0
@@ -444,5 +475,114 @@ class CopySim:
             ticks=self.tick, kinds=kinds, links=links, items=items,
             power_used=(self.wanted / window + self.beacon_energy) * multiplier,
             power_made=self.coal_power / window + self.solar,
+            power_share=self.shares / window,
             skipped=self.skipped,
         )
+
+
+@dataclass(frozen=True)
+class Change:
+    parcel: str
+    item: str
+    way: str
+    links: int = 0
+    lanes: int = 0
+    other: str = ""
+    why_not: str = ""
+
+
+# INFO: Makes the changes the run asks for, one parcel at a time, until no link is too small or nothing more can be done.
+def improve(plan: FactoryPlan, switch: Selector, rounds: int = 6, **given) -> tuple[FactoryPlan, list[Change]]:
+    changes: list[Change] = []
+    tried: set[tuple[str, str, str]] = set()
+    for _ in range(rounds):
+        sim = CopySim(plan, switch)
+        shorts = [short for short in sim.Shorts() if (short.parcel, short.item, short.way) not in tried]
+        if not shorts:
+            break
+        links = plan.links + plan.links_out
+        room = {name: parcel.links - plan.Used(name) for name, parcel in plan.parcels.items()}
+        for short in shorts:
+            tried.add((short.parcel, short.item, short.way))
+            side = "target" if short.way == "in" else "source"
+            mine = [link for link in links if link.item == short.item and getattr(link, side) == short.parcel]
+            if not mine:
+                changes.append(Change(short.parcel, short.item, short.way, why_not="it has no link of this item to add to"))
+                continue
+            other = mine[0].source if short.way == "in" else mine[0].target
+            there = room.get(other, short.more)
+            lanes = sim.Lanes(short)
+            if short.more <= room[short.parcel] and short.more <= there:
+                links = links + [mine[0]] * short.more
+                room[short.parcel] -= short.more
+                if other in room:
+                    room[other] -= short.more
+                changes.append(Change(short.parcel, short.item, short.way, links=short.more, other=other))
+            elif lanes:
+                links = [replace(link, lanes=lanes[0]) if link in mine else link for link in links]
+                changes.append(Change(short.parcel, short.item, short.way, lanes=lanes[0], other=other))
+            else:
+                full = short.parcel if short.more > room[short.parcel] else other
+                shown = plan.parcels[full].name if full in plan.parcels else plan.outside[full].name if full in plan.outside else full
+                changes.append(Change(short.parcel, short.item, short.way, other=other, why_not=f"no links free on {shown}"))
+        plan = plan.With(links)
+    return _untangle(plan, switch, changes, given)
+
+
+# EFFICIENCY_TUNING: Short runs are enough to tell which of two ways round makes more.
+TRIAL_TICKS = 800
+
+
+# INFO: Tries taking out each link between two nodes, and keeps the one that makes the copy send out the most, while any helps.
+def _untangle(plan: FactoryPlan, switch: Selector, changes: list[Change], given: Mapping) -> tuple[FactoryPlan, list[Change]]:
+    def sent(trial: FactoryPlan) -> float:
+        return sum(check.sent_out for check in CopySim(trial, switch, **given).Run(TRIAL_TICKS).items.values())
+
+    best = sent(plan)
+    for _ in range(3):
+        nodes = {name for name, parcel in plan.parcels.items() if parcel.kind == "node"}
+        between = list(dict.fromkeys(link for link in plan.links if link.source in nodes and link.target in nodes))
+        tried = [(sent(cut), link, cut) for link in between for cut in [plan.With([other for other in plan.links + plan.links_out if other != link])]]
+        if not tried:
+            break
+        top, link, cut = max(tried, key=lambda trial: trial[0])
+        if top <= best * 1.005 + EPS:
+            break
+        count = (plan.links + plan.links_out).count(link)
+        changes.append(Change(link.source, link.item, "out", links=-count, other=link.target))
+        plan, best = cut, top
+    return plan, changes
+
+
+# INFO: The copy with a player's own changes: building counts, and how many links and lanes each parcel has for an item.
+def edit(plan: FactoryPlan, changes: Mapping) -> FactoryPlan:
+    parcels = dict(plan.parcels)
+    for name, buildings in (changes.get("buildings") or {}).items():
+        if name in parcels:
+            counts = tuple((str(building), require_whole(f"'{building}' in {parcels[name].name}", count, minimum=0))
+                           for building, count in buildings)
+            parcels[name] = replace(parcels[name], buildings=tuple(pair for pair in counts if pair[1]))
+    links = plan.links + plan.links_out
+    for name, wanted in (changes.get("links") or {}).items():
+        for port, count in wanted.items():
+            way, _, item = port.partition(":")
+            side = "target" if way == "in" else "source"
+            mine = [link for link in links if link.item == item and getattr(link, side) == name]
+            count = require_whole(f"Links of {item}", count, minimum=0)
+            if mine and count > len(mine):
+                links = links + [mine[0]] * (count - len(mine))
+            elif count < len(mine):
+                links = list(links)
+                for link in mine[count:]:
+                    links.remove(link)
+    for name, wanted in (changes.get("lanes") or {}).items():
+        for port, lanes in wanted.items():
+            way, _, item = port.partition(":")
+            side = "target" if way == "in" else "source"
+            lanes = require_whole(f"Lanes of {item}", lanes, minimum=1)
+            links = [replace(link, lanes=lanes) if link.item == item and getattr(link, side) == name else link for link in links]
+    for source, target, item in changes.get("cut") or []:
+        links = [link for link in links if (link.source, link.target, link.item) != (source, target, item)]
+    changed = plan.With(links)
+    changed.parcels = parcels
+    return changed

@@ -18,42 +18,63 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
-main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
-h1, h2, th { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
-h1 { margin: 0; font-size: 28px; font-weight: 600; }
-h2 { margin: 28px 0 10px; font-size: 18px; font-weight: 600; }
-.sub { margin: 4px 0 20px; color: var(--soft); }
+main { max-width: 1320px; margin: 0 auto; padding: 20px 20px 64px; }
+h1, h2, th, .tabs button { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
+h1 { margin: 0; font-size: 26px; font-weight: 600; }
+h2 { margin: 24px 0 10px; font-size: 18px; font-weight: 600; }
+p { margin: 6px 0; }
+.sub { margin: 2px 0 14px; color: var(--soft); }
 .soft { color: var(--soft); }
-.icon { width: 22px; height: 22px; flex: none; object-fit: contain; vertical-align: middle; }
-.letter { display: inline-grid; place-items: center; border-radius: 4px; background: var(--raised); color: var(--soft); font-size: 12px; font-weight: 600; }
-.sheet { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
-table { border-collapse: collapse; width: 100%; min-width: 860px; }
-th { font-size: 13px; font-weight: 600; color: var(--soft); text-align: left; white-space: nowrap; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--line); }
-td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-tbody tr:last-child td { border-bottom: 0; }
-.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.over { color: var(--bad); font-weight: 600; }
-ul { list-style: none; margin: 0; padding: 0; }
-li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-li b { font-variant-numeric: tabular-nums; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; color: var(--soft); }
-.chip .icon { width: 18px; height: 18px; }
 .good { color: var(--good); }
 .bad { color: var(--bad); }
 .warn { color: var(--accent); }
-.note { margin: 8px 2px 0; color: var(--soft); font-size: 13px; max-width: 900px; }
-table.small { min-width: 0; }
-.why { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; font-size: 13px; }
-.why span { display: inline-flex; align-items: center; gap: 4px; color: var(--soft); }
-.why .icon, .fixes .icon, td .icon { width: 18px; height: 18px; }
-td > .icon { margin-right: 6px; }
-.fixes { display: grid; gap: 10px; }
-.fixes li { display: block; white-space: normal; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: 8px; padding: 10px 14px; }
-.fixes p { margin: 0; }
-.fixes .icon { margin: 0 3px; }
-.fix { margin-top: 4px !important; color: var(--good); }
-.map { height: 72vh; background: #0b0d16; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.note { margin: 10px 2px 0; color: var(--soft); font-size: 13px; max-width: 920px; }
+.icon { width: 20px; height: 20px; flex: none; object-fit: contain; vertical-align: -4px; margin-right: 4px; }
+.pic { display: inline-block; background: center / contain no-repeat; }
+.letter { display: inline-grid; place-items: center; border-radius: 4px; background: var(--raised); color: var(--soft); font-size: 11px; font-weight: 600; }
+
+.tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0; background: var(--ground); border-bottom: 1px solid var(--line); }
+.tabs button { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 5px 12px; font-size: 14px; cursor: pointer; }
+.tabs button[aria-selected=true] { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.tabs .gain { color: var(--good); font-size: 12px; }
+.status { min-height: 22px; font-size: 13px; color: var(--soft); }
+.status.bad { color: var(--bad); }
+
+.sheet { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; }
+th { font-size: 13px; font-weight: 600; color: var(--soft); text-align: left; white-space: nowrap; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.big { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+button.card { text-align: left; color: inherit; font: inherit; cursor: pointer; }
+button.card:hover { border-color: var(--accent); }
+.card h3 { margin: 0 0 4px; font-size: 15px; }
+
+.ask { display: grid; gap: 8px; }
+.ask label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+input[type=number], select { width: 84px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+input.edited, select.edited { border-color: var(--accent); }
+button.small { font: inherit; font-size: 13px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; }
+button.small.go { border-color: var(--good); color: var(--good); margin-left: 4px; }
+
+.parcel td:first-child { min-width: 150px; }
+.port { display: flex; align-items: center; gap: 6px; white-space: nowrap; margin-bottom: 4px; }
+.port input { width: 52px; }
+.port select { width: 76px; }
+.port .way { width: 16px; color: var(--soft); }
+.built { display: flex; align-items: center; gap: 6px; white-space: nowrap; margin-bottom: 4px; }
+.built input { width: 60px; }
+.state b { font-size: 16px; }
+.state div { font-size: 13px; color: var(--soft); white-space: nowrap; }
+.change { font-size: 14px; }
+.change li { margin-bottom: 4px; }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+
+.map { height: 74vh; background: #0b0d16; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .map svg { width: 100%; height: 100%; cursor: grab; user-select: none; touch-action: none; }
 .map svg:active { cursor: grabbing; }
 .map .link path { fill: none; stroke: #3d3fa8; stroke-width: 4; }
@@ -62,123 +83,250 @@ td > .icon { margin-right: 6px; }
 .map .link.full path { stroke: #c2410c; }
 .map .link.full rect { fill: #9a3412; }
 .map .parcel rect, .map .parcel > circle { fill: #b8674a; stroke: #0b0d16; stroke-width: 2; }
-.map .parcel.node > circle { fill: #4b4f5c; }
-.map .parcel.notch rect { fill: #4b4f5c; }
+.map .parcel.node > circle, .map .parcel.notch rect { fill: #4b4f5c; }
 .map .parcel.outside rect, .map .parcel.outside > circle { fill: #2a2d38; stroke: #6b7080; stroke-dasharray: 8 6; }
-.map .label { fill: #c9cfda; font: 600 17px "Segoe UI", sans-serif; text-anchor: middle; }
+.map .label { fill: #fff3ec; font: 600 15px "Segoe UI", sans-serif; text-anchor: middle; }
 .map .share { fill: #9be3b8; font: 700 18px "Segoe UI", sans-serif; text-anchor: middle; }
-.map .share.slow { fill: #ffb4a8; }
+.map .share.slow { fill: #ffd2c9; }
 .map .handle circle { fill: #f4f4f6; stroke: #1b1d27; stroke-width: 3; }
-.map .handle.add circle { fill: #ffffff; }
 .map .handle.add path { fill: #111; }
 .map .handle.guess circle { stroke-dasharray: 4 3; opacity: .8; }
-h2 button { margin-left: 8px; font: inherit; font-size: 13px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; }
-.chip.outside { border: 1px dashed var(--line); border-radius: 10px; padding: 0 6px 0 2px; font-size: 13px; }
 </style>
 </head>
 <body>
-<main id="page"></main>
+<main>
+  <h1>Your copy</h1>
+  <p class="sub" id="sub"></p>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <p class="status" id="status" role="status"></p>
+  <section id="page"></section>
+</main>
+<style id="pictures"></style>
 <script>
-const DATA = /*DATA*/null;
-const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const name = item => DATA.names[item] || item;
-const icon = item => item && DATA.icons[item]
-  ? `<img class="icon" src="${DATA.icons[item]}" alt="">`
-  : `<span class="icon letter" aria-hidden="true">${esc((item ? name(item) : "?")[0])}</span>`;
-const chips = ports => Object.entries(ports).map(([item, count]) =>
-  `<span class="chip" title="${esc(name(item))}">${icon(item)}${count > 1 ? "×" + count : ""}</span>`).join("");
-const ends = (list, word) => list.map(([item, other, kind]) =>
-  `<span class="chip outside" title="${esc(name(item))} ${word} ${esc(other)} (${esc(kind)}), outside the copy">${icon(item)}${esc(other)}</span>`).join("");
-const linked = (ports, list, word) => chips(ports) + ends(list, word) || '<span class="soft">none</span>';
-const used = ([have, most]) => `<span class="${have > most ? "over" : ""}">${have}/${most}</span>`;
-const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+let DATA = /*DATA*/null;
+const COPY = DATA.copy, SERVER = DATA.server, ASK = DATA.ask;
+let inputs = DATA.inputs, tab = "overview", waiting = null;
 
+const esc = text => String(text ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const name = item => DATA.names[item] || item || "?";
+let pictures = {};
+const icon = item => item in pictures
+  ? `<span class="icon pic p${pictures[item]}" aria-hidden="true"></span>`
+  : `<span class="icon letter" aria-hidden="true">${esc(name(item)[0])}</span>`;
+
+// EFFICIENCY_TUNING: Each item's picture is written once, as a style and a map symbol, and every icon points at it.
+function paint() {
+  pictures = Object.fromEntries(Object.keys(DATA.icons).map((item, place) => [item, place]));
+  document.getElementById("pictures").textContent = Object.entries(DATA.icons)
+    .map(([item, url]) => `.p${pictures[item]} { background-image: url("${url}"); }`).join("\n");
+}
+const thing = item => `${icon(item)}${esc(name(item))}`;
 const num = value => Number(value).toLocaleString("en", { maximumFractionDigits: 2 });
 const rate = value => `${num(value)}/t`;
-const thing = item => `${icon(item)}${esc(name(item))}`;
 const percent = share => `${Math.round(share * 100)}%`;
-const briefly = names => names.length > 3 ? `${esc(names[0])} … ${esc(names[names.length - 1])}` : names.map(esc).join(", ");
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const title = fn => fn.items.length ? fn.items.map(name).join(" + ") : "Other parcels";
+const gained = (now, after) => after > now * 1.005 + 1e-9;
+const path = parts => esc(JSON.stringify(parts));
 
-// CALC_MATH: The run's verdict on one item: makers short or spare to feed its users at full speed.
-function verdict(row) {
-  if (row.off > 0.05) return `<span class="bad">short: +${Math.ceil(row.off - 1e-9)} ${esc(row.maker)}</span>`;
-  if (row.off < -0.05) return `<span class="warn">${Math.floor(-row.off + 1e-9) || "under 1"} ${esc(row.maker)} to spare</span>`;
-  if (row.made_full && row.used_full) return `<span class="good">balanced</span>`;
-  if (row.taken_in) return `<span class="soft">comes from outside</span>`;
-  return `<span class="soft">leaves the copy</span>`;
+// INFO: The player's own inputs, sent with the copy every time one changes, so the page always shows what they make of it.
+function set(parts, value) {
+  let place = inputs;
+  for (const key of parts.slice(0, -1)) place = place[key] ??= {};
+  if (value === "" || value === null) delete place[parts.at(-1)];
+  else place[parts.at(-1)] = value;
+  clearTimeout(waiting);
+  waiting = setTimeout(rerun, 350);
 }
 
-function why(running) {
-  if (!running) return '<span class="soft">—</span>';
-  const [kind, item, carry, need] = running.why || [];
-  const text = kind === "in" ? `${thing(item)} in: links carry ${rate(carry)} of ${rate(need)}`
-    : kind === "out" ? `${thing(item)} out: links carry ${rate(carry)} of ${rate(need)}`
-    : kind === "blocked" ? `full: no room for ${thing(item)}`
-    : kind === "waits" ? `waits for ${thing(item)}` : "";
-  const share = `<b class="${running.share < 0.995 ? "bad" : "good"}">${percent(running.share)}</b>`;
-  return `<div class="why">${share}${text ? `<span>${text}</span>` : ""}</div>`;
+async function rerun() {
+  status("Working it out…");
+  try {
+    const reply = await fetch(`${SERVER}/analyze/data?${ASK}`, {
+      method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ copy: COPY, inputs }),
+    });
+    const body = await reply.json();
+    if (!reply.ok) throw new Error(body.error);
+    DATA = { ...body, copy: COPY, server: SERVER, ask: ASK };
+    inputs = DATA.inputs;
+    paint();
+    render();
+    status("");
+  } catch (error) {
+    status(error.message === "Failed to fetch" ? "The calculator isn't running, so this can't be worked out again." : error.message, true);
+  }
 }
 
-function fix(fix) {
-  const each = fix.parcels.length > 1 ? " each" : "";
-  const room = fix.free >= fix.more ? `${plural(fix.free, "link")} free` : `only ${fix.free} free, so the parcel needs more links first`;
-  const way = fix.way === "in" ? "brings in" : "sends out";
-  const takes = fix.way === "in" ? "take" : "make";
-  const lanes = fix.lanes ? ` Or a ${fix.lanes[0]}-lane patch cable on the link${fix.links > 1 ? "s" : ""} it has: ${rate(fix.lanes[1])} a link.` : "";
-  const added = fix.more * fix.parcels.length;
-  const others = fix.lanes ? "" : fix.others.map(([other, room]) => room >= added
-    ? ` ${esc(other)} has ${room} links free for them.`
-    : ` <span class="bad">${esc(other)} has only ${room} links free for the ${added} new ones: add a node next to it.</span>`).join("");
-  return `<li>
-    <p><strong>${plural(fix.parcels.length, "parcel")}</strong> <span class="soft">(${briefly(fix.parcels)})</span>:
-      the ${thing(fix.item)} link${fix.links === 1 ? "" : "s"} ${way} ${rate(fix.carry)}, the buildings ${takes} ${rate(fix.need)} at full speed,
-      so they run at <b class="bad">${percent(fix.carry / fix.need)}</b>.</p>
-    <p class="fix">Fix: ${fix.more} more ${esc(name(fix.item))} link${fix.more === 1 ? "" : "s"}${each} (${rate(fix.each)} a link, ${room}).${others}${lanes}</p>
-  </li>`;
+function status(text, bad = false) {
+  const line = document.getElementById("status");
+  line.textContent = text;
+  line.className = `status${bad ? " bad" : ""}`;
 }
 
-// INFO: The answers first: what the copy makes, what it takes, what holds it back and whether its numbers add up.
-function answers() {
-  const a = DATA.answers;
-  const gain = a.out.some(([, now, open]) => open > now * 1.005);
+function why(state) {
+  if (!state || state.share == null) return '<span class="soft">—</span>';
+  const [kind, item, carry, need] = state.why || [];
+  const text = kind === "in" ? `${thing(item)} links bring ${rate(carry)} of ${rate(need)}`
+    : kind === "out" ? `${thing(item)} links take ${rate(carry)} of ${rate(need)}`
+    : kind === "blocked" ? `full: nowhere to send ${thing(item)}`
+    : kind === "waits" ? `waits for ${thing(item)} from upstream`
+    : kind === "power" ? "short of power" : "";
+  const made = Object.entries(state.made).map(([item, value]) => `${icon(item)}${rate(value)}`).join(" ");
+  return `<div class="state"><b class="${state.share < 0.995 ? "bad" : "good"}">${percent(state.share)}</b> <span>${made}</span>${text ? `<div>${text}</div>` : ""}</div>`;
+}
+
+function changeText(parcel, change) {
+  if (change.why_not) return `<li class="warn">${thing(change.item)}: can't, ${esc(change.why_not)}.</li>`;
+  const apply = `<button type="button" class="small go" data-apply="${path([parcel.id, change.way, change.item, change.links, change.lanes])}">Use it</button>`;
+  if (change.links) {
+    const words = `${change.links} more ${esc(name(change.item))} link${change.links === 1 ? "" : "s"} ${change.way === "in" ? "from" : "to"} ${esc(change.other)}`;
+    return `<li>Add ${icon(change.item)}${words}${apply}</li>`;
+  }
+  return `<li>Use a ${change.lanes}-lane patch cable on its ${thing(change.item)} link${apply}</li>`;
+}
+
+function cutText(change) {
+  if (change.why_not) return `<li class="warn">can't, ${esc(change.why_not)}.</li>`;
+  return `<li>Take out the ${thing(change.item)} link to ${esc(change.other)}<button type="button" class="small go" data-cut="${path(change.cut)}">Use it</button></li>`;
+}
+
+function changes(parcel) {
+  if (parcel.changes.length) return `<ul class="plain change">${parcel.changes.map(change => changeText(parcel, change)).join("")}</ul>`;
+  const [kind, item] = parcel.now.why || [];
+  if (kind === "waits") return `<span class="soft">Nothing on this parcel: the ${esc(name(item))} it needs runs short upstream.</span>`;
+  if (kind === "power") return '<span class="soft">Nothing on this parcel: it needs more power.</span>';
+  if (kind === "blocked") return `<span class="soft">Nothing on this parcel: what takes its ${esc(name(item))} is full.</span>`;
+  return '<span class="soft">Nothing to change.</span>';
+}
+
+function edited(parts) {
+  let place = inputs;
+  for (const key of parts) place = place?.[key];
+  return place !== undefined ? " edited" : "";
+}
+
+function ports(parcel) {
+  return parcel.ports.map(port => {
+    const key = `${port.way}:${port.item}`;
+    const lanes = DATA.lanes > 1 && port.links
+      ? `<select data-path="${path(["lanes", parcel.id, key])}" class="${edited(["lanes", parcel.id, key])}" title="Patch cable lanes">${
+        Array.from({ length: DATA.lanes }, (_, lane) => `<option value="${lane + 1}"${lane + 1 === port.lanes ? " selected" : ""}>${lane + 1} lane${lane ? "s" : ""}</option>`).join("")}</select>` : "";
+    const enough = port.carry == null || port.carry >= port.need - 1e-9;
+    const carry = port.carry == null ? "no limit" : `carry ${rate(port.carry)}`;
+    const others = port.other.length ? ` ${port.way === "in" ? "from" : "to"} ${port.other.join(", ")}` : "";
+    return `<div class="port" title="${esc(name(port.item) + others)}"><span class="way">${port.way === "in" ? "→" : "←"}</span>${icon(port.item)}
+      <input type="number" min="0" step="1" value="${port.links}" data-path="${path(["links", parcel.id, key])}" class="${edited(["links", parcel.id, key])}" aria-label="${esc(name(port.item))} links ${port.way}">
+      ${lanes}<span class="${enough ? "soft" : "bad"}">${carry}${port.need ? ` of ${rate(port.need)}` : ""}</span></div>`;
+  }).join("");
+}
+
+function buildings(parcel) {
+  return parcel.buildings.map((building, place) => `<div class="built">${icon(building.item)}
+    <input type="number" min="0" step="1" value="${building.count}" data-building="${path([parcel.id, place])}" class="${edited(["buildings", parcel.id])}" aria-label="${esc(building.shown)}">
+    <span>× ${esc(building.shown)}</span></div>`).join("") || '<span class="soft">empty</span>';
+}
+
+// INFO: One function's parcels: each with its buildings and links to edit, now, the change to make, and after.
+function functionTab(fn) {
+  const math = fn.math.map(row => {
+    const verdict = row.off > 0.05 ? `<span class="bad">short: ${Math.ceil(row.off - 1e-9)} more ${esc(row.maker)}</span>`
+      : row.off < -0.05 ? `<span class="warn">${Math.floor(-row.off + 1e-9) || "under 1"} ${esc(row.maker)} to spare</span>`
+      : row.used_full ? '<span class="good">balanced with what uses it</span>' : '<span class="soft">all of it leaves the copy</span>';
+    return `<p>${thing(row.item)}: ${rate(row.made_full)} made at full speed, ${rate(row.used_full)} used inside: ${verdict}.</p>`;
+  }).join("");
   return `
-    <h2>What it makes</h2>
-    <div class="sheet"><table class="small">
-      <thead><tr><th>Leaves the copy</th><th class="num">As built</th><th class="num">With links big enough</th></tr></thead>
-      <tbody>${a.out.map(([item, now, open]) => `<tr><td>${thing(item)}</td><td class="num">${rate(now)}</td>
-        <td class="num ${open > now * 1.005 ? "good" : ""}">${rate(open)}${open > now * 1.005 ? ` <span class="soft">(${num(open / now)}×)</span>` : ""}</td></tr>`).join("")
-        || '<tr><td colspan="3" class="soft">Nothing leaves the copy: none of its links go to a parcel outside it.</td></tr>'}</tbody>
-      <thead><tr><th>Comes in from outside</th><th class="num">As built</th><th class="num">With links big enough</th></tr></thead>
-      <tbody>${a.in.map(([item, now, open]) => `<tr><td>${thing(item)}</td><td class="num">${rate(now)}</td><td class="num">${rate(open)}</td></tr>`).join("")
-        || '<tr><td colspan="3" class="soft">Nothing comes in from outside.</td></tr>'}</tbody>
-    </table></div>
-    <p class="note">Run tick by tick with the game's own rules. Parcels outside the copy (like a Source) are taken to give
-      as much as their links carry and to take all that's sent. Power counts as enough: the copy uses ${num(a.power[0])}${a.power[1] ? ` and makes ${num(a.power[1])}` : ""}.</p>
-    ${a.skipped.length ? `<p class="note bad">Not run, the calculator doesn't know these yet: ${a.skipped.map(([parcel, building]) => `${esc(building)} in ${esc(parcel)}`).join(", ")}.</p>` : ""}
-
-    <h2>What holds it back</h2>
-    ${a.fixes.length ? `<ul class="fixes">${a.fixes.map(fix).join("")}</ul>`
-      : `<p class="soft">${gain ? "No single link is too small, but the links together hold it back: see the parcels below." : "No link holds it back."}</p>`}
-
-    <h2>Check the math</h2>
+    <h2>${fn.items.map(icon).join("")}${esc(title(fn))} <span class="soft">· ${plural(fn.parcels.length, "parcel")}</span></h2>
+    <div class="cards">
+      <div class="card"><div class="soft">Makes now</div><div class="big">${rate(fn.now)}</div></div>
+      <div class="card"><div class="soft">With the changes below</div><div class="big ${gained(fn.now, fn.after) ? "good" : ""}">${rate(fn.after)}</div></div>
+      <div class="card"><div class="soft">Every building at full speed</div><div class="big">${rate(fn.full)}</div></div>
+    </div>
+    ${math}
     <div class="sheet"><table>
-      <thead><tr><th>Item</th><th class="num">Made at full speed</th><th class="num">Used at full speed</th><th class="num">In from outside</th>
-        <th class="num">Made in the run</th><th class="num">Used in the run</th><th>Verdict</th></tr></thead>
-      <tbody>${a.math.map(row => `<tr><td>${thing(row.item)}</td><td class="num">${rate(row.made_full)}</td><td class="num">${rate(row.used_full)}</td>
-        <td class="num">${row.taken_in ? rate(row.taken_in) : '<span class="soft">—</span>'}</td>
-        <td class="num">${rate(row.made)}</td><td class="num">${rate(row.used)}</td><td>${verdict(row)}</td></tr>`).join("")}</tbody>
+      <thead><tr><th>Parcel</th><th>Buildings</th><th>Links (→ in, ← out)</th><th>Now</th><th>Change to make</th><th>After</th></tr></thead>
+      <tbody>${fn.parcels.map(parcel => `<tr class="parcel">
+        <td><strong>${esc(parcel.name)}</strong><br><span class="soft">${esc(parcel.kind)} · slots ${parcel.slots[0]}/${parcel.slots[1]} · links ${parcel.links[0]}/${parcel.links[1]}</span></td>
+        <td>${buildings(parcel)}</td>
+        <td>${ports(parcel)}</td>
+        <td>${why(parcel.now)}</td>
+        <td>${changes(parcel)}</td>
+        <td>${why(parcel.after)}</td>
+      </tr>`).join("")}</tbody>
     </table></div>`;
 }
 
-// INFO: The copy drawn the way the game draws it, at its own spots, with what every link carries in the run.
+function overview() {
+  const o = DATA.overview, r = DATA.rebuild;
+  const lead = o.out.map(([item, now, after]) => `<p class="big">${thing(item)} ${rate(now)} now${gained(now, after)
+    ? ` <span class="good">→ ${rate(after)} with ${plural(o.changes, "change")}</span>` : ""}</p>`).join("")
+    || '<p class="soft">Nothing leaves the copy: none of its links go to a parcel outside it.</p>';
+  const ours = r?.ours ? `<p>Our own rebuild makes ${rate(r.ours.output)} ${esc(name(r.product))} with ${plural(r.ours.parcels, "parcel")} and ${plural(r.ours.nodes, "node")}, against your ${r.after.parcels} and ${r.after.nodes}. <button type="button" class="small" data-tab="rebuild">See it</button></p>` : "";
+  const rows = (list, word) => list.map(([item, now, after]) => `<tr><td>${thing(item)}</td><td class="num">${rate(now)}</td><td class="num ${gained(now, after) ? "good" : ""}">${rate(after)}</td></tr>`).join("")
+    || `<tr><td colspan="3" class="soft">${word}</td></tr>`;
+  const ends = o.ends.map(end => `<label>${esc(end.name)} <span class="soft">(${esc(end.kind)})</span> gives
+    <input type="number" min="0" step="any" placeholder="any" value="${inputs.supply?.[end.id] ?? ""}" data-path="${path(["supply", end.id])}" class="${edited(["supply", end.id])}">
+    ${end.items.map(thing).join(", ")} a tick <span class="soft">· takes ${rate(end.now)} now, ${rate(end.after)} after the changes</span></label>`).join("");
+  return `
+    <h2>What it makes</h2>${lead}${ours}
+    <div class="sheet"><table>
+      <thead><tr><th>Leaves the copy</th><th class="num">Now</th><th class="num">With the changes</th></tr></thead><tbody>${rows(o.out, "Nothing leaves the copy.")}</tbody>
+      <thead><tr><th>Comes in from outside</th><th class="num">Now</th><th class="num">With the changes</th></tr></thead><tbody>${rows(o.in, "Nothing comes in.")}</tbody>
+    </table></div>
+
+    <h2>Tell it more <span class="soft">· blank means "as much as it needs"</span></h2>
+    <div class="card ask">${ends}
+      <label>Power for the copy <input type="number" min="0" step="any" placeholder="enough" value="${inputs.power ?? ""}" data-path="${path(["power"])}" class="${edited(["power"])}">
+        <span class="soft">· it uses ${num(o.power[0])} now, ${num(o.power[1])} after the changes${o.power[2] < 0.995 ? `, gets ${percent(o.power[2])} of what it asks` : ""}</span></label>
+      <p class="soft">Change buildings, links and lanes in each tab. <button type="button" class="small" data-apply-all="1">Use every change</button> <button type="button" class="small" data-reset="1">Back to the copy</button></p>
+    </div>
+
+    <h2>Each function</h2>
+    <div class="cards">${DATA.functions.map(fn => `<button type="button" class="card" data-tab="f:${esc(fn.key)}">
+      <h3>${fn.items.map(icon).join("")}${esc(title(fn))}</h3>
+      <div class="soft">${plural(fn.parcels.length, "parcel")} · ${fn.parcels.filter(parcel => parcel.changes.some(change => !change.why_not)).length} to change</div>
+      <div>${rate(fn.now)}${gained(fn.now, fn.after) ? ` <span class="good">→ ${rate(fn.after)}</span>` : ""}</div></button>`).join("")}</div>
+    ${o.skipped.length ? `<p class="note bad">Not run, the calculator doesn't know these yet: ${o.skipped.map(([parcel, building]) => `${esc(building)} in ${esc(parcel)}`).join(", ")}.</p>` : ""}
+    <p class="note">Run tick by tick with the game's own rules, and checked against the game's code. "With the changes" makes every change the tabs list, then runs it again.</p>`;
+}
+
+function nodes() {
+  if (!DATA.nodes.length) return '<p class="soft">No nodes in this copy.</p>';
+  return `<h2>Nodes</h2><div class="sheet"><table>
+    <thead><tr><th>Node</th><th>From</th><th>To</th><th class="num">Links now</th><th class="num">With the changes</th><th class="num">Carries now</th><th class="num">With the changes</th><th>Change to make</th></tr></thead>
+    <tbody>${DATA.nodes.map(node => `<tr><td>${icon(node.item)}<strong>${esc(node.name)}</strong></td>
+      <td class="soft">${node.from.map(esc).join(", ")}</td><td class="soft">${node.to.map(esc).join(", ")}</td>
+      <td class="num">${node.links[0]}/${node.links[1]}</td><td class="num ${node.after_links > node.links[1] ? "bad" : ""}">${node.after_links}/${node.links[1]}</td>
+      <td class="num">${rate(node.now)}</td><td class="num ${gained(node.now, node.after) ? "good" : ""}">${rate(node.after)}</td>
+      <td>${node.changes.length ? `<ul class="plain change">${node.changes.map(cutText).join("")}</ul>` : '<span class="soft">—</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function rebuild() {
+  const r = DATA.rebuild;
+  if (!r) return '<p class="soft">Nothing made in the copy leaves it, so there is nothing to rebuild.</p>';
+  if (r.error) return `<h2>Our rebuild</h2><p class="bad">${esc(r.error)}</p>`;
+  const rows = [["Makes a tick", "output", rate], ["Parcels", "parcels", num], ["Nodes", "nodes", num], ["Links", "links", num],
+    ["Buildings that make things", "makers", num], ["Comes in a tick", "in", rate], ["Power", "power", num]];
+  return `<h2>Our rebuild <span class="soft">· the calculator's own plan for ${rate(r.rate)} ${esc(name(r.product))}, with the fewest parcels</span></h2>
+    <div class="sheet"><table><thead><tr><th></th><th class="num">Yours now</th><th class="num">Yours with the changes</th><th class="num">Ours</th></tr></thead>
+    <tbody>${rows.map(([label, key, show]) => `<tr><td>${label}</td><td class="num">${show(r.now[key])}</td><td class="num">${show(r.after[key])}</td><td class="num">${show(r.ours[key])}</td></tr>`).join("")}</tbody></table></div>
+    <h2>How ours is built</h2>
+    <div class="sheet"><table><thead><tr><th>Makes</th><th class="num">Parcels</th><th>Each parcel</th><th class="num">Runs at</th></tr></thead>
+    <tbody>${r.steps.map(step => `<tr><td>${thing(step.item)}</td><td class="num">${step.parcels}</td>
+      <td>${esc(step.parcel)}: ${step.buildings} buildings${step.beacons ? `, ${step.beacons} ${esc((step.beacon || "").toLowerCase())} beacons` : ""}</td>
+      <td class="num">${percent(step.uptime)}</td></tr>`).join("")}</tbody></table></div>
+    ${r.made_here.length ? `<p class="note">Your copy takes ${r.made_here.map(item => esc(name(item))).join(", ")} from outside; ours makes it from raw materials, so it counts those parcels too.</p>` : ""}
+    <p><button type="button" class="small" data-plan="1">Open our full plan</button></p>`;
+}
+
+// INFO: The copy drawn the way the game draws it, at its own spots, with what every link carries now.
 function map() {
   const m = DATA.map;
-  if (!m) return `<h2>Map</h2><p class="soft">Copy again in the game to see the map: this copy was made before the calculator kept where each parcel sits.</p>`;
+  if (!m) return '<p class="soft">Copy again in the game to see the map: this copy was made before the calculator kept where each parcel sits.</p>';
   const pad = 80, spots = m.boxes.flatMap(box => box.shape === "node" ? [[box.x - 60, box.y - 40], [box.x + 60, box.y + 40]] : [[box.x, box.y], [box.x + box.w, box.y + box.h]]);
   const [left, top] = [Math.min(...spots.map(s => s[0])) - pad, Math.min(...spots.map(s => s[1])) - pad];
   const [width, height] = [Math.max(...spots.map(s => s[0])) + pad - left, Math.max(...spots.map(s => s[1])) + pad - top];
-  const art = (item, x, y, size) => item && DATA.icons[item]
-    ? `<image href="${DATA.icons[item]}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>` : "";
+  const art = (item, x, y, size) => item in pictures ? `<use href="#s${pictures[item]}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>` : "";
+  const symbols = Object.entries(DATA.icons).map(([item, url]) => `<symbol id="s${pictures[item]}" viewBox="0 0 1 1"><image href="${url}" width="1" height="1"/></symbol>`).join("");
   const curve = ({ from: [x1, y1], to: [x2, y2] }) => {
     const bend = Math.max(40, Math.abs(x2 - x1) / 2);
     return `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`;
@@ -186,21 +334,20 @@ function map() {
   const lines = m.links.map(line => {
     const full = line.limit && line.flow >= line.limit * 0.995;
     const [x1, y1] = line.from, [x2, y2] = line.to, text = rate(line.flow), w = 14 + text.length * 8.5;
-    const title = `${name(line.item)}: ${rate(line.flow)}${line.limit ? ` of ${rate(line.limit)}` : ", no limit"}${line.lanes > 1 ? ` (${line.lanes} lanes)` : ""}`;
-    return `<g class="link${full ? " full" : ""}"><title>${esc(title)}</title><path d="${curve(line)}"/>
-      <rect x="${(x1 + x2) / 2 - w / 2}" y="${(y1 + y2) / 2 - 12}" width="${w}" height="24" rx="3"/>
-      <text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 + 5}">${esc(text)}</text></g>`;
+    const tip = `${name(line.item)}: ${rate(line.flow)}${line.limit ? ` of ${rate(line.limit)}` : ", no limit"}${line.lanes > 1 ? ` (${line.lanes} lanes)` : ""}`;
+    return `<g class="link${full ? " full" : ""}"><title>${esc(tip)}</title><path d="${curve(line)}"/>
+      <rect x="${(x1 + x2) / 2 - w / 2}" y="${(y1 + y2) / 2 - 12}" width="${w}" height="24" rx="3"/><text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 + 5}">${esc(text)}</text></g>`;
   }).join("");
   const handle = h => `<g class="handle${h.item ? "" : " add"}${h.guess ? " guess" : ""}"><circle cx="${h.x}" cy="${h.y}" r="17"/>${h.item ? art(h.item, h.x, h.y, 20) : `<path d="M${h.x - 4},${h.y - 6} L${h.x + 6},${h.y} L${h.x - 4},${h.y + 6} Z"/>`}</g>`;
   const boxes = m.boxes.map(box => {
-    const title = `<title>${esc(box.name)} (${esc(box.kind)})${box.outside ? ", outside the copy" : ""}${box.share != null ? `: runs at ${percent(box.share)}` : ""}</title>`;
-    const share = box.share != null ? `<text class="share${box.share < 0.995 ? " slow" : ""}" x="${box.shape === "node" ? box.x : box.x + box.w / 2}" y="${box.shape === "node" ? box.y + 50 : box.y + box.h / 2 + 46}">${percent(box.share)}</text>` : "";
-    if (box.shape === "node") return `<g class="parcel node${box.outside ? " outside" : ""}">${title}<circle cx="${box.x}" cy="${box.y}" r="${box.r}"/>${art(box.item, box.x, box.y, 30)}${box.handles.map(handle).join("")}</g>`;
-    return `<g class="parcel ${box.shape}${box.outside ? " outside" : ""}">${title}<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${box.shape === "notch" ? 48 : 10}"/>
-      ${art(box.item, box.x + box.w / 2, box.y + box.h / 2, 44)}<text class="label" x="${box.x + box.w / 2}" y="${box.y - 10}">${esc(box.name)}</text>${share}${box.handles.map(handle).join("")}</g>`;
+    const tip = `<title>${esc(box.name)} (${esc(box.kind)})${box.outside ? ", outside the copy" : ""}${box.share != null ? `: runs at ${percent(box.share)}` : ""}</title>`;
+    if (box.shape === "node") return `<g class="parcel node${box.outside ? " outside" : ""}">${tip}<circle cx="${box.x}" cy="${box.y}" r="${box.r}"/>${art(box.item, box.x, box.y, 30)}${box.handles.map(handle).join("")}</g>`;
+    const share = box.share != null ? `<text class="share${box.share < 0.995 ? " slow" : ""}" x="${box.x + box.w / 2}" y="${box.y + box.h / 2 + 40}">${percent(box.share)}</text>` : "";
+    return `<g class="parcel ${box.shape}${box.outside ? " outside" : ""}">${tip}<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${box.shape === "notch" ? 48 : 10}"/>
+      <text class="label" x="${box.x + box.w / 2}" y="${box.y + 24}">${esc(box.name)}</text>${art(box.item, box.x + box.w / 2, box.y + box.h / 2, 40)}${share}${box.handles.map(handle).join("")}</g>`;
   }).join("");
-  return `<h2>Map <span class="soft">· as the game draws it, with what each link carries in the run. Scroll to zoom, drag to move.</span> <button type="button" id="fit">Fit</button></h2>
-    <div class="map"><svg id="map" viewBox="${left} ${top} ${width} ${height}" data-fit="${left} ${top} ${width} ${height}">${lines}${boxes}</svg></div>`;
+  return `<h2>Map <span class="soft">· as the game draws it, with what each link carries now. Scroll to zoom, drag to move.</span> <button type="button" class="small" id="fit">Fit</button></h2>
+    <div class="map"><svg id="map" viewBox="${left} ${top} ${width} ${height}" data-fit="${left} ${top} ${width} ${height}"><defs>${symbols}</defs>${lines}${boxes}</svg></div>`;
 }
 
 // INFO: Zooms the map around the pointer and moves it by dragging.
@@ -229,34 +376,71 @@ function steer() {
   document.getElementById("fit").addEventListener("click", () => svg.setAttribute("viewBox", svg.dataset.fit));
 }
 
-// INFO: Every copied group with each parcel's buildings, slots, links and how hard it runs.
-function show() {
-  const parcels = DATA.groups.flat().length;
-  document.getElementById("page").innerHTML = `
-    <h1>Your copy</h1>
-    <p class="sub">${esc(DATA.save || "Save")} · ${plural(parcels, "parcel")} · ${plural(DATA.links, "link")} between them · ${plural(DATA.groups.length, "group")}.
-      Dashed: linked to a parcel outside the copy, like a Source.</p>
-    ${answers()}
-    ${map()}
-    ${DATA.groups.map((group, number) => `
-      <h2>Group ${number + 1} · ${plural(group.length, "parcel")}</h2>
-      <div class="sheet"><table>
-        <thead><tr><th>Parcel</th><th>Buildings, in build order</th><th class="num">Slots</th><th class="num">Links</th><th>Linked in</th><th>Linked out</th><th>Running</th></tr></thead>
-        <tbody>${group.map(parcel => `
-          <tr>
-            <td><strong>${esc(parcel.name)}</strong><br><span class="soft">${esc(parcel.kind)}${parcel.split !== "equal-share" ? " · " + esc(parcel.split) : ""}</span></td>
-            <td><ul>${parcel.parts.map(part => `<li>${icon(part.item)}<b>${part.count}</b> × ${esc(part.building)}</li>`).join("") || '<li class="soft">empty</li>'}</ul></td>
-            <td class="num">${used(parcel.slots)}</td>
-            <td class="num">${used(parcel.links)}</td>
-            <td><div class="chips">${linked(parcel.into, parcel.from, "from")}</div></td>
-            <td><div class="chips">${linked(parcel.out, parcel.to, "to")}</div></td>
-            <td>${why(parcel.running)}</td>
-          </tr>`).join("")}</tbody>
-      </table></div>`).join("")}`;
+function tabs() {
+  const list = [["overview", "Overview", ""],
+    ...DATA.functions.map(fn => [`f:${fn.key}`, `${fn.items.slice(0, 2).map(icon).join("")}${esc(title(fn))}`, gained(fn.now, fn.after) ? "▲" : ""]),
+    ["nodes", "Nodes", ""], ["rebuild", "Our rebuild", ""], ["map", "Map", ""]];
+  if (!list.some(([id]) => id === tab)) tab = "overview";
+  return list.map(([id, label, gain]) => `<button type="button" role="tab" data-tab="${esc(id)}" aria-selected="${id === tab}">${label}${gain ? ` <span class="gain">${gain}</span>` : ""}</button>`).join("");
 }
 
-show();
-steer();
+// INFO: Draws the open tab again after every change, keeping the field being typed in.
+function render() {
+  const focused = document.activeElement?.dataset?.path || document.activeElement?.dataset?.building;
+  const parcels = DATA.functions.reduce((sum, fn) => sum + fn.parcels.length, 0);
+  document.getElementById("sub").textContent = `${DATA.save || "Save"} · ${DATA.mode} · ${plural(parcels, "parcel")} and ${plural(DATA.nodes.length, "node")} · ${plural(DATA.functions.length, "function")}`;
+  document.getElementById("tabs").innerHTML = tabs();
+  const fn = DATA.functions.find(each => `f:${each.key}` === tab);
+  document.getElementById("page").innerHTML = tab === "overview" ? overview() : fn ? functionTab(fn)
+    : tab === "nodes" ? nodes() : tab === "rebuild" ? rebuild() : map();
+  if (tab === "map") steer();
+  if (focused) [...document.querySelectorAll("[data-path], [data-building]")].find(field => (field.dataset.path || field.dataset.building) === focused)?.focus();
+}
+
+function parcelById(id) {
+  return DATA.functions.flatMap(fn => fn.parcels).find(parcel => parcel.id === id);
+}
+
+function apply(id, way, item, links, lanes) {
+  const parcel = parcelById(id), port = parcel?.ports.find(each => each.way === way && each.item === item);
+  if (!port) return;
+  const key = `${way}:${item}`;
+  if (links) set(["links", id, key], port.links + links);
+  if (lanes) set(["lanes", id, key], lanes);
+}
+
+document.addEventListener("click", event => {
+  const target = event.target.closest("button");
+  if (!target) return;
+  if (target.dataset.tab) { tab = target.dataset.tab; render(); scrollTo({ top: 0 }); }
+  if (target.dataset.apply) apply(...JSON.parse(target.dataset.apply));
+  if (target.dataset.cut) set(["cut"], [...(inputs.cut || []), JSON.parse(target.dataset.cut)]);
+  if (target.dataset.applyAll) {
+    for (const parcel of DATA.functions.flatMap(fn => fn.parcels)) {
+      for (const change of parcel.changes.filter(change => !change.why_not)) apply(parcel.id, change.way, change.item, change.links, change.lanes);
+    }
+    const cuts = DATA.nodes.flatMap(node => node.changes.filter(change => change.cut).map(change => change.cut));
+    if (cuts.length) set(["cut"], [...(inputs.cut || []), ...cuts]);
+  }
+  if (target.dataset.reset) { inputs = {}; set(["supply"], {}); }
+  if (target.dataset.plan && DATA.rebuild) parent.postMessage({ calculator: "plan", product: DATA.rebuild.product, rate: DATA.rebuild.rate }, "*");
+});
+
+document.addEventListener("input", event => {
+  const field = event.target;
+  if (field.dataset.path) {
+    const parts = JSON.parse(field.dataset.path), value = field.value === "" ? "" : Number(field.value);
+    if (value === "" || Number.isFinite(value)) set(parts, value);
+  } else if (field.dataset.building) {
+    const [id, place] = JSON.parse(field.dataset.building), parcel = parcelById(id), count = Number(field.value);
+    if (parcel && field.value !== "" && Number.isInteger(count) && count >= 0) {
+      set(["buildings", id], parcel.buildings.map((building, spot) => [building.id, spot === place ? count : building.count]));
+    }
+  }
+});
+
+paint();
+render();
 </script>
 </body>
 </html>

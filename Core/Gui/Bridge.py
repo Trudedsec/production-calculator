@@ -4,7 +4,7 @@ import json
 import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from Core.Data import (
     EMPIRE, INFINITE, OWN_POWER, POWER_SOURCES, game_folder, mode_from_game, progress, shown_name,
@@ -76,31 +76,55 @@ class Bridge(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             url = urlparse(self.path)
-            if url.path != "/analyze":
+            if url.path not in ("/analyze", "/analyze/data"):
                 self._reply(404, b'{"error": "Nothing here."}', "application/json")
                 return
             size = int(self.headers.get("Content-Length") or 0)
             if not 0 < size <= LARGEST_PLAN:
-                raise InvalidInput("The plan sent from the game is empty or too big.")
+                raise InvalidInput("The copy sent from the game is empty or too big.")
             ask = {key: values[-1] for key, values in parse_qs(url.query).items()}
-            self._reply(200, self.Analyze(self.rfile.read(size), ask).encode(), "text/html; charset=utf-8")
+            body = self.rfile.read(size)
+            if url.path == "/analyze":
+                self._reply(200, self.Analyze(body, ask).encode(), "text/html; charset=utf-8")
+            else:
+                self._reply(200, json.dumps(self.Rerun(body, ask)).encode(), "application/json")
         except CalcError as error:
             self._reply(400, json.dumps({"error": str(error)}).encode(), "application/json")
 
     # CODE_INTERACT: Reads a copy from the game with the panel's research, in the copy's own mode, and keeps it to look at again.
     @classmethod
     def Analyze(cls, body: bytes, ask: dict[str, str] | None = None) -> str:
-        try:
-            data = json.loads(body)
-        except (ValueError, UnicodeDecodeError) as error:
-            raise InvalidInput("The plan sent from the game isn't readable.") from error
+        data = cls._read(body)
         plan = FactoryPlan(data)
         LAST_PLAN.parent.mkdir(parents=True, exist_ok=True)
         LAST_PLAN.write_text(json.dumps(data, indent=1), encoding="utf-8")
+        switch, planner = cls._switches(plan, ask)
+        query = urlencode(ask or {})
+        return AnalyzeView(plan, switch, planner).Page(data, f"http://127.0.0.1:{PORT}", query)
+
+    # INFO: The same copy again with the player's own inputs, for the page to show without a new paste.
+    @classmethod
+    def Rerun(cls, body: bytes, ask: dict[str, str] | None = None) -> dict:
+        sent = cls._read(body)
+        if not isinstance(sent, dict):
+            raise InvalidInput("The page sent something that isn't a copy.")
+        plan = FactoryPlan(sent.get("copy"))
+        switch, planner = cls._switches(plan, ask)
+        return AnalyzeView(plan, switch, planner, sent.get("inputs") or {}).Data()
+
+    @staticmethod
+    def _read(body: bytes):
+        try:
+            return json.loads(body)
+        except (ValueError, UnicodeDecodeError) as error:
+            raise InvalidInput("The copy sent from the game isn't readable.") from error
+
+    @classmethod
+    def _switches(cls, plan: FactoryPlan, ask: dict[str, str] | None) -> tuple[Selector, Selector]:
         ask = dict(ask or {})
         if ask.get("mode") != "custom":
             ask["mode"] = plan.mode
-        return AnalyzeView(plan, cls._switch(ask)[0]).Page()
+        return cls._switch(ask)[0], cls._switch({**ask, "power": OWN_POWER})[0]
 
     # CODE_INTERACT: What can be built with this save's research, so players don't have to check.
     @classmethod

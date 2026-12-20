@@ -1,0 +1,812 @@
+{
+ "mode": "infinite",
+ "save": "Autosave",
+ "parcels": [
+  {
+   "id": "parcel-29",
+   "name": "Node-11",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "id": "parcel-143",
+   "name": "Copper Plates-13",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 0
+  },
+  {
+   "id": "parcel-4",
+   "name": "Copper Plates-9",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 192
+  },
+  {
+   "id": "parcel-38",
+   "name": "Copper Plates-10",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 384
+  },
+  {
+   "id": "parcel-30",
+   "name": "Node-59",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 960,
+   "y": 0
+  },
+  {
+   "id": "parcel-37",
+   "name": "Node-60",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 1920,
+   "y": 0
+  },
+  {
+   "id": "parcel-19",
+   "name": "Copper Cables-9",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 0
+  },
+  {
+   "id": "parcel-70",
+   "name": "Copper Cables-10",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 192
+  },
+  {
+   "id": "parcel-144",
+   "name": "Copper Cables-13",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 384
+  },
+  {
+   "id": "parcel-72",
+   "name": "Copper Cables-11",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 576
+  },
+  {
+   "id": "parcel-71",
+   "name": "Copper Plates-11",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 576
+  },
+  {
+   "id": "parcel-142",
+   "name": "Copper Cables-12",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 768
+  },
+  {
+   "id": "parcel-73",
+   "name": "Copper Plates-12",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 768
+  },
+  {
+   "id": "parcel-25",
+   "name": "Node-35",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 1440,
+   "y": 0
+  },
+  {
+   "id": "parcel-145",
+   "name": "Copper Plates-14",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 960
+  },
+  {
+   "id": "parcel-151",
+   "name": "Copper Cables-16",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 960
+  },
+  {
+   "id": "parcel-146",
+   "name": "Copper Plates-15",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 1152
+  },
+  {
+   "id": "parcel-77",
+   "name": "Node-61",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 2880,
+   "y": 0
+  },
+  {
+   "id": "parcel-149",
+   "name": "Copper Cables-14",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 1152
+  },
+  {
+   "id": "parcel-148",
+   "name": "Copper Plates-16",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 1344
+  },
+  {
+   "id": "parcel-150",
+   "name": "Copper Cables-15",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 1344
+  },
+  {
+   "id": "parcel-27",
+   "name": "Node-57",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 960,
+   "y": 400
+  },
+  {
+   "id": "parcel-28",
+   "name": "Node-58",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 1920,
+   "y": 400
+  },
+  {
+   "id": "parcel-78",
+   "name": "Node-62",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 2880,
+   "y": 400
+  },
+  {
+   "id": "parcel-153",
+   "name": "Copper Cables-17",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 1536
+  },
+  {
+   "id": "parcel-152",
+   "name": "Copper Plates-17",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 1536
+  },
+  {
+   "id": "parcel-155",
+   "name": "Copper Cables-18",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "cableExtruder",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 2400,
+   "y": 1728
+  },
+  {
+   "id": "parcel-154",
+   "name": "Copper Plates-18",
+   "type": "assembly",
+   "slots": 32,
+   "links": 6,
+   "storage": 384,
+   "split": "equal-share",
+   "buildings": [
+    [
+     "copperSmelter",
+     32
+    ]
+   ],
+   "ghost": false,
+   "x": 480,
+   "y": 1728
+  },
+  {
+   "id": "parcel-59",
+   "name": "Node-28",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 0,
+   "y": 400
+  },
+  {
+   "id": "parcel-32",
+   "name": "Node-13",
+   "type": "node",
+   "slots": 0,
+   "links": 25,
+   "storage": 1250,
+   "split": "equal-share",
+   "buildings": [],
+   "ghost": false,
+   "x": 3360,
+   "y": 0
+  }
+ ],
+ "links": [
+  {
+   "source": "parcel-26",
+   "target": "parcel-29",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-6",
+   "target": "parcel-59",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-32",
+   "target": "parcel-106",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-4",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-4",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-38",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-38",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-71",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-71",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-73",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-73",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-143",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-143",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-146",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-146",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-148",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-148",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-152",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-152",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-154",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-154",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-59",
+   "target": "parcel-145",
+   "item": "coal"
+  },
+  {
+   "source": "parcel-29",
+   "target": "parcel-145",
+   "item": "copperOre"
+  },
+  {
+   "source": "parcel-152",
+   "target": "parcel-27",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-154",
+   "target": "parcel-27",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-148",
+   "target": "parcel-27",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-146",
+   "target": "parcel-27",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-145",
+   "target": "parcel-27",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-28",
+   "target": "parcel-151",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-28",
+   "target": "parcel-149",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-28",
+   "target": "parcel-150",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-28",
+   "target": "parcel-153",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-28",
+   "target": "parcel-155",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-25",
+   "target": "parcel-28",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-27",
+   "target": "parcel-25",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-143",
+   "target": "parcel-30",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-4",
+   "target": "parcel-30",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-38",
+   "target": "parcel-30",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-71",
+   "target": "parcel-30",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-73",
+   "target": "parcel-30",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-37",
+   "target": "parcel-144",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-37",
+   "target": "parcel-19",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-37",
+   "target": "parcel-70",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-37",
+   "target": "parcel-72",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-37",
+   "target": "parcel-142",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-30",
+   "target": "parcel-25",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-25",
+   "target": "parcel-37",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-27",
+   "target": "parcel-28",
+   "item": "copperPlates"
+  },
+  {
+   "source": "parcel-144",
+   "target": "parcel-77",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-19",
+   "target": "parcel-77",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-70",
+   "target": "parcel-77",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-72",
+   "target": "parcel-77",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-142",
+   "target": "parcel-77",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-77",
+   "target": "parcel-32",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-151",
+   "target": "parcel-78",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-149",
+   "target": "parcel-78",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-150",
+   "target": "parcel-78",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-153",
+   "target": "parcel-78",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-155",
+   "target": "parcel-78",
+   "item": "copperCables"
+  },
+  {
+   "source": "parcel-78",
+   "target": "parcel-32",
+   "item": "copperCables"
+  }
+ ],
+ "outside": {
+  "parcel-26": {
+   "name": "Source-4",
+   "type": "source"
+  },
+  "parcel-6": {
+   "name": "Node-2",
+   "type": "node"
+  },
+  "parcel-106": {
+   "name": "Node-46",
+   "type": "node"
+  }
+ }
+}

@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -6,7 +7,7 @@ from Core.Data import INFINITE, BeaconInfo, route
 from Core.errors import InvalidInput
 from Core.Gui import Bridge as bridge
 from Core.Gui.AnalyzeView import AnalyzeView
-from Core.Logic.Analyzer import CopySim, FactoryPlan
+from Core.Logic.Analyzer import CopySim, FactoryPlan, edit, improve
 from Core.Logic.Selector import Selector
 
 PLAN = {
@@ -71,9 +72,10 @@ def test_links_go_by_the_calculators_item_names_and_those_to_outside_say_what_is
 
 
 def test_the_page_counts_links_to_outside_against_the_parcels_links():
-    first = view(PLAN).Data()["groups"][0]
-    workshop = next(parcel for parcel in first if parcel["name"] == "Workshop-3")
-    assert workshop["links"] == [3, 3] and workshop["from"] == [["iron_ore", "Iron Ore Source", "source"]]
+    parcels = [parcel for fn in view(PLAN).Data()["functions"] for parcel in fn["parcels"]]
+    workshop = next(parcel for parcel in parcels if parcel["name"] == "Workshop-3")
+    ore = next(port for port in workshop["ports"] if port["item"] == "iron_ore")
+    assert workshop["links"] == [3, 3] and (ore["way"], ore["links"], ore["other"]) == ("in", 1, ["Iron Ore Source"])
 
 
 def test_parcels_joined_by_links_are_one_group():
@@ -91,12 +93,13 @@ def test_a_broken_plan_says_what_is_wrong(data, says):
         FactoryPlan(data)
 
 
-def test_the_page_shows_every_group_and_the_bridge_keeps_a_copy(tmp_path, monkeypatch):
+def test_the_page_keeps_the_copy_and_the_bridge_runs_it_again_with_inputs(tmp_path, monkeypatch):
     monkeypatch.setattr(bridge, "LAST_PLAN", tmp_path / "last_plan.json")
-    page = bridge.Bridge.Analyze(json.dumps(PLAN).encode())
-    assert json.loads((tmp_path / "last_plan.json").read_text(encoding="utf-8")) == PLAN
-    data = view(PLAN).Data()
-    assert [len(group) for group in data["groups"]] == [2, 1] and '"groups":' in page
+    page = bridge.Bridge.Analyze(json.dumps(SMELTERS).encode())
+    assert json.loads((tmp_path / "last_plan.json").read_text(encoding="utf-8")) == SMELTERS
+    assert '"functions":' in page and '"copy":' in page and "/analyze/data" in page
+    again = bridge.Bridge.Rerun(json.dumps({"copy": SMELTERS, "inputs": {"supply": {"src": 20}}}).encode())
+    assert again["inputs"]["supply"] == {"src": 20} and again["overview"]["out"] == [["copper_plates", 10, 10]]
     with pytest.raises(InvalidInput, match="isn't readable"):
         bridge.Bridge.Analyze(b"{not json")
 
@@ -133,11 +136,24 @@ def test_patch_cable_lanes_count_only_with_their_research():
     assert round(unresearched.kinds[0].uptime, 4) == 0.5
 
 
-def test_the_fix_names_more_links_and_the_fewest_lanes_that_do():
-    [fix] = view(SMELTERS).Data()["answers"]["fixes"]
-    assert (fix["item"], fix["more"], fix["free"], fix["parcels"], fix["lanes"]) == ("copper_ore", 1, 3, ["Copper Plates-9"], (2, 128))
-    assert fix["others"] == [["Node-11", 23]]
-    assert view(SMELTERS, Selector(INFINITE, research=[])).Data()["answers"]["fixes"][0]["lanes"] is None
+def smelters_of(data):
+    return next(parcel for fn in data["functions"] for parcel in fn["parcels"] if parcel["name"] == "Copper Plates-9")
+
+
+def test_each_parcel_gets_its_change_and_what_it_does_after():
+    parcel = smelters_of(view(SMELTERS).Data())
+    assert parcel["now"] == {"made": {"copper_plates": 16}, "total": 16, "share": 0.5, "why": ["in", "copper_ore", 32, 64]}
+    [change] = parcel["changes"]
+    assert (change["item"], change["way"], change["links"], change["other"]) == ("copper_ore", "in", 1, "Node-11")
+    assert parcel["after"]["share"] == 1 and parcel["after_links"] == 4
+
+
+def test_with_no_links_free_the_change_is_lanes_or_says_why_not():
+    full = {**SMELTERS, "parcels": [SMELTERS["parcels"][0], {**SMELTERS["parcels"][1], "links": 3}]}
+    [change] = smelters_of(view(full).Data())["changes"]
+    assert (change["links"], change["lanes"]) == (0, 2)
+    [change] = smelters_of(view(full, Selector(INFINITE, research=[])).Data())["changes"]
+    assert change["why_not"] == "no links free on Copper Plates-9"
 
 
 def test_beacons_speed_the_whole_parcel_and_unknown_buildings_are_listed():
@@ -150,13 +166,43 @@ def test_beacons_speed_the_whole_parcel_and_unknown_buildings_are_listed():
     assert run.items["copper_ore"].used_full == 8 * 2 * 1.08 and run.skipped == [("c", "mysteryMachine")]
 
 
-def test_the_page_answers_what_it_makes_now_and_with_links_fixed():
-    answers = view(SMELTERS).Data()["answers"]
-    assert answers["out"] == [["copper_plates", 16, 32]]
-    assert answers["in"] == [["coal", 3.2, 6.4], ["copper_ore", 32, 64]]
-    running = view(SMELTERS).Data()["groups"][0]
-    assert next(parcel for parcel in running if parcel["name"] == "Copper Plates-9")["running"] == {
-        "share": 0.5, "why": ["in", "copper_ore", 32, 64]}
+def test_the_overview_answers_what_it_makes_now_and_after_the_changes():
+    overview = view(SMELTERS).Data()["overview"]
+    assert overview["out"] == [["copper_plates", 16, 32]]
+    assert overview["in"] == [["coal", 3.2, 6.4], ["copper_ore", 32, 64]]
+    assert [(end["name"], end["now"], end["after"]) for end in overview["ends"]] == [("Source-4", 32, 64), ("Node-2", 3.2, 6.4)]
+
+
+def test_a_players_edits_change_buildings_links_lanes_and_cut_links():
+    plan = FactoryPlan(SMELTERS)
+    more = edit(plan, {"links": {"c": {"in:copper_ore": 3}}})
+    assert more.Used("c") == 5 and edit(more, {"links": {"c": {"in:copper_ore": 1}}}).Used("c") == 3
+    laned = edit(plan, {"lanes": {"c": {"in:copper_ore": 2}}})
+    assert [link.lanes for link in laned.links if link.item == "copper_ore"] == [2]
+    fewer = edit(plan, {"buildings": {"c": [["copperSmelter", 16]]}})
+    assert fewer.parcels["c"].buildings == (("copperSmelter", 16),) and plan.parcels["c"].buildings == (("copperSmelter", 32),)
+    assert edit(plan, {"cut": [["n", "c", "copper_ore"]]}).Used("c") == 2
+
+
+def test_what_comes_in_and_the_power_can_be_told():
+    plan = FactoryPlan(SMELTERS)
+    assert round(CopySim(plan, Selector(INFINITE), supply={"src": 20}).Run().kinds[0].made, 6) == 10
+    cables = {**SMELTERS, "parcels": [SMELTERS["parcels"][0], {**SMELTERS["parcels"][1], "buildings": [["cableExtruder", 32]]}],
+              "links": [{"source": "src", "target": "c", "item": "copperPlates"}, {"source": "c", "target": "out", "item": "copperCables"}]}
+    half = CopySim(FactoryPlan(cables), Selector(INFINITE), energy=7.04).Run()
+    assert (round(half.kinds[0].made, 6), round(half.power_share, 4)) == (16, 0.25)
+
+
+def test_on_a_real_copy_it_finds_the_links_and_the_node_link_to_take_out():
+    copy = json.loads((Path(__file__).parent / "copper_cables_copy.json").read_text(encoding="utf-8"))
+    plan, switch = FactoryPlan(copy), Selector(INFINITE)
+    assert CopySim(plan, switch).Run().items["copper_cables"].sent_out == 320
+    fixed, changes = improve(plan, switch)
+    names = {name: parcel.name for name, parcel in plan.parcels.items()}
+    assert sum(change.links for change in changes if change.links > 0) == 20
+    assert [(names[c.parcel], names[c.other]) for c in changes if c.links < 0] == [("Node-57", "Node-58")]
+    after = CopySim(fixed, switch).Run()
+    assert round(after.items["copper_cables"].sent_out, 6) == 640 and min(kind.uptime for kind in after.kinds) == 1
 
 
 def test_the_map_draws_parcels_where_the_game_has_them_with_the_games_sizes():

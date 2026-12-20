@@ -2,103 +2,250 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from collections.abc import Mapping
 
 from Core.Data import DRAWING, NO_BUILDINGS, ROUND_SHAPES, game_buildings, item_names, shown_name
-from Core.Logic.Tick import UNLIMITED
+from Core.errors import CalcError, require_number
 from Core.Gui.TreeView import PAGE, TreeView
-from Core.Logic.Analyzer import CopySim, FactoryPlan
+from Core.Logic.Analyzer import CopyRun, CopySim, FactoryPlan, LinkShort, edit, improve
+from Core.Logic.Factory import Factory
+from Core.Logic.Optimizer import GOALS
 from Core.Logic.Selector import Selector
+from Core.Logic.Tick import UNLIMITED
 
 ANALYZE_PAGE = PAGE.with_name("analyze.html")
 
 
-# INFO: Shows a copy from the game: what it makes as built, what holds it back, and what it could make with its links fixed.
+# INFO: A copy from the game parcel by parcel: what each does now, the change to make to it, and what it does after, from the player's own inputs.
 class AnalyzeView:
-    def __init__(self, plan: FactoryPlan, switch: Selector):
-        self.plan = plan
-        self.switch = switch
-        self.sim = CopySim(plan, switch)
-        self.run = self.sim.Run()
-        self.open = CopySim(plan, switch, open_links=True).Run()
+    def __init__(self, plan: FactoryPlan, switch: Selector, planner: Selector | None = None, inputs: Mapping | None = None):
+        self.switch, self.planner = switch, planner
+        self.inputs = self._inputs(inputs or {})
+        self.plan = edit(plan, self.inputs)
+        given = {"supply": self.inputs["supply"], "energy": self.inputs["power"]}
+        self.sim = CopySim(self.plan, switch, **given)
+        self.now = self.sim.Run()
         self.shorts = self.sim.Shorts()
+        self.fixed, self.changes = improve(self.plan, switch, **given)
+        self.after_sim = CopySim(self.fixed, switch, **given)
+        self.after = self.after_sim.Run()
+        self.names = game_buildings()
+        self.items: set[str] = set(self.now.items) | set(self.after.items)
 
-    def Data(self) -> dict:
-        buildings = game_buildings()
-        items: set[str] = set(self.run.items)
-        groups = []
-        free = {}
-        for group in self.plan.Groups():
-            parcels = []
-            for name in group:
-                parcel = self.plan.parcels[name]
-                into, out_of = self.plan.Ports(name)
-                from_outside, to_outside = self.plan.Outside(name)
-                parts = []
-                for building, count in parcel.buildings:
-                    shown, makes = buildings.get(building, (building, ()))
-                    item = item_names().get(makes[0]) if makes else None
-                    parts.append({"building": shown, "count": count, "item": item})
-                    if item:
-                        items.add(item)
-                items |= {*into, *out_of, *(item for item, _ in from_outside + to_outside)}
-                links_used = sum(into.values()) + sum(out_of.values()) + len(from_outside) + len(to_outside)
-                free[name] = parcel.links - links_used
-                parcels.append({
-                    "name": parcel.name, "kind": parcel.kind, "slots": [parcel.used_slots, parcel.slots],
-                    "links": [links_used, parcel.links], "storage": parcel.storage,
-                    "split": parcel.split, "parts": parts, "into": into, "out": out_of,
-                    "from": [[item, end.name, end.kind] for item, end in from_outside],
-                    "to": [[item, end.name, end.kind] for item, end in to_outside],
-                    "running": self._running(name),
-                })
-            groups.append(parcels)
+    @staticmethod
+    def _inputs(raw: Mapping) -> dict:
+        supply = {
+            str(name): require_number(f"Supply of {name}", rate, minimum=0)
+            for name, rate in (raw.get("supply") or {}).items() if rate not in (None, "")
+        }
+        energy = raw.get("power")
         return {
-            "save": self.plan.save, "mode": self.plan.mode, "groups": groups, "links": len(self.plan.links),
-            "answers": self._answers(free),
-            "map": self._map({name: self.plan.parcels[name].links - room for name, room in free.items()}),
-            "names": {item: shown_name(item) for item in sorted(items)},
-            "icons": TreeView._icons(items),
+            "supply": supply,
+            "power": None if energy in (None, "") else require_number("Power", energy, minimum=0),
+            "buildings": dict(raw.get("buildings") or {}),
+            "links": dict(raw.get("links") or {}),
+            "lanes": dict(raw.get("lanes") or {}),
+            "cut": [list(map(str, cut)) for cut in raw.get("cut") or [] if len(cut) == 3],
         }
 
-    def _answers(self, free: dict[str, int]) -> dict:
-        now, opened = self.run.items, self.open.items
+    def Data(self) -> dict:
+        overview = self._overview()
+        data = {
+            "mode": self.plan.mode, "save": self.plan.save, "inputs": self.inputs, "lanes": self._most_lanes(),
+            "overview": overview, "functions": self._functions(), "nodes": self._nodes(),
+            "rebuild": self._rebuild(overview), "map": self._map(),
+        }
+        known = {item for item in self.items if item}
+        data["names"] = {item: shown_name(item) for item in sorted(known)}
+        data["icons"] = TreeView._icons(known)
+        return data
+
+    def _most_lanes(self) -> int:
+        cables = self.switch.mode.patch_cables
+        return min(self.switch.tiers["patch_cable"], len(cables) - 1) + 1 if self.switch.will("patch_cable") else 1
+
+    def _overview(self) -> dict:
+        now, after = self.now.items, self.after.items
 
         def rate(checks, item, field):
             return round(getattr(checks[item], field), 3) if item in checks else 0.0
 
-        both = {*now, *opened}
-        leaving = sorted(item for item in both if rate(now, item, "sent_out") > 0 or rate(opened, item, "sent_out") > 0)
-        coming = sorted(item for item in both if rate(now, item, "taken_in") > 0 or rate(opened, item, "taken_in") > 0)
-        fixes: dict[tuple, dict] = {}
-        for short in self.shorts:
-            key = (short.item, short.way, short.carry, short.need, short.each, short.others)
-            fix = fixes.setdefault(key, {
-                "item": short.item, "way": short.way, "carry": short.carry, "need": round(short.need, 3),
-                "each": short.each, "more": short.more, "links": short.links, "parcels": [], "free": None,
-                "lanes": self.sim.Lanes(short),
-                "others": [[self.plan.parcels[other].name, free[other]] for other in short.others if other in self.plan.parcels],
-            })
-            fix["parcels"].append(self.plan.parcels[short.parcel].name)
-            fix["free"] = free[short.parcel] if fix["free"] is None else min(fix["free"], free[short.parcel])
-        names = game_buildings()
+        both = sorted({*now, *after})
+        ends = []
+        for name, end in self.plan.outside.items():
+            gives = sorted(self.sim.feeds.get(name, ()))
+            if gives:
+                ends.append({
+                    "id": name, "name": end.name, "kind": end.kind, "items": gives,
+                    "now": round(sum(run.carried for run in self.now.links if run.link.source == name), 3),
+                    "after": round(sum(run.carried for run in self.after.links if run.link.source == name), 3),
+                })
+                self.items |= set(gives)
         return {
-            "out": [[item, rate(now, item, "sent_out"), rate(opened, item, "sent_out")] for item in leaving],
-            "in": [[item, rate(now, item, "taken_in"), rate(opened, item, "taken_in")] for item in coming],
-            "math": [
-                {
-                    "item": item, "made_full": round(check.made_full, 3), "used_full": round(check.used_full, 3),
-                    "made": round(check.made, 3), "used": round(check.used, 3), "taken_in": round(check.taken_in, 3),
-                    "sent_out": round(check.sent_out, 3), "off": round(check.makers_off, 2), "maker": check.maker,
-                }
-                for item, check in sorted(now.items(), key=lambda pair: (-pair[1].made_full, pair[0]))
-            ],
-            "fixes": sorted(fixes.values(), key=lambda fix: fix["carry"] / fix["need"]),
-            "power": [round(self.run.power_used, 2), round(self.run.power_made, 2)],
-            "skipped": [[self.plan.parcels[name].name, names.get(building, (building,))[0]] for name, building in self.run.skipped],
+            "out": [[item, rate(now, item, "sent_out"), rate(after, item, "sent_out")]
+                    for item in both if rate(now, item, "sent_out") or rate(after, item, "sent_out")],
+            "in": [[item, rate(now, item, "taken_in"), rate(after, item, "taken_in")]
+                   for item in both if rate(now, item, "taken_in") or rate(after, item, "taken_in")],
+            "ends": ends,
+            "power": [round(self.now.power_used, 2), round(self.after.power_used, 2), round(self.now.power_share, 4)],
+            "changes": sum(1 for change in self.changes if not change.why_not),
+            "skipped": [[self.plan.parcels[name].name, self.names.get(building, (building,))[0]] for name, building in self.now.skipped],
         }
 
-    # INFO: Lays the copy out the way the game draws it, at the parcels' own spots, with what each link carries in the run.
-    def _map(self, used: dict[str, int]) -> dict | None:
+    # INFO: Parcels grouped by what they make, each with its ports, its run now, the change to make and its run after.
+    def _functions(self) -> list[dict]:
+        groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
+        for name, parcel in self.plan.parcels.items():
+            if parcel.kind == "node":
+                continue
+            makes = tuple(dict.fromkeys(work.outputs[0][0] for work in self.sim.works.get(name, ())))
+            groups[makes].append(name)
+        functions = []
+        for makes, members in sorted(groups.items(), key=lambda pair: (not pair[0], pair[0])):
+            parcels = [self._parcel(name) for name in sorted(members, key=lambda name: _natural(self.plan.parcels[name].name))]
+            checks = [self.now.items[item] for item in makes if item in self.now.items]
+            functions.append({
+                "key": "+".join(makes) or "other", "items": list(makes), "parcels": parcels,
+                "now": round(sum(parcel["now"]["total"] for parcel in parcels), 3),
+                "after": round(sum(parcel["after"]["total"] for parcel in parcels), 3),
+                "full": round(sum(parcel["full"] for parcel in parcels), 3),
+                "math": [{"item": check.item, "made_full": round(check.made_full, 3), "used_full": round(check.used_full, 3),
+                          "off": round(check.makers_off, 2), "maker": check.maker} for check in checks],
+            })
+        return functions
+
+    def _parcel(self, name: str) -> dict:
+        parcel = self.plan.parcels[name]
+        buildings = []
+        for building, count in parcel.buildings:
+            shown, makes = self.names.get(building, (building, ()))
+            item = item_names().get(makes[0]) if makes else None
+            buildings.append({"id": building, "shown": shown, "count": count, "item": item})
+            self.items.add(item)
+        return {
+            "id": name, "name": parcel.name, "kind": parcel.kind, "slots": [parcel.used_slots, parcel.slots],
+            "links": [self.plan.Used(name), parcel.links], "after_links": self.fixed.Used(name),
+            "buildings": buildings, "ports": self._ports(name),
+            "full": round(sum(kind.full for kind in self.now.kinds if kind.parcel == name), 3),
+            "now": self._state(name, self.now, self.shorts),
+            "after": self._state(name, self.after, self.after_sim.Shorts()),
+            "changes": [self._change(change) for change in self.changes if change.parcel == name],
+        }
+
+    def _ports(self, name: str) -> list[dict]:
+        flow: defaultdict[tuple[str, str], float] = defaultdict(float)
+        for work in self.sim.works.get(name, ()):
+            for item, qty in work.inputs:
+                flow["in", item] += work.count * qty * work.speed
+            for item, value in work.outputs:
+                flow["out", item] += work.count * value * work.production
+        for link in self.plan.links + self.plan.links_out:
+            if name in (link.source, link.target):
+                flow.setdefault(("in" if link.target == name else "out", link.item), 0.0)
+        ports = []
+        for (way, item), need in sorted(flow.items()):
+            side = "target" if way == "in" else "source"
+            wires = [(link, wire) for link, wire in self.sim.wires.get(item, ()) if getattr(wire, side) == name]
+            carry = sum(wire.limit for _, wire in wires)
+            others = dict.fromkeys(link.source if way == "in" else link.target for link, _ in wires)
+            ports.append({
+                "way": way, "item": item, "links": len(wires), "need": round(need, 3),
+                "lanes": max((link.lanes for link, _ in wires), default=1),
+                "carry": None if carry >= UNLIMITED else round(carry, 3),
+                "other": [self._name(other) for other in others],
+            })
+            self.items.add(item)
+        return ports
+
+    def _state(self, name: str, run: CopyRun, shorts: list[LinkShort]) -> dict:
+        kinds = [kind for kind in run.kinds if kind.parcel == name]
+        if not kinds:
+            return {"made": {}, "total": 0.0, "share": None, "why": None}
+        share = min(kind.uptime for kind in kinds)
+        short = next((short for short in shorts if short.parcel == name), None)
+        why = None
+        if short:
+            why = [short.way, short.item, round(short.carry, 3), round(short.need, 3)]
+        elif share < 0.995:
+            slowest = min(kinds, key=lambda kind: kind.uptime)
+            waits = max(slowest.short.items(), key=lambda pair: pair[1], default=None)
+            if slowest.blocked > 0.5:
+                why = ["blocked", slowest.item]
+            elif waits and waits[1] > 0.05:
+                why = ["waits", waits[0]]
+            elif run.power_share < 0.995:
+                why = ["power", None]
+        made: defaultdict[str, float] = defaultdict(float)
+        for kind in kinds:
+            made[kind.item] += kind.made
+        return {"made": {item: round(rate, 3) for item, rate in made.items()}, "total": round(sum(made.values()), 3),
+                "share": round(share, 4), "why": why}
+
+    def _change(self, change) -> dict:
+        return {"item": change.item, "way": change.way, "links": change.links, "lanes": change.lanes,
+                "other": self._name(change.other) if change.other else "", "why_not": change.why_not,
+                "cut": [change.parcel, change.other, change.item] if change.links < 0 else None}
+
+    def _name(self, name: str) -> str:
+        if name in self.plan.parcels:
+            return self.plan.parcels[name].name
+        return self.plan.outside[name].name if name in self.plan.outside else name
+
+    def _nodes(self) -> list[dict]:
+        every = self.plan.links + self.plan.links_out
+        nodes = []
+        for name, parcel in sorted(self.plan.parcels.items(), key=lambda pair: _natural(pair[1].name)):
+            if parcel.kind != "node":
+                continue
+            nodes.append({
+                "id": name, "name": parcel.name, "links": [self.plan.Used(name), parcel.links], "after_links": self.fixed.Used(name),
+                "item": next((link.item for link in every if name in (link.source, link.target)), None),
+                "now": round(sum(run.carried for run in self.now.links if run.link.target == name), 3),
+                "after": round(sum(run.carried for run in self.after.links if run.link.target == name), 3),
+                "changes": [self._change(change) for change in self.changes if change.parcel == name],
+                "from": sorted({self._name(link.source) for link in every if link.target == name}, key=_natural),
+                "to": sorted({self._name(link.target) for link in every if link.source == name}, key=_natural),
+            })
+        return nodes
+
+    # INFO: The calculator's own plan for the copy's main output at the rate the changes reach, next to the copy.
+    def _rebuild(self, overview: dict) -> dict | None:
+        made = {kind.item for kind in self.after.kinds}
+        products = [(after, item) for item, _, after in overview["out"] if item in made and after > 0]
+        if self.planner is None or not products:
+            return None
+        rate, product = max(products)
+
+        def theirs(run: CopyRun, plan: FactoryPlan) -> dict:
+            return {
+                "output": round(run.items[product].sent_out, 2), "parcels": sum(p.kind != "node" for p in plan.parcels.values()),
+                "nodes": sum(p.kind == "node" for p in plan.parcels.values()), "links": len(plan.links + plan.links_out),
+                "makers": sum(kind.count for kind in run.kinds), "in": round(sum(check.taken_in for check in run.items.values()), 2),
+                "power": round(run.power_used, 1),
+            }
+
+        found = {"product": product, "rate": round(rate, 3), "now": theirs(self.now, self.plan), "after": theirs(self.after, self.fixed),
+                 "made_here": [item for item, _, _ in overview["in"] if item not in self.switch.supply]}
+        try:
+            blueprint = Factory(self.planner).Build(product, rate, GOALS["Fewest parcels"])
+        except CalcError as error:
+            return {**found, "error": str(error)}
+        plan, run = blueprint.plan, blueprint.run
+        found["ours"] = {
+            "output": round(run.output, 2), "parcels": len(blueprint.layout.parcels), "nodes": len(blueprint.layout.nodes),
+            "links": len(blueprint.layout.wires), "makers": sum(step.parcels * step.option.buildings for step in plan.steps.values()),
+            "in": round(run.raw_used, 2), "power": round(run.power_used, 1),
+        }
+        found["steps"] = [
+            {"item": item, "parcels": step.parcels, "parcel": step.option.parcel, "buildings": step.option.buildings,
+             "beacons": step.option.beacons, "beacon": step.option.beacon_type, "uptime": round(run.steps[item].uptime, 4)}
+            for item, step in plan.steps.items()
+        ]
+        self.items |= set(plan.steps)
+        return found
+
+    # INFO: Lays the copy out the way the game draws it, at the parcels' own spots, with what each link carries now.
+    def _map(self) -> dict | None:
         plan, look = self.plan, DRAWING
         if any(parcel.x is None or parcel.y is None for parcel in plan.parcels.values()):
             return None
@@ -107,7 +254,7 @@ class AnalyzeView:
         for link in plan.links + plan.links_out:
             ins[link.target] += [link.item] if link.item not in ins[link.target] else []
             outs[link.source] += [link.item] if link.item not in outs[link.source] else []
-        spots = {name: (parcel.x, parcel.y, parcel.kind, used[name] >= parcel.links, parcel.name)
+        spots = {name: (parcel.x, parcel.y, parcel.kind, plan.Used(name) >= parcel.links, parcel.name)
                  for name, parcel in plan.parcels.items()}
         xs = [x for x, *_ in spots.values()]
         for name, end in plan.outside.items():
@@ -121,10 +268,10 @@ class AnalyzeView:
                     y += 144
             spots[name] = (x, y, end.kind, True, end.name)
 
-        shares = {name: (running or {}).get("share") for name in plan.parcels for running in [self._running(name)]}
         boxes, handles = [], {}
         for name, (x, y, kind, full, shown) in spots.items():
-            box = {"name": shown, "kind": kind, "outside": name in plan.outside, "share": shares.get(name)}
+            state = self._state(name, self.now, self.shorts) if name in plan.parcels else {"share": None}
+            box = {"name": shown, "kind": kind, "outside": name in plan.outside, "share": state["share"]}
             if kind == "node":
                 item = (ins[name] or outs[name] or [None])[0]
                 cx, cy, reach = x + look["node_x"], y + look["node_y"], look["node_r"] + look["handle_gap"]
@@ -161,7 +308,7 @@ class AnalyzeView:
             boxes.append(box)
 
         lines = []
-        for run in self.run.links:
+        for run in self.now.links:
             link = run.link
             start, end = handles.get((link.source, "out", link.item)), handles.get((link.target, "in", link.item))
             if start and end:
@@ -171,25 +318,13 @@ class AnalyzeView:
                 })
         return {"boxes": boxes, "links": lines}
 
-    # INFO: How hard each parcel works in the run, and the first thing that holds it back.
-    def _running(self, name: str) -> dict | None:
-        kinds = [kind for kind in self.run.kinds if kind.parcel == name]
-        if not kinds:
-            return None
-        share = min(kind.uptime for kind in kinds)
-        short = next((short for short in self.shorts if short.parcel == name), None)
-        why = None
-        if short:
-            why = [short.way, short.item, short.carry, round(short.need, 3)]
-        else:
-            slowest = min(kinds, key=lambda kind: kind.uptime)
-            waits = max(slowest.short.items(), key=lambda pair: pair[1], default=None)
-            if slowest.blocked > 0.5:
-                why = ["blocked", slowest.item]
-            elif waits and waits[1] > 0.05 and share < 0.995:
-                why = ["waits", waits[0]]
-        return {"share": round(share, 4), "why": why}
+    def Page(self, copy: Mapping, server: str, ask: str) -> str:
+        data = {**self.Data(), "copy": copy, "server": server, "ask": ask}
+        text = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
+        return ANALYZE_PAGE.read_text(encoding="utf-8").replace("/*DATA*/null", text)
 
-    def Page(self) -> str:
-        data = json.dumps(self.Data(), separators=(",", ":")).replace("<", "\\u003c")
-        return ANALYZE_PAGE.read_text(encoding="utf-8").replace("/*DATA*/null", data)
+
+def _natural(name: str) -> tuple:
+    head = name.rstrip("0123456789")
+    tail = name[len(head):]
+    return head, int(tail) if tail else -1
