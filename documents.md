@@ -26,6 +26,7 @@ mod.py           the calculator inside the game
 calculator.spec  how Production Calculator.exe is built
 INSTALL.md       how a player sets it up through Steam
 documents.md     this file
+roadmap.md       what the game does that the calculator does not yet, and the focus being worked on
 Core/
   errors.py      every error the calculator can give, and the checks that raise them
   Data/          game facts: recipes, parcels, power, research, supply. No choosing happens here.

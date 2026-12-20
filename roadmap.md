@@ -1,0 +1,48 @@
+# Roadmap
+
+What the game does that the calculator doesn't model yet, and the work in progress. Each piece of work is one focus: one central change, tested and committed on its own, then ticked off here.
+
+Read from Incremental Factory 9.0.1 (`_app/immutable/chunks/DZ8eSRlJ.js` and the compare tools in `E:\Incremental Factory Backup\Compare with game 9.0.1`).
+
+## Open game features
+
+### 1. Mixed parcels (in progress)
+A parcel holds any mix of buildings (`activeBuildings`, a count per building). Every tick the game runs each kind in the order it was first added, one after another on the parcel's one stock, so what one kind makes feeds the next kind in the same parcel without a link. The parcel's beacons boost every kind in it.
+Limits: all buildings together fit in the slots (a Connection Extender takes 4), links follow the number of active buildings, and every item shares the parcel's storage.
+Why it matters: an item made and used inside one parcel needs no links and no nodes.
+
+### 2. How links split flow
+Every parcel has a `splitPolicy`: `equal-share` (the default and the only one the calculator models), `demand-weighted` or `priority`. The other two change how a row of takers starves.
+
+### 3. War items (Factory Empire)
+Buildings the calculator has no recipe for: basic, advanced and heavy impact bullets and shells, fuse, basic and advanced repair kits.
+
+### 4. The nuclear chain as items
+Thorium ore, refined thorium, reactor fuel, used fuel, coolant and used coolant are in the game as buildings. The calculator only plans nuclear as a power source.
+
+### 5. Connector parcels
+`connector` (18 links), `connectorInput` and `connectorOutput` (no link limit). Not planned with yet.
+
+### 6. Smaller ones
+- Planned (ghost) buildings in a parcel (`plannedBuildings`).
+- Speed and use modifiers per building inside a parcel (`buildingProductionRateModifiers`).
+- Edge Throughput tiers 4 and 5, I/O Parcels 10.
+
+## Mixed parcels, step by step
+
+| Focus | What | State |
+|---|---|---|
+| A | This roadmap | done |
+| B | Tick: one parcel runs several kinds of building on one stock, in the game's order | |
+| C | Options: a mixed parcel option, makers balanced so the feeding kind keeps the next one going | |
+| D | Optimizer and layout: choose merges, no links for what stays inside a parcel | |
+| E | Tree, Network and build cost show mixed parcels | |
+| F | Check against the game's own code with the compare tools | |
+
+## Done
+
+| Date | Focus | Commit |
+|---|---|---|
+| 2026-12-19 | Supported by: how much of every product an input rate keeps going | 34a87d1 |
+| 2026-12-19 | Game panel: I want / I have / Can I make | 925b3f8 |
+| 2026-12-19 | Network tab: what is inside each parcel | 4328a27 |
