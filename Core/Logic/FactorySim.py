@@ -8,7 +8,7 @@ from Core.Data import COAL, COAL_ASH, COAL_PLANT, FREE_ENERGY, OWN_POWER, POWER,
 from Core.errors import require_whole
 from Core.Logic.Layout import Layout
 from Core.Logic.ProdEng import ProdEng
-from Core.Logic.Tick import UNLIMITED, Network, Wire, Work, make, power
+from Core.Logic.Tick import UNLIMITED, Network, Wire, Work, power, run_parcel
 
 
 @dataclass(frozen=True)
@@ -66,24 +66,24 @@ class FactorySim:
         self.quirks = quirks
         self.multiplier = layout.switch.energy_multiplier
         engine = ProdEng({"switch": layout.switch})
-        works: dict[int, Work] = {}
-        self.works: dict[str, Work] = {}
+        works: dict[int, tuple[Work, ...]] = {}
+        self.works: dict[str, tuple[Work, ...]] = {}
         for name, option in layout.parcels.items():
             if id(option) not in works:
-                works[id(option)] = engine.Work(option)
+                works[id(option)] = engine.Works(option)
             self.works[name] = works[id(option)]
 
         self.free = FREE_ENERGY
-        storage = {name: work.storage for name, work in self.works.items()}
+        storage = {name: kinds[0].storage for name, kinds in self.works.items()}
         for name, buildings in layout.power.items():
             kind = layout.switch.parcels[layout.plan.power.parcel]
             if layout.plan.power.source == SOLAR_ARRAY.name:
                 self.free += buildings * SOLAR_ARRAY.energy
                 continue
-            self.works[name] = Work(
+            self.works[name] = (Work(
                 COAL_ASH, buildings, tuple(COAL_PLANT.inputs.items()), tuple(COAL_PLANT.outputs.items()),
                 kind.storage, makes_energy=COAL_PLANT.energy,
-            )
+            ),)
             storage[name] = kind.storage
         if layout.plan.power.source == OWN_POWER:
             self.free = UNLIMITED
@@ -110,12 +110,12 @@ class FactorySim:
         stocks, made_so_far = self.stocks, self.made
         coal_share, self.power_share = power(self.demand, self.coal_power, self.free)
         demand = coal_power = 0.0
-        for name, work in self.works.items():
-            made = make(work, stocks[name], self.power_share, coal_share, self.quirks)
-            demand += made.wanted * self.multiplier
-            demand += work.beacon_energy * self.multiplier
-            coal_power += made.coal_power
-            made_so_far[name] += made.output
+        for name, kinds in self.works.items():
+            for work, made in zip(kinds, run_parcel(kinds, stocks[name], self.power_share, coal_share, self.quirks)):
+                demand += (made.wanted + work.beacon_energy) * self.multiplier
+                coal_power += made.coal_power
+                if name in self.layout.parcels:
+                    made_so_far[work.item] += made.output
         self.demand, self.coal_power = demand, coal_power
 
         for name, option in self.layout.supply.items():
@@ -182,7 +182,7 @@ class FactorySim:
 
     def _start_counting(self) -> None:
         self.held = self._held()
-        self.made: dict[str, float] = dict.fromkeys(self.works, 0.0)
+        self.made: defaultdict[str, float] = defaultdict(float)
         self.raw: dict[str, float] = dict.fromkeys(self.layout.supply, 0.0)
         for network in self.networks.values():
             network.carried = [0.0] * len(network.wires)
@@ -192,11 +192,12 @@ class FactorySim:
     def _look(self) -> None:
         self.looks += 1
         for name in self.layout.parcels:
-            work, stock = self.works[name], self.stocks[name]
-            if work.inputs:
-                crafts, item = min((stock.get(item, 0.0) / qty, item) for item, qty in work.inputs)
-                if crafts < work.count:
-                    self.waits[work.item][item] += 1 - math.floor(crafts) / work.count
+            stock = self.stocks[name]
+            for work in self.works[name]:
+                if work.inputs:
+                    crafts, item = min((stock.get(item, 0.0) / qty, item) for item, qty in work.inputs)
+                    if crafts < work.count:
+                        self.waits[work.item][item] += 1 - math.floor(crafts) / work.count
 
     # EFFICIENCY_TUNING: Stops once the whole window and both its halves make what the math says, without living off its stock.
     def _at_estimate(self, window: int, estimate: float) -> bool:
@@ -222,12 +223,9 @@ class FactorySim:
     def _result(self, window: int) -> FactoryRun:
         plan = self.layout.plan
         output = self._average(window)
-        made: defaultdict[str, float] = defaultdict(float)
-        for name, amount in self.made.items():
-            if name in self.layout.parcels:
-                made[self.works[name].item] += amount / window
+        made = {item: amount / window for item, amount in self.made.items()}
         steps = {
-            item: StepRun(item, made[item], step.needed, made[item] / step.output)
+            item: StepRun(item, made.get(item, 0.0), step.needed, made.get(item, 0.0) / step.output)
             for item, step in plan.steps.items()
         }
         raw = {self.layout.supply[name].item: amount / window for name, amount in self.raw.items()}

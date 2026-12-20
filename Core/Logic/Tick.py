@@ -87,6 +87,13 @@ def make(
     return made
 
 
+# SPECIAL_CASE: A parcel runs each kind of building in the order it was built, all on the parcel's one stock.
+def run_parcel(
+    works: Sequence[Work], stock: dict[str, float], power_share: float, coal_share: float, quirks: bool = True
+) -> list[Made]:
+    return [make(work, stock, power_share, coal_share, quirks) for work in works]
+
+
 def _burn(work: Work, stock: dict[str, float], running: int, coal_share: float) -> Made:
     made = Made()
     filled = 1.0

@@ -95,6 +95,9 @@ class ProdEng:
             beacon_energy=option.beacons * self.producer.bec_energy,
         )
 
+    def Works(self, option: ParcelOption) -> tuple[Work, ...]:
+        return (self.Work(option),)
+
     # INFO: Runs one parcel from empty and shows what holds it back.
     def Sim(
         self,

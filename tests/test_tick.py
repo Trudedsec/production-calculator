@@ -1,6 +1,6 @@
 import pytest
 
-from Core.Logic.Tick import Network, Wire, Work, make, power, share
+from Core.Logic.Tick import Network, Wire, Work, make, power, run_parcel, share
 
 
 def work(**changes):
@@ -121,3 +121,22 @@ def test_two_links_can_ask_for_more_than_there_is():
 def test_nodes_in_a_circle_are_refused():
     with pytest.raises(ValueError, match="circle"):
         network(("n1", "n2", 1), ("n2", "n1", 1))
+
+
+PLATES = work(item="iron_plates", count=10, inputs=(("iron_ore", 2), ("coal", 0.2)), outputs=(("iron_plates", 1),), energy=0)
+
+
+def test_a_parcel_runs_its_kinds_in_order_on_one_stock():
+    stock = {"iron_ore": 20, "coal": 2}
+    plates_first = run_parcel([PLATES, work()], stock, 1.0, 1.0)
+    assert [made.output for made in plates_first] == [10, 20] and stock["iron_plates"] == 0
+
+    stock = {"iron_ore": 20, "coal": 2}
+    gears_first = run_parcel([work(), PLATES], stock, 1.0, 1.0)
+    assert [made.output for made in gears_first] == [0, 10] and stock["iron_plates"] == 10
+
+
+def test_kinds_in_a_parcel_share_its_storage():
+    stock = {"iron_ore": 1000, "coal": 100, "iron_plates": 250}
+    run_parcel([PLATES, work(count=1)], stock, 1.0, 1.0)
+    assert stock["iron_plates"] == 255 and stock["gears"] == 2

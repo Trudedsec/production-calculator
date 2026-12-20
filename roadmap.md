@@ -33,7 +33,7 @@ Thorium ore, refined thorium, reactor fuel, used fuel, coolant and used coolant 
 | Focus | What | State |
 |---|---|---|
 | A | This roadmap | done |
-| B | Tick: one parcel runs several kinds of building on one stock, in the game's order | |
+| B | Tick: one parcel runs several kinds of building on one stock, in the game's order | done, matches the game's code to 0 on every stock |
 | C | Options: a mixed parcel option, makers balanced so the feeding kind keeps the next one going | |
 | D | Optimizer and layout: choose merges, no links for what stays inside a parcel | |
 | E | Tree, Network and build cost show mixed parcels | |
