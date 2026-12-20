@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your plan</title>
+<script>document.documentElement.dataset.theme ||= matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
+<style>
+:root {
+  --ground: #eef1f3; --panel: #ffffff; --raised: #f5f7f8; --ink: #17212a; --soft: #566572; --line: #d3dbe0;
+  --accent: #b45309; --good: #23734a; --bad: #b3261e;
+  color-scheme: light;
+}
+:root[data-theme=dark] {
+  --ground: #12181d; --panel: #1a2229; --raised: #212b33; --ink: #e6ecf0; --soft: #9aabb8; --line: #303d47;
+  --accent: #f0a53a; --good: #6cc597; --bad: #f2938c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+h1, h2, th { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
+h1 { margin: 0; font-size: 28px; font-weight: 600; }
+h2 { margin: 28px 0 10px; font-size: 18px; font-weight: 600; }
+.sub { margin: 4px 0 20px; color: var(--soft); }
+.soft { color: var(--soft); }
+.icon { width: 22px; height: 22px; flex: none; object-fit: contain; vertical-align: middle; }
+.letter { display: inline-grid; place-items: center; border-radius: 4px; background: var(--raised); color: var(--soft); font-size: 12px; font-weight: 600; }
+.sheet { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; min-width: 860px; }
+th { font-size: 13px; font-weight: 600; color: var(--soft); text-align: left; white-space: nowrap; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.over { color: var(--bad); font-weight: 600; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+li b { font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; color: var(--soft); }
+.chip .icon { width: 18px; height: 18px; }
+</style>
+</head>
+<body>
+<main id="page"></main>
+<script>
+const DATA = /*DATA*/null;
+const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const name = item => DATA.names[item] || item;
+const icon = item => item && DATA.icons[item]
+  ? `<img class="icon" src="${DATA.icons[item]}" alt="">`
+  : `<span class="icon letter" aria-hidden="true">${esc((item ? name(item) : "?")[0])}</span>`;
+const chips = (ports, arrow) => Object.entries(ports).map(([item, count]) =>
+  `<span class="chip" title="${esc(name(item))}">${arrow}${icon(item)}${count > 1 ? "×" + count : ""}</span>`).join("") || '<span class="soft">none</span>';
+const used = ([have, most]) => `<span class="${have > most ? "over" : ""}">${have}/${most}</span>`;
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+// INFO: Every pasted group with each parcel's buildings, slots and links, as the calculator read them.
+function show() {
+  const parcels = DATA.groups.flat().length;
+  document.getElementById("page").innerHTML = `
+    <h1>Your plan</h1>
+    <p class="sub">${esc(DATA.save || "Save")} · ${plural(parcels, "planned parcel")} · ${plural(DATA.links, "link")} · ${plural(DATA.groups.length, "group")}.
+      Inputs without a link come from outside the plan, outputs without a link leave it.</p>
+    ${DATA.groups.map((group, number) => `
+      <h2>Group ${number + 1} · ${plural(group.length, "parcel")}</h2>
+      <div class="sheet"><table>
+        <thead><tr><th>Parcel</th><th>Buildings, in build order</th><th class="num">Slots</th><th class="num">Links</th><th>Linked in</th><th>Linked out</th></tr></thead>
+        <tbody>${group.map(parcel => `
+          <tr>
+            <td><strong>${esc(parcel.name)}</strong><br><span class="soft">${esc(parcel.kind)}${parcel.split !== "equal-share" ? " · " + esc(parcel.split) : ""}</span></td>
+            <td><ul>${parcel.parts.map(part => `<li>${icon(part.item)}<b>${part.count}</b> × ${esc(part.building)}</li>`).join("") || '<li class="soft">empty</li>'}</ul></td>
+            <td class="num">${used(parcel.slots)}</td>
+            <td class="num">${used(parcel.links)}</td>
+            <td><div class="chips">${chips(parcel.into, "")}</div></td>
+            <td><div class="chips">${chips(parcel.out, "")}</div></td>
+          </tr>`).join("")}</tbody>
+      </table></div>`).join("")}`;
+}
+
+show();
+</script>
+</body>
+</html>

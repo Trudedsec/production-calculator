@@ -1,6 +1,8 @@
 # INFO: The one door to the game facts: everything outside Core/Data imports from here, files inside import each other directly.
 from Core.Data.beacons import BEACON_COST, BeaconInfo
-from Core.Data.game import building_names, game_folder, maker_name, mode_from_game, progress, research_names
+from Core.Data.game import (
+    building_names, game_buildings, game_folder, item_names, maker_name, mode_from_game, progress, research_names,
+)
 from Core.Data.modes import EMPIRE, INFINITE, MODES, find_mode
 from Core.Data.names import GAME_FOLDERS, GAME_ICONS, find_icon, game_id, icon_file, shown_name
 from Core.Data.parcels import BANKED, EXTENDER, EXTENDER_COST, EXTENDER_SLOTS, NODE, PARCELS, WAREHOUSE_CONNECTIONS, ParcelType

@@ -37,6 +37,17 @@ The game's parcel view (`nodes/0.*.js`, function `ine`) splits a parcel into sta
 - Node output multipliers 2, 4, 8, 12, 24, 40 match the game.
 - Parcel slots come from the parcel type when it is bought (`createNewParcel(hex, maxBuildings, ...)` with the type's own maxBuildings): Empire production 32; Infinite workshop 16, assembly 32, foundry 64. Infinite saves from before the change turned their production parcels into workshops with max(16, buildings already in them) slots, so an old workshop can hold more than 16. The level table with expansion points (16 up to 240 slots) is still in the parcel manager but nothing reads it. Unbuildable leftovers: basic 16, advanced 48, hitech 32, HQ 64.
 
+## Factory analyzer, step by step
+
+Analyze a player's own factory: copy parcels in the game (Ctrl+C), paste them as a plan (Ctrl+V), and the Calculator panel reads the planned parcels from the save. The game keeps its copy in memory only; a pasted plan is saved with `ghostMode`, the original's buildings as `plannedBuildings` in their build order, and the links between the copied parcels (with patch cable lanes). Links to parcels outside the copy aren't pasted, so an input without a link comes from outside and an output without a link leaves the group. A paste also queues its parcels as build jobs, so drones will start building it.
+
+| Focus | What | State |
+|---|---|---|
+| G1 | The panel reads the plans from the save and sends them; the calculator shows what it got | done |
+| G2 | Constraints: slots, links, storage, link capacity, research | |
+| G3 | Run the exact plan tick by tick: what each parcel makes, stalls and blocks, the bottleneck chain | |
+| G4 | Improvements, compared with the calculator's own plan for the same outputs | |
+
 ## Mixed parcels, step by step
 
 | Focus | What | State |
@@ -59,3 +70,5 @@ The game's parcel view (`nodes/0.*.js`, function `ine`) splits a parcel into sta
 | 2026-12-19 | Have/Check page follows the research setting; raw materials first in the from picker | a57b31a |
 | 2026-12-19 | Network tab: slots used on the title line, so they aren't cut off | 2265703 |
 | 2026-12-19 | Research: Edge Throughput 4-5 and I/O Parcels 10 known; parcel code findings in the roadmap | 3a20e69 |
+| 2026-12-19 | Roadmap: why some parcels hold 16 slots and others 32 | 47cc9e4 |
+| 2026-12-20 | Analyzer G1: read a pasted plan from the save and show it | (next commit) |

@@ -53,7 +53,7 @@
 	header .end { margin-left: auto; display: flex; gap: 6px; }
 	#rate, #have { width: 90px; }
 	#ask [data-in] { display: none; }
-	#ask[data-look=want] [data-in~=want], #ask[data-look=have] [data-in~=have], #ask[data-look=both] [data-in~=both] { display: revert; }
+	#ask[data-look=want] [data-in~=want], #ask[data-look=have] [data-in~=have], #ask[data-look=both] [data-in~=both], #ask[data-look=analyze] [data-in~=analyze] { display: revert; }
 	#note { padding: 6px 10px; min-height: 30px; color: var(--soft); }
 	#note.bad { color: #ff8a7a; }
 	.body { position: relative; flex: 1; display: flex; min-height: 0; }
@@ -84,6 +84,7 @@
 	<form id="ask">
 		<select id="look" title="What to work out">
 			<option value="want">I want</option><option value="have">I have</option><option value="both">Can I make</option>
+			<option value="analyze">Analyze my plan</option>
 		</select>
 		<span data-in="both">from</span>
 		<input id="have" data-in="have both" type="number" min="0" step="any" title="Per tick you have">
@@ -93,6 +94,7 @@
 		<input id="rate" data-in="want both" type="number" min="0" step="any" title="Per tick">
 		<select id="product" data-in="want both" title="What to make"></select>
 		<span data-in="want">per tick on</span>
+		<span data-in="analyze">copy parcels (Ctrl+C), paste them as a plan (Ctrl+V), then:</span>
 		<select id="power" data-in="want" title="Power"></select>
 		<button id="plan" class="primary" type="submit">Plan</button>
 	</form>
@@ -166,11 +168,35 @@
 						mode: row.manifest?.gameMode ?? row.gameMode ?? 'macro',
 						time: row.manifest?.timestamp ?? row.timestamp,
 						research: done.filter(([, value]) => value).map(([id]) => id),
+						plans: plansIn(sections.parcels ?? row),
 					});
 				};
 				reading.onerror = () => resolve(null);
 			};
 		});
+	}
+
+	// CODE_INTERACT: The parcels pasted as a plan (ghosts) and the links between them, with buildings in the order they were built.
+	function plansIn(section) {
+		const list = section?.parcels?.parcelList ?? section?.parcelList ?? [];
+		const ghosts = list.filter((parcel) => parcel?.ghostMode);
+		const ids = new Set(ghosts.map((parcel) => parcel.id));
+		const order = (parcel) => {
+			const counts = new Map();
+			for (const group of [parcel.buildings, parcel.plannedBuildings]) {
+				for (const [building, count] of Object.entries(group ?? {})) if (count > 0) counts.set(building, (counts.get(building) ?? 0) + count);
+			}
+			return [...counts];
+		};
+		return {
+			parcels: ghosts.map((parcel) => ({
+				id: parcel.id, name: parcel.name, type: parcel.parcelType, slots: parcel.maxBuildings,
+				links: parcel.maxConnections, storage: parcel.maxResources, split: parcel.splitPolicy, buildings: order(parcel),
+			})),
+			links: (section?.nodeConnections ?? []).filter((link) => ids.has(link.source) && ids.has(link.target)).map((link) => ({
+				source: link.source, target: link.target, item: link.sourceHandle, lanes: link.data?.patchCableLanes,
+			})),
+		};
 	}
 
 	// CODE_INTERACT: Matches the panel and the plan page to the game's light or dark theme and the mode's colour.
@@ -286,7 +312,7 @@
 		settings.look = kind;
 		$('look').value = kind;
 		$('ask').dataset.look = kind;
-		$('plan').textContent = { want: 'Plan', have: 'Show', both: 'Check' }[kind];
+		$('plan').textContent = { want: 'Plan', have: 'Show', both: 'Check', analyze: 'Analyze' }[kind];
 	}
 
 	async function plan(event) {
@@ -301,7 +327,7 @@
 		}[settings.look];
 		note(settings.look === 'want' ? 'Planning and simulating 3 factories. A big one can take a minute...' : 'Working it out...');
 		try {
-			const page = await (await ask(asking())).text();
+			const page = settings.look === 'analyze' ? await analyze() : await (await ask(asking())).text();
 			const frame = $('panel').querySelector('iframe');
 			frame.classList.remove('ready');
 			frame.onload = () => {
@@ -315,6 +341,24 @@
 		} finally {
 			$('plan').disabled = false;
 		}
+	}
+
+	// CODE_INTERACT: Reads the save again, so a plan pasted a moment ago is in it, and sends its planned parcels to the calculator.
+	async function analyze() {
+		save = await readSave();
+		if (!save) throw new Error('No save found. Let the game save once after pasting the plan.');
+		if (!save.plans.parcels.length) throw new Error('No planned parcels in the save yet. Paste with Ctrl+V and wait for the game to save.');
+		let reply;
+		try {
+			reply = await fetch(`${SERVER}/analyze`, {
+				method: 'POST', headers: { 'Content-Type': 'text/plain' },
+				body: JSON.stringify({ mode: save.mode, save: save.name, ...save.plans }),
+			});
+		} catch {
+			throw new Error('The calculator is not running. Start it with: .venv\\Scripts\\python.exe mod.py');
+		}
+		if (!reply.ok) throw new Error((await reply.json()).error);
+		return reply.text();
 	}
 
 	function change(event) {

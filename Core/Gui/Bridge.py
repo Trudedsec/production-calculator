@@ -9,9 +9,11 @@ from urllib.parse import parse_qs, urlparse
 from Core.Data import (
     EMPIRE, INFINITE, OWN_POWER, POWER_SOURCES, game_folder, mode_from_game, progress, shown_name,
 )
-from Core.errors import CalcError, log, require_number, require_whole
+from Core.errors import TEMP, CalcError, InvalidInput, log, require_number, require_whole
+from Core.Gui.AnalyzeView import AnalyzeView
 from Core.Gui.ReachView import ReachView
 from Core.Gui.TreeView import TreeView
+from Core.Logic.Analyzer import FactoryPlan
 from Core.Logic.Factory import Factory
 from Core.Logic.Selector import Selector
 
@@ -22,6 +24,8 @@ TAG = f'<script src="/{INSTALLED}"></script>'
 BACKUP = "index.html.before-mod"
 SWITCHES = ("beacon", "parcel", "link")
 GAME_MODES = {"macro": EMPIRE, "infinite": INFINITE, "custom": "Custom"}
+LARGEST_PLAN = 32 * 1024 * 1024
+LAST_PLAN = TEMP / "last_plan.json"
 
 
 # CODE_INTERACT: Puts the mod into the game, keeping the game's own start page next to it.
@@ -68,6 +72,30 @@ class Bridge(BaseHTTPRequestHandler):
                 self._reply(404, b'{"error": "Nothing here."}', "application/json")
         except CalcError as error:
             self._reply(400, json.dumps({"error": str(error)}).encode(), "application/json")
+
+    def do_POST(self):
+        try:
+            if urlparse(self.path).path != "/analyze":
+                self._reply(404, b'{"error": "Nothing here."}', "application/json")
+                return
+            size = int(self.headers.get("Content-Length") or 0)
+            if not 0 < size <= LARGEST_PLAN:
+                raise InvalidInput("The plan sent from the game is empty or too big.")
+            self._reply(200, self.Analyze(self.rfile.read(size)).encode(), "text/html; charset=utf-8")
+        except CalcError as error:
+            self._reply(400, json.dumps({"error": str(error)}).encode(), "application/json")
+
+    # CODE_INTERACT: Reads a plan pasted in the game and keeps a copy of it, so a run can be looked at again later.
+    @staticmethod
+    def Analyze(body: bytes) -> str:
+        try:
+            data = json.loads(body)
+        except (ValueError, UnicodeDecodeError) as error:
+            raise InvalidInput("The plan sent from the game isn't readable.") from error
+        plan = FactoryPlan(data)
+        LAST_PLAN.parent.mkdir(parents=True, exist_ok=True)
+        LAST_PLAN.write_text(json.dumps(data, indent=1), encoding="utf-8")
+        return AnalyzeView(plan).Page()
 
     # CODE_INTERACT: What can be built with this save's research, so players don't have to check.
     @classmethod

@@ -5,6 +5,7 @@ a = Analysis(
         ("Core/Gui/mod.js", "Core/Gui"),
         ("Core/Gui/tree.html", "Core/Gui"),
         ("Core/Gui/reach.html", "Core/Gui"),
+        ("Core/Gui/analyze.html", "Core/Gui"),
         ("Core/Resources/Upgrades.json", "Core/Resources"),
     ],
     excludes=["kivy", "pyarrow", "matplotlib", "tkinter", "pytest"],

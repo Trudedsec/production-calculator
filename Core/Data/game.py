@@ -39,31 +39,51 @@ def research_names(game: Path | None = None) -> dict[str, str]:
     return names
 
 
-# INFO: Reads every building's English name out of the game, with the items it makes; empty when the game isn't installed.
+# INFO: Reads every building out of the game: its English name and the items it makes; empty when the game isn't installed.
 @cache
-def building_names(game: Path | None = None) -> tuple[dict[str, str], dict[str, str]]:
-    names: dict[str, str] = {}
-    makes: dict[str, str] = {}
+def game_buildings(game: Path | None = None) -> dict[str, tuple[str, tuple[str, ...]]]:
+    buildings: dict[str, tuple[str, tuple[str, ...]]] = {}
     try:
         chunks = sorted((game or game_folder()).glob("_app/immutable/chunks/*.js"))
     except NoUsableOption:
-        return names, makes
+        return buildings
     for chunk in chunks:
         text = chunk.read_text(encoding="utf-8", errors="ignore")
         found = list(BUILDING.finditer(text))
         for here, after in zip(found, [*found[1:], None]):
             building, name = here.groups()
-            if building.lower().startswith("test") or building.endswith("TestBuilding"):
+            if building.lower().startswith("test") or building.endswith("TestBuilding") or building in buildings:
                 continue
-            names.setdefault(building, name)
             outputs = MAKES.search(text, here.end(), min(here.end() + 700, after.start() if after else len(text)))
-            for item in re.findall(r"(\w+):", outputs.group(1)) if outputs else ():
-                makes.setdefault(item, name)
-    return names, makes
+            buildings[building] = (name, tuple(re.findall(r"(\w+):", outputs.group(1))) if outputs else ())
+    return buildings
+
+
+@cache
+def building_names(game: Path | None = None) -> tuple[dict[str, str], dict[str, str]]:
+    found = game_buildings(game)
+    makes: dict[str, str] = {}
+    for name, items in found.values():
+        for item in items:
+            makes.setdefault(item, name)
+    return {building: name for building, (name, _) in found.items()}, makes
 
 
 def maker_name(item: str) -> str:
     return building_names()[1].get(game_id(item), f"{shown_name(item)} maker")
+
+
+# CODE_INTERACT: Turns the game's camelCase item ids back into the calculator's own names.
+@cache
+def item_names() -> dict[str, str]:
+    from Core.Data.power import COAL_ASH, NUCLEAR_LOOP
+    from Core.Data.recipes import BASE_RECIPES, INFINITE_RECIPES, ingredients_of
+    known = {*BASE_RECIPES, *INFINITE_RECIPES, COAL_ASH}
+    for recipe in (*BASE_RECIPES.values(), *INFINITE_RECIPES.values(), *NUCLEAR_LOOP.values()):
+        known |= {*ingredients_of(recipe), *recipe.get("Byproduct", {})}
+    known |= {loop["makes"] for loop in NUCLEAR_LOOP.values()}
+    known.discard("makes")
+    return {game_id(item): item for item in known if isinstance(item, str)}
 
 
 # SPECIAL_CASE: The game saves "macro" and "infinite"; Custom has no rules of its own yet, so it plans on a base mode.
