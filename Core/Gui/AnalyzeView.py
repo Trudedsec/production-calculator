@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 
-from Core.Data import game_buildings, item_names, shown_name
+from Core.Data import DRAWING, NO_BUILDINGS, ROUND_SHAPES, game_buildings, item_names, shown_name
+from Core.Logic.Tick import UNLIMITED
 from Core.Gui.TreeView import PAGE, TreeView
 from Core.Logic.Analyzer import CopySim, FactoryPlan
 from Core.Logic.Selector import Selector
@@ -53,6 +55,7 @@ class AnalyzeView:
         return {
             "save": self.plan.save, "mode": self.plan.mode, "groups": groups, "links": len(self.plan.links),
             "answers": self._answers(free),
+            "map": self._map({name: self.plan.parcels[name].links - room for name, room in free.items()}),
             "names": {item: shown_name(item) for item in sorted(items)},
             "icons": TreeView._icons(items),
         }
@@ -93,6 +96,80 @@ class AnalyzeView:
             "power": [round(self.run.power_used, 2), round(self.run.power_made, 2)],
             "skipped": [[self.plan.parcels[name].name, names.get(building, (building,))[0]] for name, building in self.run.skipped],
         }
+
+    # INFO: Lays the copy out the way the game draws it, at the parcels' own spots, with what each link carries in the run.
+    def _map(self, used: dict[str, int]) -> dict | None:
+        plan, look = self.plan, DRAWING
+        if any(parcel.x is None or parcel.y is None for parcel in plan.parcels.values()):
+            return None
+        ins: defaultdict[str, list[str]] = defaultdict(list)
+        outs: defaultdict[str, list[str]] = defaultdict(list)
+        for link in plan.links + plan.links_out:
+            ins[link.target] += [link.item] if link.item not in ins[link.target] else []
+            outs[link.source] += [link.item] if link.item not in outs[link.source] else []
+        spots = {name: (parcel.x, parcel.y, parcel.kind, used[name] >= parcel.links, parcel.name)
+                 for name, parcel in plan.parcels.items()}
+        xs = [x for x, *_ in spots.values()]
+        for name, end in plan.outside.items():
+            x, y = end.x, end.y
+            if x is None or y is None:
+                near = [spots[link.target if link.source == name else link.source][1]
+                        for link in plan.links_out if name in (link.source, link.target)]
+                x = min(xs) - 480 if outs[name] else max(xs) + 480
+                y = sum(near) / len(near) if near else 0.0
+                while any(abs(x - other[0]) < 1 and abs(y - other[1]) < 120 for other in spots.values()):
+                    y += 144
+            spots[name] = (x, y, end.kind, True, end.name)
+
+        shares = {name: (running or {}).get("share") for name in plan.parcels for running in [self._running(name)]}
+        boxes, handles = [], {}
+        for name, (x, y, kind, full, shown) in spots.items():
+            box = {"name": shown, "kind": kind, "outside": name in plan.outside, "share": shares.get(name)}
+            if kind == "node":
+                item = (ins[name] or outs[name] or [None])[0]
+                cx, cy, reach = x + look["node_x"], y + look["node_y"], look["node_r"] + look["handle_gap"]
+                box.update(shape="node", x=cx, y=cy, r=look["node_r"], item=item, handles=[])
+                for side, items, dx in (("in", ins[name], -reach), ("out", outs[name], reach)):
+                    for each in items:
+                        handles[name, side, each] = (cx + dx, cy)
+                    box["handles"].append({"side": side, "item": item, "x": cx + dx, "y": cy})
+            elif kind in ROUND_SHAPES:
+                item = (outs[name] or ins[name] or [None])[0]
+                box.update(shape="notch", x=x, y=y, w=look["width"], h=look["height"], item=item, handles=[])
+                for side, items, dx in (("in", ins[name], 0), ("out", outs[name], look["width"])):
+                    for each in items:
+                        handles[name, side, each] = (x + dx, y + look["height"] / 2)
+                        box["handles"].append({"side": side, "item": each, "x": x + dx, "y": y + look["height"] / 2})
+            else:
+                works = self.sim.works.get(name, [])
+                made = [item for work in works for item, _ in work.outputs]
+                needed = [item for work in works for item, _ in work.inputs]
+                inputs, outputs = list(ins[name]), sorted(outs[name])
+                guess_in = guess_out = []
+                if not full and kind not in NO_BUILDINGS:
+                    guess_in = sorted(set(needed) - set(made) - set(inputs))
+                    guess_out = sorted(set(made) - set(needed) - set(outputs))
+                rows = max(len(outputs) + len(guess_out), len(inputs) + len(guess_in)) - 1 + (0 if full else 1)
+                height = look["height"] + max(0, rows) * look["row"]
+                box.update(shape="box", x=x, y=y, w=look["width"], h=height, item=made[0] if made else None, handles=[])
+                for side, items, guessed, dx in (("in", inputs, guess_in, 0), ("out", outputs, guess_out, look["width"])):
+                    for row, each in enumerate(items + guessed + ([None] if not full else [])):
+                        spot = (x + dx, y + look["row"] + look["row"] * row)
+                        if each in items:
+                            handles[name, side, each] = spot
+                        box["handles"].append({"side": side, "item": each, "x": spot[0], "y": spot[1], "guess": each in guessed})
+            boxes.append(box)
+
+        lines = []
+        for run in self.run.links:
+            link = run.link
+            start, end = handles.get((link.source, "out", link.item)), handles.get((link.target, "in", link.item))
+            if start and end:
+                lines.append({
+                    "from": start, "to": end, "item": link.item, "flow": round(run.carried, 3),
+                    "limit": None if run.limit >= UNLIMITED else run.limit, "lanes": link.lanes,
+                })
+        return {"boxes": boxes, "links": lines}
 
     # INFO: How hard each parcel works in the run, and the first thing that holds it back.
     def _running(self, name: str) -> dict | None:

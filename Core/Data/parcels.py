@@ -26,6 +26,12 @@ ROUTES = {
 }
 
 
+# INFO: How the game draws a parcel on its map: a box with a handle per item every row, or a circle for a node.
+DRAWING = {"width": 160, "height": 96, "row": 48, "node_x": 28, "node_y": 48, "node_r": 28, "handle_gap": 28, "handle_r": 20}
+ROUND_SHAPES = ("node", "connectorInput", "connectorOutput", "source")
+NO_BUILDINGS = ROUND_SHAPES + ("connector", "warehouse", "HQ", "extraction")
+
+
 def route(source: str, target: str) -> str:
     own, every = ROUTES.get(source, {}), ROUTES["*"]
     return own.get(target) or own.get("*") or every.get(target) or every.get("*") or BASE_ROUTE

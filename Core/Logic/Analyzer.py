@@ -24,10 +24,16 @@ class PlannedParcel:
     storage: float
     buildings: tuple[tuple[str, int], ...]
     split: str = "equal-share"
+    x: float | None = None
+    y: float | None = None
 
     @property
     def used_slots(self) -> int:
         return sum(count * (EXTENDER_SLOTS if building == EXTENDER else 1) for building, count in self.buildings)
+
+
+def _place(value) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
 
 
 @dataclass(frozen=True)
@@ -42,6 +48,8 @@ class PlannedLink:
 class OutsideEnd:
     name: str
     kind: str
+    x: float | None = None
+    y: float | None = None
 
 
 # INFO: A player's own parcels and links as the game copied them (Ctrl+C), with the buildings in the order they were built.
@@ -54,7 +62,10 @@ class FactoryPlan:
         self.mode = str(data.get("mode", "macro"))
         self.save = str(data.get("save", ""))
         self.parcels = {parcel.id: parcel for parcel in map(self._parcel, data["parcels"])}
-        self.outside = {str(key): OutsideEnd(str(end.get("name", key)), str(end.get("type", "unknown"))) for key, end in (data.get("outside") or {}).items()}
+        self.outside = {
+            str(key): OutsideEnd(str(end.get("name", key)), str(end.get("type", "unknown")), _place(end.get("x")), _place(end.get("y")))
+            for key, end in (data.get("outside") or {}).items()
+        }
         links = [self._link(raw) for raw in data.get("links") or []]
         self.links = [link for link in links if link.source in self.parcels and link.target in self.parcels]
         self.links_out = [link for link in links if (link.source in self.parcels) != (link.target in self.parcels)]
@@ -110,6 +121,7 @@ class FactoryPlan:
             links=require_whole(f"Links of {name}", raw.get("links", 0), minimum=0),
             storage=require_number(f"Storage of {name}", raw.get("storage", 0), minimum=0),
             buildings=buildings, split=str(raw.get("split") or "equal-share"),
+            x=_place(raw.get("x")), y=_place(raw.get("y")),
         )
 
     @staticmethod

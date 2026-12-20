@@ -48,6 +48,7 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | G3 | Run the exact copy tick by tick (CopySim): what each parcel makes and what holds it back, as built and with every link big enough. Same as the game's own code to 1e-12 on a real copy, beacons and a mixed parcel (tools/versus_copy.py) | done |
 | G4 | Improvements: more links or the fewest patch cable lanes that do, makers short or spare. Still to do: compare with the calculator's own plan for the same outputs | part |
 | G5 | Outside ends: a Source's real rate and power from the rest of the factory (now taken as enough) | |
+| G6 | Map: the copy drawn at the game's own spots with the game's box, node and handle sizes, each link with what it carries in the run | done |
 
 ## Mixed parcels, step by step
 
@@ -75,3 +76,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-20 | Analyzer G1: read a pasted plan from the save and show it | 0497416 |
 | 2026-12-20 | Analyzer: copy in the game, paste into the calculator; Sources stay outside ends | 04d33bc |
 | 2026-12-20 | Analyzer G3: run the copy tick by tick, what holds it back and the fix, the math at full speed | dfbd960 |
+| 2026-12-20 | Analyzer G6: the copy drawn as the game draws it, with each link's flow | (next commit) |

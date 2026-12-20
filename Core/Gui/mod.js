@@ -390,7 +390,7 @@
 			for (const end of [link.source, link.target]) {
 				if (ids.has(end) || end in outside) continue;
 				const other = lookup(end);
-				outside[end] = { name: other?.name ?? end, type: other?.parcelType ?? 'unknown' };
+				outside[end] = { name: other?.name ?? end, type: other?.parcelType ?? 'unknown', x: other?.x, y: other?.y };
 			}
 		}
 		return {
@@ -398,6 +398,7 @@
 			parcels: copied.map((parcel) => ({
 				id: parcel.id, name: parcel.name, type: parcel.parcelType, slots: parcel.maxBuildings, links: parcel.maxConnections,
 				storage: parcel.maxResources, split: parcel.splitPolicy, buildings: order(parcel), ghost: Boolean(parcel.ghostMode),
+				x: parcel.x, y: parcel.y,
 			})),
 			links: links.map((link) => ({ source: link.source, target: link.target, item: link.sourceHandle, lanes: link.data?.patchCableLanes })),
 			outside,

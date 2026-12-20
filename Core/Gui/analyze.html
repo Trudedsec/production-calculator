@@ -53,6 +53,26 @@ td > .icon { margin-right: 6px; }
 .fixes p { margin: 0; }
 .fixes .icon { margin: 0 3px; }
 .fix { margin-top: 4px !important; color: var(--good); }
+.map { height: 72vh; background: #0b0d16; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.map svg { width: 100%; height: 100%; cursor: grab; user-select: none; touch-action: none; }
+.map svg:active { cursor: grabbing; }
+.map .link path { fill: none; stroke: #3d3fa8; stroke-width: 4; }
+.map .link rect { fill: #2a1a9c; }
+.map .link text { fill: #d8dcff; font: 600 15px "Segoe UI", sans-serif; text-anchor: middle; }
+.map .link.full path { stroke: #c2410c; }
+.map .link.full rect { fill: #9a3412; }
+.map .parcel rect, .map .parcel > circle { fill: #b8674a; stroke: #0b0d16; stroke-width: 2; }
+.map .parcel.node > circle { fill: #4b4f5c; }
+.map .parcel.notch rect { fill: #4b4f5c; }
+.map .parcel.outside rect, .map .parcel.outside > circle { fill: #2a2d38; stroke: #6b7080; stroke-dasharray: 8 6; }
+.map .label { fill: #c9cfda; font: 600 17px "Segoe UI", sans-serif; text-anchor: middle; }
+.map .share { fill: #9be3b8; font: 700 18px "Segoe UI", sans-serif; text-anchor: middle; }
+.map .share.slow { fill: #ffb4a8; }
+.map .handle circle { fill: #f4f4f6; stroke: #1b1d27; stroke-width: 3; }
+.map .handle.add circle { fill: #ffffff; }
+.map .handle.add path { fill: #111; }
+.map .handle.guess circle { stroke-dasharray: 4 3; opacity: .8; }
+h2 button { margin-left: 8px; font: inherit; font-size: 13px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; }
 .chip.outside { border: 1px dashed var(--line); border-radius: 10px; padding: 0 6px 0 2px; font-size: 13px; }
 </style>
 </head>
@@ -150,6 +170,65 @@ function answers() {
     </table></div>`;
 }
 
+// INFO: The copy drawn the way the game draws it, at its own spots, with what every link carries in the run.
+function map() {
+  const m = DATA.map;
+  if (!m) return `<h2>Map</h2><p class="soft">Copy again in the game to see the map: this copy was made before the calculator kept where each parcel sits.</p>`;
+  const pad = 80, spots = m.boxes.flatMap(box => box.shape === "node" ? [[box.x - 60, box.y - 40], [box.x + 60, box.y + 40]] : [[box.x, box.y], [box.x + box.w, box.y + box.h]]);
+  const [left, top] = [Math.min(...spots.map(s => s[0])) - pad, Math.min(...spots.map(s => s[1])) - pad];
+  const [width, height] = [Math.max(...spots.map(s => s[0])) + pad - left, Math.max(...spots.map(s => s[1])) + pad - top];
+  const art = (item, x, y, size) => item && DATA.icons[item]
+    ? `<image href="${DATA.icons[item]}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>` : "";
+  const curve = ({ from: [x1, y1], to: [x2, y2] }) => {
+    const bend = Math.max(40, Math.abs(x2 - x1) / 2);
+    return `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`;
+  };
+  const lines = m.links.map(line => {
+    const full = line.limit && line.flow >= line.limit * 0.995;
+    const [x1, y1] = line.from, [x2, y2] = line.to, text = rate(line.flow), w = 14 + text.length * 8.5;
+    const title = `${name(line.item)}: ${rate(line.flow)}${line.limit ? ` of ${rate(line.limit)}` : ", no limit"}${line.lanes > 1 ? ` (${line.lanes} lanes)` : ""}`;
+    return `<g class="link${full ? " full" : ""}"><title>${esc(title)}</title><path d="${curve(line)}"/>
+      <rect x="${(x1 + x2) / 2 - w / 2}" y="${(y1 + y2) / 2 - 12}" width="${w}" height="24" rx="3"/>
+      <text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 + 5}">${esc(text)}</text></g>`;
+  }).join("");
+  const handle = h => `<g class="handle${h.item ? "" : " add"}${h.guess ? " guess" : ""}"><circle cx="${h.x}" cy="${h.y}" r="17"/>${h.item ? art(h.item, h.x, h.y, 20) : `<path d="M${h.x - 4},${h.y - 6} L${h.x + 6},${h.y} L${h.x - 4},${h.y + 6} Z"/>`}</g>`;
+  const boxes = m.boxes.map(box => {
+    const title = `<title>${esc(box.name)} (${esc(box.kind)})${box.outside ? ", outside the copy" : ""}${box.share != null ? `: runs at ${percent(box.share)}` : ""}</title>`;
+    const share = box.share != null ? `<text class="share${box.share < 0.995 ? " slow" : ""}" x="${box.shape === "node" ? box.x : box.x + box.w / 2}" y="${box.shape === "node" ? box.y + 50 : box.y + box.h / 2 + 46}">${percent(box.share)}</text>` : "";
+    if (box.shape === "node") return `<g class="parcel node${box.outside ? " outside" : ""}">${title}<circle cx="${box.x}" cy="${box.y}" r="${box.r}"/>${art(box.item, box.x, box.y, 30)}${box.handles.map(handle).join("")}</g>`;
+    return `<g class="parcel ${box.shape}${box.outside ? " outside" : ""}">${title}<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${box.shape === "notch" ? 48 : 10}"/>
+      ${art(box.item, box.x + box.w / 2, box.y + box.h / 2, 44)}<text class="label" x="${box.x + box.w / 2}" y="${box.y - 10}">${esc(box.name)}</text>${share}${box.handles.map(handle).join("")}</g>`;
+  }).join("");
+  return `<h2>Map <span class="soft">· as the game draws it, with what each link carries in the run. Scroll to zoom, drag to move.</span> <button type="button" id="fit">Fit</button></h2>
+    <div class="map"><svg id="map" viewBox="${left} ${top} ${width} ${height}" data-fit="${left} ${top} ${width} ${height}">${lines}${boxes}</svg></div>`;
+}
+
+// INFO: Zooms the map around the pointer and moves it by dragging.
+function steer() {
+  const svg = document.getElementById("map");
+  if (!svg) return;
+  const view = () => svg.getAttribute("viewBox").split(" ").map(Number);
+  const point = event => {
+    const [x, y, w, h] = view(), frame = svg.getBoundingClientRect();
+    const scale = Math.max(w / frame.width, h / frame.height);
+    return [x + (event.clientX - frame.left - (frame.width - w / scale) / 2) * scale, y + (event.clientY - frame.top - (frame.height - h / scale) / 2) * scale, scale];
+  };
+  svg.addEventListener("wheel", event => {
+    event.preventDefault();
+    const [x, y, w, h] = view(), [px, py] = point(event), zoom = event.deltaY > 0 ? 1.15 : 1 / 1.15;
+    svg.setAttribute("viewBox", [px - (px - x) * zoom, py - (py - y) * zoom, w * zoom, h * zoom].join(" "));
+  }, { passive: false });
+  let drag = null;
+  svg.addEventListener("pointerdown", event => { drag = [event.clientX, event.clientY, view(), point(event)[2]]; svg.setPointerCapture(event.pointerId); });
+  svg.addEventListener("pointermove", event => {
+    if (!drag) return;
+    const [sx, sy, [x, y, w, h], scale] = drag;
+    svg.setAttribute("viewBox", [x - (event.clientX - sx) * scale, y - (event.clientY - sy) * scale, w, h].join(" "));
+  });
+  svg.addEventListener("pointerup", () => { drag = null; });
+  document.getElementById("fit").addEventListener("click", () => svg.setAttribute("viewBox", svg.dataset.fit));
+}
+
 // INFO: Every copied group with each parcel's buildings, slots, links and how hard it runs.
 function show() {
   const parcels = DATA.groups.flat().length;
@@ -158,6 +237,7 @@ function show() {
     <p class="sub">${esc(DATA.save || "Save")} · ${plural(parcels, "parcel")} · ${plural(DATA.links, "link")} between them · ${plural(DATA.groups.length, "group")}.
       Dashed: linked to a parcel outside the copy, like a Source.</p>
     ${answers()}
+    ${map()}
     ${DATA.groups.map((group, number) => `
       <h2>Group ${number + 1} · ${plural(group.length, "parcel")}</h2>
       <div class="sheet"><table>
@@ -176,6 +256,7 @@ function show() {
 }
 
 show();
+steer();
 </script>
 </body>
 </html>

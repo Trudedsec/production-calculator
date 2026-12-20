@@ -157,3 +157,26 @@ def test_the_page_answers_what_it_makes_now_and_with_links_fixed():
     running = view(SMELTERS).Data()["groups"][0]
     assert next(parcel for parcel in running if parcel["name"] == "Copper Plates-9")["running"] == {
         "share": 0.5, "why": ["in", "copper_ore", 32, 64]}
+
+
+def test_the_map_draws_parcels_where_the_game_has_them_with_the_games_sizes():
+    data = json.loads(json.dumps(SMELTERS))
+    for spot, parcel in enumerate(data["parcels"]):
+        parcel["x"], parcel["y"] = 400 * spot, 0
+    data["outside"]["src"].update(x=-480, y=0)
+    plan = FactoryPlan(data)
+    assert (plan.parcels["c"].x, plan.outside["src"].x, plan.outside["coal"].x) == (400, -480, None)
+    m = view(data).Data()["map"]
+    boxes = {box["name"]: box for box in m["boxes"]}
+    smelters, node = boxes["Copper Plates-9"], boxes["Node-11"]
+    assert (smelters["w"], smelters["h"], smelters["share"]) == (160, 192, 0.5)
+    assert [(h["side"], h["item"], h["y"]) for h in smelters["handles"]] == [
+        ("in", "copper_ore", 48), ("in", "coal", 96), ("in", None, 144), ("out", "copper_plates", 48), ("out", None, 96)]
+    assert (node["x"], node["y"], node["r"]) == (28, 48, 28) and boxes["Source-4"]["shape"] == "notch"
+    ore = next(line for line in m["links"] if line["from"] == (84, 48))
+    assert (ore["to"], ore["flow"], ore["limit"]) == ((400, 48), 32, 32)
+    assert all(boxes[name]["outside"] for name in ("Source-4", "Node-2", "Node-13"))
+
+
+def test_a_copy_without_spots_has_no_map():
+    assert view(SMELTERS).Data()["map"] is None
