@@ -17,8 +17,10 @@ PLAN = {
     ],
     "links": [
         {"source": "p1", "target": "p2", "item": "gears", "lanes": 2},
-        {"source": "p1", "target": "outside", "item": "gears"},
+        {"source": "src", "target": "p1", "item": "ironOre"},
+        {"source": "p1", "target": "w9", "item": "gears"},
     ],
+    "outside": {"src": {"name": "Iron Ore Source", "type": "source"}, "w9": {"name": "Workshop-9", "type": "workshop"}},
 }
 
 
@@ -29,10 +31,19 @@ def test_a_plan_keeps_build_order_and_counts_extenders_as_four_slots():
     assert parcel.used_slots == 6 + 8 + 4
 
 
-def test_links_go_by_the_calculators_item_names_and_only_inside_the_plan():
+def test_links_go_by_the_calculators_item_names_and_those_to_outside_say_what_is_there():
     plan = FactoryPlan(PLAN)
     assert [(link.source, link.target, link.item, link.lanes) for link in plan.links] == [("p1", "p2", "gears", 2)]
     assert plan.Ports("p1") == ({}, {"gears": 1}) and plan.Ports("p2") == ({"gears": 1}, {})
+    into, out_of = plan.Outside("p1")
+    assert [(item, end.name, end.kind) for item, end in into] == [("iron_ore", "Iron Ore Source", "source")]
+    assert [(item, end.name) for item, end in out_of] == [("gears", "Workshop-9")]
+
+
+def test_the_page_counts_links_to_outside_against_the_parcels_links():
+    first = AnalyzeView(FactoryPlan(PLAN)).Data()["groups"][0]
+    workshop = next(parcel for parcel in first if parcel["name"] == "Workshop-3")
+    assert workshop["links"] == [3, 3] and workshop["from"] == [["iron_ore", "Iron Ore Source", "source"]]
 
 
 def test_parcels_joined_by_links_are_one_group():
@@ -41,7 +52,7 @@ def test_parcels_joined_by_links_are_one_group():
 
 @pytest.mark.parametrize("data, says", [
     ({}, "no parcels"),
-    ({"parcels": []}, "No planned parcels"),
+    ({"parcels": []}, "Nothing was copied"),
     ({"parcels": [{"name": "x"}]}, "no id"),
     ({"parcels": [{"id": "a", "buildings": [["gearPress", -1]]}]}, "gearPress"),
 ])

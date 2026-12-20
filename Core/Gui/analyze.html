@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your plan</title>
+<title>Your copy</title>
 <script>document.documentElement.dataset.theme ||= matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
 <style>
 :root {
@@ -39,6 +39,7 @@ li b { font-variant-numeric: tabular-nums; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; color: var(--soft); }
 .chip .icon { width: 18px; height: 18px; }
+.chip.outside { border: 1px dashed var(--line); border-radius: 10px; padding: 0 6px 0 2px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -50,18 +51,21 @@ const name = item => DATA.names[item] || item;
 const icon = item => item && DATA.icons[item]
   ? `<img class="icon" src="${DATA.icons[item]}" alt="">`
   : `<span class="icon letter" aria-hidden="true">${esc((item ? name(item) : "?")[0])}</span>`;
-const chips = (ports, arrow) => Object.entries(ports).map(([item, count]) =>
-  `<span class="chip" title="${esc(name(item))}">${arrow}${icon(item)}${count > 1 ? "×" + count : ""}</span>`).join("") || '<span class="soft">none</span>';
+const chips = ports => Object.entries(ports).map(([item, count]) =>
+  `<span class="chip" title="${esc(name(item))}">${icon(item)}${count > 1 ? "×" + count : ""}</span>`).join("");
+const ends = (list, word) => list.map(([item, other, kind]) =>
+  `<span class="chip outside" title="${esc(name(item))} ${word} ${esc(other)} (${esc(kind)}), outside the copy">${icon(item)}${esc(other)}</span>`).join("");
+const linked = (ports, list, word) => chips(ports) + ends(list, word) || '<span class="soft">none</span>';
 const used = ([have, most]) => `<span class="${have > most ? "over" : ""}">${have}/${most}</span>`;
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-// INFO: Every pasted group with each parcel's buildings, slots and links, as the calculator read them.
+// INFO: Every copied group with each parcel's buildings, slots and links, as the calculator read them.
 function show() {
   const parcels = DATA.groups.flat().length;
   document.getElementById("page").innerHTML = `
-    <h1>Your plan</h1>
-    <p class="sub">${esc(DATA.save || "Save")} · ${plural(parcels, "planned parcel")} · ${plural(DATA.links, "link")} · ${plural(DATA.groups.length, "group")}.
-      Inputs without a link come from outside the plan, outputs without a link leave it.</p>
+    <h1>Your copy</h1>
+    <p class="sub">${esc(DATA.save || "Save")} · ${plural(parcels, "parcel")} · ${plural(DATA.links, "link")} between them · ${plural(DATA.groups.length, "group")}.
+      Dashed: linked to a parcel outside the copy, like a Source.</p>
     ${DATA.groups.map((group, number) => `
       <h2>Group ${number + 1} · ${plural(group.length, "parcel")}</h2>
       <div class="sheet"><table>
@@ -72,8 +76,8 @@ function show() {
             <td><ul>${parcel.parts.map(part => `<li>${icon(part.item)}<b>${part.count}</b> × ${esc(part.building)}</li>`).join("") || '<li class="soft">empty</li>'}</ul></td>
             <td class="num">${used(parcel.slots)}</td>
             <td class="num">${used(parcel.links)}</td>
-            <td><div class="chips">${chips(parcel.into, "")}</div></td>
-            <td><div class="chips">${chips(parcel.out, "")}</div></td>
+            <td><div class="chips">${linked(parcel.into, parcel.from, "from")}</div></td>
+            <td><div class="chips">${linked(parcel.out, parcel.to, "to")}</div></td>
           </tr>`).join("")}</tbody>
       </table></div>`).join("")}`;
 }

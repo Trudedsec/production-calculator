@@ -31,17 +31,26 @@ class PlannedLink:
     lanes: int = 1
 
 
-# INFO: A player's own parcels and links, read from a plan pasted in the game, with the buildings in the order they were built.
+@dataclass(frozen=True)
+class OutsideEnd:
+    name: str
+    kind: str
+
+
+# INFO: A player's own parcels and links as the game copied them (Ctrl+C), with the buildings in the order they were built.
 class FactoryPlan:
     def __init__(self, data: Mapping):
         if not isinstance(data, Mapping) or not isinstance(data.get("parcels"), list):
-            raise InvalidInput("That isn't a plan from the game: it has no parcels.")
+            raise InvalidInput("That isn't a copy from the game: it has no parcels.")
         if not data["parcels"]:
-            raise InvalidInput("No planned parcels found. Copy parcels in the game (Ctrl+C), paste them as a plan (Ctrl+V), and let the game save.")
+            raise InvalidInput("Nothing was copied. Select parcels in the game and press Ctrl+C, then paste in the Calculator panel.")
         self.mode = str(data.get("mode", "macro"))
         self.save = str(data.get("save", ""))
         self.parcels = {parcel.id: parcel for parcel in map(self._parcel, data["parcels"])}
-        self.links = [link for link in map(self._link, data.get("links") or []) if link.source in self.parcels and link.target in self.parcels]
+        self.outside = {str(key): OutsideEnd(str(end.get("name", key)), str(end.get("type", "unknown"))) for key, end in (data.get("outside") or {}).items()}
+        links = [self._link(raw) for raw in data.get("links") or []]
+        self.links = [link for link in links if link.source in self.parcels and link.target in self.parcels]
+        self.links_out = [link for link in links if (link.source in self.parcels) != (link.target in self.parcels)]
 
     def Groups(self) -> list[list[str]]:
         joined: dict[str, set[str]] = {name: set() for name in self.parcels}
@@ -73,10 +82,16 @@ class FactoryPlan:
                 out_of[link.item] = out_of.get(link.item, 0) + 1
         return into, out_of
 
+    def Outside(self, parcel: str) -> tuple[list[tuple[str, OutsideEnd]], list[tuple[str, OutsideEnd]]]:
+        unknown = OutsideEnd("a parcel outside the copy", "unknown")
+        into = [(link.item, self.outside.get(link.source, unknown)) for link in self.links_out if link.target == parcel]
+        out_of = [(link.item, self.outside.get(link.target, unknown)) for link in self.links_out if link.source == parcel]
+        return into, out_of
+
     @staticmethod
     def _parcel(raw: Mapping) -> PlannedParcel:
         if not isinstance(raw, Mapping) or not raw.get("id"):
-            raise InvalidInput("A planned parcel has no id.")
+            raise InvalidInput("A copied parcel has no id.")
         name = str(raw.get("name") or raw["id"])
         buildings = tuple(
             (str(building), require_whole(f"'{building}' in {name}", count, minimum=0))
@@ -93,6 +108,6 @@ class FactoryPlan:
     @staticmethod
     def _link(raw: Mapping) -> PlannedLink:
         if not isinstance(raw, Mapping) or not raw.get("source") or not raw.get("target"):
-            raise InvalidInput("A planned link has no ends.")
+            raise InvalidInput("A copied link has no ends.")
         item = str(raw.get("item", ""))
         return PlannedLink(str(raw["source"]), str(raw["target"]), item_names().get(item, item), int(raw.get("lanes") or 1))

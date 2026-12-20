@@ -84,7 +84,7 @@
 	<form id="ask">
 		<select id="look" title="What to work out">
 			<option value="want">I want</option><option value="have">I have</option><option value="both">Can I make</option>
-			<option value="analyze">Analyze my plan</option>
+			<option value="analyze">Analyze my copy</option>
 		</select>
 		<span data-in="both">from</span>
 		<input id="have" data-in="have both" type="number" min="0" step="any" title="Per tick you have">
@@ -94,7 +94,7 @@
 		<input id="rate" data-in="want both" type="number" min="0" step="any" title="Per tick">
 		<select id="product" data-in="want both" title="What to make"></select>
 		<span data-in="want">per tick on</span>
-		<span data-in="analyze">copy parcels (Ctrl+C), paste them as a plan (Ctrl+V), then:</span>
+		<span data-in="analyze" id="copied">select parcels in the game and copy them (Ctrl+C), then paste here (Ctrl+V)</span>
 		<select id="power" data-in="want" title="Power"></select>
 		<button id="plan" class="primary" type="submit">Plan</button>
 	</form>
@@ -168,35 +168,11 @@
 						mode: row.manifest?.gameMode ?? row.gameMode ?? 'macro',
 						time: row.manifest?.timestamp ?? row.timestamp,
 						research: done.filter(([, value]) => value).map(([id]) => id),
-						plans: plansIn(sections.parcels ?? row),
 					});
 				};
 				reading.onerror = () => resolve(null);
 			};
 		});
-	}
-
-	// CODE_INTERACT: The parcels pasted as a plan (ghosts) and the links between them, with buildings in the order they were built.
-	function plansIn(section) {
-		const list = section?.parcels?.parcelList ?? section?.parcelList ?? [];
-		const ghosts = list.filter((parcel) => parcel?.ghostMode);
-		const ids = new Set(ghosts.map((parcel) => parcel.id));
-		const order = (parcel) => {
-			const counts = new Map();
-			for (const group of [parcel.buildings, parcel.plannedBuildings]) {
-				for (const [building, count] of Object.entries(group ?? {})) if (count > 0) counts.set(building, (counts.get(building) ?? 0) + count);
-			}
-			return [...counts];
-		};
-		return {
-			parcels: ghosts.map((parcel) => ({
-				id: parcel.id, name: parcel.name, type: parcel.parcelType, slots: parcel.maxBuildings,
-				links: parcel.maxConnections, storage: parcel.maxResources, split: parcel.splitPolicy, buildings: order(parcel),
-			})),
-			links: (section?.nodeConnections ?? []).filter((link) => ids.has(link.source) && ids.has(link.target)).map((link) => ({
-				source: link.source, target: link.target, item: link.sourceHandle, lanes: link.data?.patchCableLanes,
-			})),
-		};
 	}
 
 	// CODE_INTERACT: Matches the panel and the plan page to the game's light or dark theme and the mode's colour.
@@ -312,7 +288,7 @@
 		settings.look = kind;
 		$('look').value = kind;
 		$('ask').dataset.look = kind;
-		$('plan').textContent = { want: 'Plan', have: 'Show', both: 'Check', analyze: 'Analyze' }[kind];
+		$('plan').textContent = { want: 'Plan', have: 'Show', both: 'Check', analyze: 'Paste' }[kind];
 	}
 
 	async function plan(event) {
@@ -343,16 +319,14 @@
 		}
 	}
 
-	// CODE_INTERACT: Reads the save again, so a plan pasted a moment ago is in it, and sends its planned parcels to the calculator.
+	// CODE_INTERACT: Sends the parcels copied in the game to the calculator.
 	async function analyze() {
-		save = await readSave();
-		if (!save) throw new Error('No save found. Let the game save once after pasting the plan.');
-		if (!save.plans.parcels.length) throw new Error('No planned parcels in the save yet. Paste with Ctrl+V and wait for the game to save.');
+		if (!clipboard) throw new Error('Nothing copied yet. Select parcels in the game and press Ctrl+C (it needs the Blueprint research, like the game\'s own copy).');
 		let reply;
 		try {
 			reply = await fetch(`${SERVER}/analyze`, {
 				method: 'POST', headers: { 'Content-Type': 'text/plain' },
-				body: JSON.stringify({ mode: save.mode, save: save.name, ...save.plans }),
+				body: JSON.stringify({ mode: clipboard.mode, save: save?.name ?? '', ...clipboard }),
 			});
 		} catch {
 			throw new Error('The calculator is not running. Start it with: .venv\\Scripts\\python.exe mod.py');
@@ -360,6 +334,76 @@
 		if (!reply.ok) throw new Error((await reply.json()).error);
 		return reply.text();
 	}
+
+	// CODE_INTERACT: Copies what the game copies: for the one Ctrl+C key press it notes each parcel the game looks up and the links it picks, then lets go.
+	let clipboard = null;
+	const isParcel = (found) => found !== null && typeof found === 'object' && typeof found.id === 'string' && typeof found.parcelType === 'string' && 'maxBuildings' in found;
+	const isLink = (found) => found !== null && typeof found === 'object' && 'source' in found && 'target' in found && 'sourceHandle' in found;
+	function watchCopy(event) {
+		if (!(event.ctrlKey || event.metaKey) || event.key?.toLowerCase() !== 'c' || event.repeat || event.composedPath().includes(host)) return;
+		const { get } = Map.prototype;
+		const { filter } = Array.prototype;
+		const parcels = new Map();
+		const maps = new Set();
+		let links = null;
+		const done = () => {
+			if (Map.prototype.get !== get) Map.prototype.get = get;
+			if (Array.prototype.filter !== filter) Array.prototype.filter = filter;
+		};
+		Map.prototype.get = function (key) {
+			const found = get.call(this, key);
+			if (isParcel(found) && found.id === key) {
+				parcels.set(key, found);
+				maps.add(this);
+			}
+			return found;
+		};
+		Array.prototype.filter = function (...args) {
+			const kept = filter.apply(this, args);
+			if (links === null && parcels.size && (this.length === 0 || isLink(this[0]))) {
+				links = kept;
+				done();
+			}
+			return kept;
+		};
+		setTimeout(() => {
+			done();
+			const copied = [...parcels.values()];
+			if (links === null || !copied.length || copied.some((parcel) => parcel.HQ || parcel.parcelType === 'source')) return;
+			const lookup = (id) => [...maps].map((map) => get.call(map, id)).find(Boolean);
+			clipboard = snapshot(copied, links, lookup);
+			$('copied').textContent = `${copied.length} parcel${copied.length === 1 ? '' : 's'} copied, paste here (Ctrl+V)`;
+		}, 0);
+	}
+
+	function snapshot(copied, links, lookup) {
+		const ids = new Set(copied.map((parcel) => parcel.id));
+		const order = (parcel) => {
+			const counts = new Map();
+			for (const group of [parcel.buildings, parcel.plannedBuildings]) {
+				for (const [building, count] of Object.entries(group ?? {})) if (count > 0) counts.set(building, (counts.get(building) ?? 0) + count);
+			}
+			return [...counts];
+		};
+		const outside = {};
+		for (const link of links) {
+			for (const end of [link.source, link.target]) {
+				if (ids.has(end) || end in outside) continue;
+				const other = lookup(end);
+				outside[end] = { name: other?.name ?? end, type: other?.parcelType ?? 'unknown' };
+			}
+		}
+		return {
+			mode: gameMode(),
+			parcels: copied.map((parcel) => ({
+				id: parcel.id, name: parcel.name, type: parcel.parcelType, slots: parcel.maxBuildings, links: parcel.maxConnections,
+				storage: parcel.maxResources, split: parcel.splitPolicy, buildings: order(parcel), ghost: Boolean(parcel.ghostMode),
+			})),
+			links: links.map((link) => ({ source: link.source, target: link.target, item: link.sourceHandle, lanes: link.data?.patchCableLanes })),
+			outside,
+		};
+	}
+	addEventListener('keydown', watchCopy, true);
 
 	function change(event) {
 		const input = event.target;
@@ -410,6 +454,11 @@
 	$('settings').onsubmit = (event) => event.preventDefault();
 	root.addEventListener('keydown', (event) => {
 		if (event.key === 'Escape') toggle(false);
+		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v' && !event.target.matches?.('input, select')) {
+			event.preventDefault();
+			look('analyze');
+			plan();
+		}
 		event.stopPropagation();
 	});
 	addEventListener('keydown', (event) => {
