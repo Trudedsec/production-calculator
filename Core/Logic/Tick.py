@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 EPS = 1e-9
@@ -28,7 +28,8 @@ class Made:
     output: float = 0.0
     wanted: float = 0.0
     coal_power: float = 0.0
-    used: float = 0.0
+    taken: float = 0.0
+    on_the_side: dict[str, float] = field(default_factory=dict)
 
 
 # CALC_MATH: How hard the coal plants work and how fast the factory runs on that power.
@@ -77,12 +78,14 @@ def make(
         stock[name] = after
         if place == 0:
             made.output = after - before
+        else:
+            made.on_the_side[name] = after - before
         if place == 0 or quirks:
             used = min(max((after - before) * work.speed / full, 0.0), work.speed)
             asked = min(max((min(before + full, work.storage) - before) * work.speed / full, 0.0), work.speed)
+    made.taken = running * used * share if quirks else running * used
     for name, qty in work.inputs:
-        stock[name] -= qty * running * used * share if quirks else qty * running * used
-    made.used = running * used
+        stock[name] -= qty * made.taken
     made.wanted = work.energy * running * asked
     return made
 
@@ -111,7 +114,7 @@ def _burn(work: Work, stock: dict[str, float], running: int, coal_share: float) 
         burned = qty * work.count * filled * coal_share
         if stock.get(name, 0.0) >= burned:
             stock[name] = stock.get(name, 0.0) - burned
-            made.used = work.count * filled * coal_share
+            made.taken = work.count * filled * coal_share
     return made
 
 

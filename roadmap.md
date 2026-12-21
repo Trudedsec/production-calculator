@@ -84,3 +84,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-20 | Notes rewritten in plain words, by game mechanic | cb1606e |
 | 2026-12-20 | Recipes: extracted resources are complexity 0 | f5996d1 |
 | 2026-12-20 | Recipes: extracted resources worked out from each mode's recipes | f63250f |
+| 2026-12-20 | CopySim waits for slow parcels, and counts what was really taken and made on the side | |

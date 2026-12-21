@@ -24,7 +24,7 @@ def test_power(demand, coal, free, expected):
 def test_makers_only_start_with_a_full_set():
     stock = {"iron_plates": 7.9}
     made = make(work(), stock, 1, 0)
-    assert (made.output, made.used, made.wanted) == (14, 7, 14)
+    assert (made.output, made.taken, made.wanted) == (14, 7, 14)
     assert stock == pytest.approx({"iron_plates": 0.9, "gears": 14})
 
 
@@ -35,6 +35,21 @@ def test_low_power_takes_inputs_twice():
     stock = {"iron_plates": 100.0}
     make(work(), stock, 0.5, 0, quirks=False)
     assert stock["iron_plates"] == 95
+
+
+@pytest.mark.parametrize("quirks", [True, False])
+@pytest.mark.parametrize("power_share", [1, 0.5])
+@pytest.mark.parametrize("bonus", [1, 1.32])
+def test_what_a_parcel_says_it_took_and_made_is_what_its_stock_shows(bonus, power_share, quirks):
+    refinery = work(
+        item="petroleum_barrel", inputs=(("oil_barrel", 10),), outputs=(("petroleum_barrel", 1), ("sulfur", 1)),
+        production=bonus, speed=bonus,
+    )
+    stock = {"oil_barrel": 250.0, "sulfur": 1.0}
+    made = make(refinery, stock, power_share, 0, quirks)
+    assert 250 - stock["oil_barrel"] == pytest.approx(10 * made.taken)
+    assert made.on_the_side == pytest.approx({"sulfur": stock["sulfur"] - 1})
+    assert made.output == pytest.approx(stock["petroleum_barrel"])
 
 
 def test_full_storage_stops_the_makers():

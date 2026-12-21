@@ -128,10 +128,10 @@ class ProdEng:
 
         stock = dict.fromkeys(arrives, 0.0)
         history: list[float] = []
-        used: list[float] = []
+        taken: list[float] = []
         for _ in range(ticks):
             made = make(work, stock, power, 0.0, quirks)
-            used.append(made.used)
+            taken.append(made.taken)
             history.append(made.output)
             stock[item] = stock.get(item, 0.0) - min(stock.get(item, 0.0), leaves)
             for name in option.byproducts:
@@ -143,8 +143,8 @@ class ProdEng:
 
         settled = ticks // 2
         output = sum(history[settled:]) / (ticks - settled)
-        crafts = sum(used[settled:]) / (ticks - settled)
-        inputs = {name: qty * crafts * (power if quirks else 1) for name, qty in work.inputs}
+        crafts = sum(taken[settled:]) / (ticks - settled)
+        inputs = {name: qty * crafts for name, qty in work.inputs}
 
         full = work.count * work.outputs[0][1] * work.production * power
         shares = {

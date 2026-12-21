@@ -273,6 +273,42 @@ def test_more_links_are_asked_for_only_while_the_source_has_ore_to_spare():
     assert len(changes) == 16 and CopySim(fixed, switch).Run().items["copper_plates"].sent_out == pytest.approx(512)
 
 
+# INFO: One rocket part maker, short of control units, next to a parcel of smelters that is steady from the start.
+def rockets(units):
+    smelters = sixteen("copperOre:scale-8", 1)
+    needs = {"fuelCell": 1, "lightDensityStructures": 1, "rocketControlUnit": units}
+    data = {
+        **smelters,
+        "parcels": [*smelters["parcels"], {"id": "r", "name": "Rocket", "type": "foundry", "slots": 64, "links": 5, "storage": 512,
+                                           "buildings": [["rocketPartAssembly", 1]]}],
+        "links": [*smelters["links"], {"source": "r", "target": "out", "item": "rocketParts"},
+                  *({"source": item, "target": "r", "item": item} for item in needs)],
+        "outside": {**smelters["outside"], **{item: {"name": item, "type": "node"} for item in needs}},
+    }
+    return CopySim(FactoryPlan(data), Selector(INFINITE), supply=needs)
+
+
+@pytest.mark.parametrize("units", [0.0015, 0.005, 0.1])
+def test_a_slow_parcel_is_waited_for_next_to_a_steady_one(units):
+    run = rockets(units).Run()
+    assert next(kind.made for kind in run.kinds if kind.item == "rocket_parts") == pytest.approx(units / 4, rel=0.005)
+
+
+def test_a_parcel_that_never_gets_an_input_isnt_waited_for():
+    run = rockets(0).Run()
+    assert run.ticks == 2000 and next(kind.made for kind in run.kinds if kind.item == "rocket_parts") == 0
+
+
+def test_low_power_counts_the_input_that_was_really_taken():
+    sim = CopySim(FactoryPlan({
+        "mode": "infinite",
+        "parcels": [{"id": "g", "name": "Gears", "type": "workshop", "slots": 16, "links": 3, "storage": 256, "buildings": [["gearPress", 8]]}],
+        "links": [{"source": "in", "target": "g", "item": "ironPlates"}, {"source": "g", "target": "out", "item": "gears"}],
+    }), Selector(INFINITE), energy=4)
+    plates = sim.Run().items["iron_plates"]
+    assert plates.used == pytest.approx(plates.taken_in, rel=0.01) and plates.used > 0
+
+
 def test_a_typed_supply_beats_the_rank_in_the_save():
     data = view(sixteen("copperOre:scale-7"), inputs={"supply": {"src": 1024}}).Data()
     ore = next(row for row in data["overview"]["inputs"] if row["item"] == "copper_ore")

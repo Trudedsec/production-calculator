@@ -241,12 +241,45 @@ class CopyRun:
     power_share: float = 1.0
 
 
+# CALC_MATH: One kind's rate; when it mostly waits, it's counted from the start of its first batch to the start of its last.
+@dataclass
+class Pace:
+    going: bool = False
+    total: float = 0.0
+    busy: int = 0
+    batches: int = 0
+    first: int = 0
+    last: int = 0
+    before_first: float = 0.0
+    before_last: float = 0.0
+
+    def Add(self, tick: int, output: float) -> None:
+        if output > 0:
+            if not self.going:
+                self.batches += 1
+                self.last, self.before_last = tick, self.total
+                if self.batches == 1:
+                    self.first, self.before_first = tick, self.total
+            self.busy += 1
+            self.total += output
+        self.going = output > 0
+
+    def waits(self, window: int) -> bool:
+        return 0 < self.busy < window / 2
+
+    def rate(self, window: int) -> float:
+        if self.waits(window) and self.batches > 2:
+            return (self.before_last - self.before_first) / (self.last - self.first)
+        return self.total / window
+
+
 # INFO: Runs a copy tick by tick as built; outside ends give their known rate and take everything sent to them.
 class CopySim:
     LOOK = 7
     SHORTEST = 1000
     LONGEST = 32000
     SAME = 0.002
+    BATCHES = 3
 
     def __init__(
         self, plan: FactoryPlan, switch: Selector, quirks: bool = True, open_links: bool = False,
@@ -287,6 +320,7 @@ class CopySim:
             raise InvalidInput(f"This copy can't be run: {error}") from error
 
         self.tick = 0
+        self.made: dict[tuple[str, int], Pace] = {}
         self._start_counting()
 
     def _kinds(self, parcel: PlannedParcel) -> list[tuple[str, Work]]:
@@ -393,15 +427,15 @@ class CopySim:
         demand = coal = 0.0
         for name, works in self.works.items():
             for place, (work, made) in enumerate(zip(works, run_parcel(works, stocks[name], share, coal_share, self.quirks))):
-                self.made[name, place] += made.output
+                self.made[name, place].Add(self.tick, made.output)
                 self.wanted += made.wanted
                 self.coal_power += made.coal_power
                 demand += made.wanted
                 coal += made.coal_power
                 for item, qty in work.inputs:
-                    self.used[item] += qty * made.used
-                for item, value in work.outputs[1:]:
-                    self.byproducts[item] += value * made.used * work.production
+                    self.used[item] += qty * made.taken
+                for item, amount in made.on_the_side.items():
+                    self.byproducts[item] += amount
         self.demand = (demand + self.beacon_energy) * self.switch.energy_multiplier
         self.last_coal = coal
         self.shares += share
@@ -431,25 +465,44 @@ class CopySim:
             self._start_counting()
             self._advance(ticks - ticks // 2)
             return self._result(ticks - ticks // 2)
-        length, before = self.SHORTEST, None
+        length = self.SHORTEST
+        before: dict[tuple[str, int], float] | None = None
         while True:
             last = length >= self.LONGEST
             window = length // 4 if last else length // 2
             self._advance(length - window - self.tick)
             self._start_counting()
             self._advance(window)
-            now = sum(self.made.values()) / window
-            if last or (before is not None and abs(now - before) <= self.SAME * max(now, before)):
+            now = {kind: pace.rate(window) for kind, pace in self.made.items()}
+            if last or (before is not None and self._settled(now, before, window)):
                 return self._result(window)
             before = now
             length *= 2
+
+    # EFFICIENCY_TUNING: Stops once every kind makes the same in two windows, and none is on its first few batches or still filling up.
+    def _settled(self, now: Mapping[tuple[str, int], float], before: Mapping[tuple[str, int], float], window: int) -> bool:
+        if any(abs(rate - before[kind]) > self.SAME * max(rate, before[kind]) for kind, rate in now.items()):
+            return False
+        return not any(
+            pace.waits(window) and pace.batches < self.BATCHES or not pace.busy and self._filling(*kind)
+            for kind, pace in self.made.items()
+        )
+
+    def _filling(self, name: str, place: int) -> bool:
+        stock, held = self.stocks[name], self.held[name]
+        short = [item for item, qty in self.works[name][place].inputs if stock.get(item, 0.0) < qty]
+        return bool(short) and all(stock.get(item, 0.0) > held.get(item, 0.0) + EPS for item in short)
 
     def _advance(self, ticks: int) -> None:
         for _ in range(ticks):
             self.Tick()
 
     def _start_counting(self) -> None:
-        self.made: defaultdict[tuple[str, int], float] = defaultdict(float)
+        self.made = {
+            (name, place): Pace(going=(name, place) in self.made and self.made[name, place].going)
+            for name, works in self.works.items() for place in range(len(works))
+        }
+        self.held = {name: dict(self.stocks[name]) for name in self.works}
         self.used: defaultdict[str, float] = defaultdict(float)
         self.byproducts: defaultdict[str, float] = defaultdict(float)
         self.wanted = self.coal_power = self.shares = 0.0
@@ -482,7 +535,7 @@ class CopySim:
                 item, value = work.outputs[0]
                 full = work.count * value * work.production
                 kind = KindRun(
-                    name, building, item, work.count, self.made[name, place] / window, full,
+                    name, building, item, work.count, self.made[name, place].rate(window), full,
                     {short: lost / looks for short, lost in self.short[name, place].items()},
                     self.blocked[name, place] / looks,
                 )
