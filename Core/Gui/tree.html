@@ -1,23 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Factory tree</title>
-<script>document.documentElement.dataset.theme ||= matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
+<!--SHARED-->
 <style>
-:root {
-  --ground: #eef1f3; --panel: #ffffff; --raised: #f5f7f8; --ink: #17212a; --soft: #566572; --line: #d3dbe0;
-  --accent: #b45309; --accent-soft: #fdf0dd; --meter: #3b7ea1; --track: #dde5ea; --good: #23734a; --bad: #b3261e; --warn: #c27c0e;
-  color-scheme: light;
-}
-:root[data-theme=dark] {
-  --ground: #12181d; --panel: #1a2229; --raised: #212b33; --ink: #e6ecf0; --soft: #9aabb8; --line: #303d47;
-  --accent: #f0a53a; --accent-soft: #33291a; --meter: #6bb0d3; --track: #2c3841; --good: #6cc597; --bad: #f2938c; --warn: #e8a33d;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
 main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
 h1, .big, th { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
 h1 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 28px; font-weight: 600; text-wrap: balance; }
@@ -45,7 +31,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .link:hover { text-decoration: underline; }
 .bar .done { margin-left: auto; color: var(--soft); font-variant-numeric: tabular-nums; }
 
-.sheet { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 table { border-collapse: collapse; width: 100%; }
 .main { min-width: 640px; }
 .main.items { min-width: 940px; }
@@ -57,7 +42,6 @@ th, td { padding: 0 12px; }
 .row { cursor: pointer; }
 .row:hover, .row.open { background: var(--raised); }
 .row.built .name, .row.built .num { opacity: .5; }
-.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .of, .soft { color: var(--soft); font-weight: 400; }
 .tick { width: 40px; text-align: center; }
 .tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); vertical-align: middle; cursor: pointer; }
@@ -184,17 +168,9 @@ button.box:hover { border-color: var(--accent); }
 const DATA = /*DATA*/null;
 const START_DEPTH = 2;
 const state = { plan: 0, view: "tree", sort: "needed", up: false, folds: new Map(), open: new Set(), focus: null, expanded: new Set(), zoom: null, zoomed: 1 };
-const $ = id => document.getElementById(id);
-const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const name = item => item === "out" ? "Leaves the factory" : DATA.names[item] || item;
-const fmt = (value, digits) => {
-  digits ??= value >= 1000 ? 0 : value >= 10 ? 1 : 2;
-  return value.toLocaleString("en-US", { maximumFractionDigits: digits });
-};
 const percent = value => value >= .995 || value === 0 ? `${Math.round(value * 100)}%` : value < .01 ? "<1%" : `${Math.round(value * 100)}%`;
-const icon = item => DATA.icons[item]
-  ? `<img class="icon" src="${DATA.icons[item]}" alt="">`
-  : `<span class="icon letter" aria-hidden="true">${esc(name(item)[0])}</span>`;
+const icon = image;
 const ARROW = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l5 4-5 4z"/></svg>';
 const plan = () => DATA.plans[state.plan];
 

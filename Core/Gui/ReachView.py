@@ -1,14 +1,10 @@
 from __future__ import annotations
 
-import json
 from dataclasses import asdict
 
-from Core.Data import shown_name
-from Core.Gui.TreeView import PAGE, TreeView
+from Core.Gui.Page import fill, icons, shown_names
 from Core.Logic.RecipeBreakDown import BreakdownEngine
 from Core.Logic.Selector import Selector
-
-REACH_PAGE = PAGE.with_name("reach.html")
 
 
 # INFO: Builds the "I have" page: everything an item rate can feed, or whether it makes enough of one product.
@@ -39,14 +35,13 @@ class ReachView:
             items = {self.item, *supported, *(name for row in rows for name in row["also"])}
         return {
             "mode": self.switch.mode.name,
-            "names": {item: shown_name(item) for item in sorted(items)},
-            "icons": TreeView._icons(items),
+            "names": shown_names(items),
+            "icons": icons(items),
             **body,
         }
 
     def Page(self) -> str:
-        data = json.dumps(self.Data(), separators=(",", ":")).replace("<", "\\u003c")
-        return REACH_PAGE.read_text(encoding="utf-8").replace("/*DATA*/null", data)
+        return fill("reach.html", self.Data())
 
     def _locked(self, product: str) -> str:
         return next(iter(self.switch.missing(product).values()), "")

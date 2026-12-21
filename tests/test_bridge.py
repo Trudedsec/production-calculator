@@ -7,6 +7,7 @@ import pytest
 from Core.Data import GAME_FOLDERS, RESEARCH, research_names
 from Core.errors import InvalidInput, RecipeNotFound
 from Core.Gui.Bridge import BACKUP, INSTALLED, TAG, Bridge, install, remove
+from Core.Gui.Page import fill
 
 PAGE = "<html><body>\n\t\t<div>game</div>\n\t</body>\n</html>\n"
 
@@ -77,6 +78,15 @@ def test_steams_launch_option_starts_the_game_with_the_calculator(monkeypatch, g
     mod.main()
     assert TAG in (game / "index.html").read_text(encoding="utf-8")
     assert started[-1] == ["C:/Games/Incremental Factory.exe", "-flag"] and 1 in started
+
+
+@pytest.mark.parametrize("page", ["tree.html", "reach.html", "analyze.html"])
+def test_every_page_gets_the_shared_part_and_its_data(page):
+    text = fill(page, {"names": {"a": "</script>"}})
+    assert text.count("--ground: #eef1f3") == 1 and "const esc" in text
+    assert "<!--SHARED-->" not in text and "/*DATA*/" not in text and '"</script>"' not in text
+    packed = Path("calculator.spec").read_text(encoding="utf-8")
+    assert f"Core/Gui/{page}" in packed and "Core/Gui/shared.html" in packed
 
 
 def test_the_game_is_looked_for_in_every_steam_library():

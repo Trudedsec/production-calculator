@@ -1,22 +1,19 @@
 from __future__ import annotations
 
-import base64
-import json
 import re
 from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 
 from Core.Data import (
-    EXTENDER, EXTENDER_SLOTS, POWER, POWER_SOURCES, BeaconInfo, building_names, find_icon, maker_name, shown_name,
+    EXTENDER, EXTENDER_SLOTS, POWER, POWER_SOURCES, BeaconInfo, building_names, maker_name,
 )
 from Core.errors import TEMP, InvalidInput
+from Core.Gui.Page import fill, icons, shown_names
 from Core.Logic.BuildCost import BuildCost
 from Core.Logic.Factory import Blueprint, Factory
 from Core.Logic.Tick import UNLIMITED
 from Core.Logic.Tree import FactoryTree
-
-PAGE = Path(__file__).with_name("tree.html")
 
 
 # INFO: Turns the plans into one web page you can click through.
@@ -38,15 +35,14 @@ class TreeView:
             "product": self.product,
             "rate": self.rate,
             "mode": self.mode,
-            "names": {item: shown_name(item) for item in sorted(items | set(self.chain))},
-            "icons": self._icons(items),
+            "names": shown_names(items | set(self.chain)),
+            "icons": icons(items),
             "same": self.same,
             "plans": [self._plan(goal, tree) | {"build": self._build(self.costs[goal])} for goal, tree in self.trees.items()],
         }
 
     def Page(self) -> str:
-        data = json.dumps(self.Data(), separators=(",", ":")).replace("<", "\\u003c")
-        return PAGE.read_text(encoding="utf-8").replace("/*DATA*/null", data)
+        return fill("tree.html", self.Data())
 
     def Save(self, path: Path | str | None = None) -> Path:
         if path is None:
@@ -55,14 +51,6 @@ class TreeView:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(self.Page(), encoding="utf-8")
         return path
-
-    @staticmethod
-    def _icons(items: set[str]) -> dict[str, str]:
-        found = {item: find_icon(item) for item in sorted(items)}
-        return {
-            item: "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
-            for item, path in found.items() if path is not None
-        }
 
     @staticmethod
     def _build(cost: BuildCost) -> dict:

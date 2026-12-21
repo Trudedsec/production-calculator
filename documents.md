@@ -116,6 +116,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 
 | File | Key players |
 |---|---|
+| `Page.py` + `shared.html` | `fill` puts a page's data in it, with the colours and helpers every page shares |
 | `TreeView.py` + `tree.html` | The plan page. Works in a browser on its own and inside the game. Follows a light or dark `data-theme`. |
 | `Bridge.py` | `install` / `remove` (patch and unpatch the game), `Bridge` (the local server the game talks to), `serve` |
 | `mod.js` | The in-game panel. Copied into the game as `mods/production-calculator.js`. |

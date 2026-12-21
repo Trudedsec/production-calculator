@@ -1,23 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your copy</title>
-<script>document.documentElement.dataset.theme ||= matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
+<!--SHARED-->
 <style>
-:root {
-  --ground: #eef1f3; --panel: #ffffff; --raised: #f5f7f8; --ink: #17212a; --soft: #566572; --line: #d3dbe0;
-  --accent: #b45309; --good: #23734a; --bad: #b3261e;
-  color-scheme: light;
-}
-:root[data-theme=dark] {
-  --ground: #12181d; --panel: #1a2229; --raised: #212b33; --ink: #e6ecf0; --soft: #9aabb8; --line: #303d47;
-  --accent: #f0a53a; --good: #6cc597; --bad: #f2938c;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
 main { max-width: 1320px; margin: 0 auto; padding: 20px 20px 64px; }
 h1, h2, th, .tabs button { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
 h1 { margin: 0; font-size: 26px; font-weight: 600; }
@@ -40,12 +26,10 @@ p { margin: 6px 0; }
 .status { min-height: 22px; font-size: 13px; color: var(--soft); }
 .status.bad { color: var(--bad); }
 
-.sheet { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 table { border-collapse: collapse; width: 100%; }
 th { font-size: 13px; font-weight: 600; color: var(--soft); text-align: left; white-space: nowrap; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); }
 td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 tbody tr:last-child td { border-bottom: 0; }
-.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .big { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 10px; }
@@ -107,12 +91,11 @@ let DATA = /*DATA*/null;
 const COPY = DATA.copy, SERVER = DATA.server, ASK = DATA.ask;
 let inputs = DATA.inputs, tab = "overview", waiting = null;
 
-const esc = text => String(text ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const name = item => DATA.names[item] || item || "?";
 let pictures = {};
 const icon = item => item in pictures
   ? `<span class="icon pic p${pictures[item]}" aria-hidden="true"></span>`
-  : `<span class="icon letter" aria-hidden="true">${esc(name(item)[0])}</span>`;
+  : letter(item);
 
 // EFFICIENCY_TUNING: Each icon image is written once and reused, which keeps the page small.
 function paint() {

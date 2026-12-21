@@ -3,6 +3,7 @@ a = Analysis(
     ["mod.py"],
     datas=[
         ("Core/Gui/mod.js", "Core/Gui"),
+        ("Core/Gui/shared.html", "Core/Gui"),
         ("Core/Gui/tree.html", "Core/Gui"),
         ("Core/Gui/reach.html", "Core/Gui"),
         ("Core/Gui/analyze.html", "Core/Gui"),

@@ -1,19 +1,16 @@
 from __future__ import annotations
 
-import json
 from collections import defaultdict
 from collections.abc import Mapping
 
-from Core.Data import DRAWING, NO_BUILDINGS, ROUND_SHAPES, game_buildings, item_names, shown_name
+from Core.Data import DRAWING, NO_BUILDINGS, ROUND_SHAPES, game_buildings, item_names
 from Core.errors import CalcError, require_number
-from Core.Gui.TreeView import PAGE, TreeView
+from Core.Gui.Page import fill, icons, shown_names
 from Core.Logic.Analyzer import CopyRun, CopySim, FactoryPlan, LinkShort, edit, improve
 from Core.Logic.Factory import Factory
 from Core.Logic.Optimizer import GOALS
 from Core.Logic.Selector import Selector
 from Core.Logic.Tick import UNLIMITED
-
-ANALYZE_PAGE = PAGE.with_name("analyze.html")
 
 
 # INFO: The analyzer page: for each parcel in a copy, what it makes now, what to change, and what it makes after.
@@ -57,8 +54,8 @@ class AnalyzeView:
             "rebuild": self._rebuild(overview), "map": self._map(),
         }
         known = {item for item in self.items if item}
-        data["names"] = {item: shown_name(item) for item in sorted(known)}
-        data["icons"] = TreeView._icons(known)
+        data["names"] = shown_names(known)
+        data["icons"] = icons(known)
         return data
 
     def _overview(self) -> dict:
@@ -334,9 +331,7 @@ class AnalyzeView:
         return {"boxes": boxes, "links": lines}
 
     def Page(self, copy: Mapping, server: str, ask: str) -> str:
-        data = {**self.Data(), "copy": copy, "server": server, "ask": ask}
-        text = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
-        return ANALYZE_PAGE.read_text(encoding="utf-8").replace("/*DATA*/null", text)
+        return fill("analyze.html", {**self.Data(), "copy": copy, "server": server, "ask": ask})
 
 
 def _natural(name: str) -> tuple:
