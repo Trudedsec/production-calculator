@@ -91,7 +91,7 @@ class FactorySim(Engine[FactoryRun]):
         self.demands: list[float] = []
         self.shares: list[float] = []
         self.before = 0.0
-        super().__init__(works, storage, wires, {layout.exit, *layout.supply}, layout.switch.energy_multiplier, quirks)
+        super().__init__(works, storage, wires, layout.switch.energy_multiplier, quirks)
 
     def _free_power(self) -> float:
         return self.free
@@ -198,6 +198,7 @@ class FactorySim(Engine[FactoryRun]):
 
         found: list[str] = []
         trail = [self.layout.plan.product]
+        seen = set(trail)
         for item in trail:
             waits = self.waits[item]
             if steps[item].uptime >= self.BUSY or not waits:
@@ -209,7 +210,8 @@ class FactorySim(Engine[FactoryRun]):
                 if name in empty or (name not in supply and name not in steps):
                     found.append(name)
                 elif name in steps and (steps[name].uptime >= self.BUSY or self._waiting(steps[name])):
-                    if name not in trail:
+                    if name not in seen:
+                        seen.add(name)
                         trail.append(name)
                 else:
                     found.append(item)

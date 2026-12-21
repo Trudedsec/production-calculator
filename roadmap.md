@@ -90,3 +90,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-21 | A parcel's links looked up, relaned and cut in one place | |
 | 2026-12-21 | Source rates, link limits and cable lanes each kept in one place | |
 | 2026-12-21 | The three pages share their colours and helpers in one file | |
+| 2026-12-21 | Faster ticks: links repeat an unchanged move, only overdrawn stock is reset | |

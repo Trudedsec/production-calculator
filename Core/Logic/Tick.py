@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cached_property
 
 
@@ -34,13 +34,14 @@ class Work:
         return {item: self.count * value * self.production for item, value in self.outputs}
 
 
-@dataclass
+@dataclass(slots=True)
 class Made:
     output: float = 0.0
     wanted: float = 0.0
     coal_power: float = 0.0
     taken: float = 0.0
-    on_the_side: dict[str, float] = field(default_factory=dict)
+    on_the_side: tuple[tuple[str, float], ...] = ()
+    overdrawn: bool = False
 
 
 # CALC_MATH: How hard the coal plants work and how fast the factory runs on that power.
@@ -90,13 +91,16 @@ def make(
         if place == 0:
             made.output = after - before
         else:
-            made.on_the_side[name] = after - before
+            made.on_the_side += ((name, after - before),)
         if place == 0 or quirks:
             used = min(max((after - before) * work.speed / full, 0.0), work.speed)
             asked = min(max((min(before + full, work.storage) - before) * work.speed / full, 0.0), work.speed)
     made.taken = running * used * share if quirks else running * used
     for name, qty in work.inputs:
-        stock[name] -= qty * made.taken
+        left = stock[name] - qty * made.taken
+        stock[name] = left
+        if left < 0:
+            made.overdrawn = True
     made.wanted = work.energy * running * asked
     return made
 
@@ -136,6 +140,8 @@ def share(total: float, wants: Sequence[float]) -> list[float]:
         if wants[0] > EPS and total > EPS:
             given[0] = min(total, wants[0])
         return given
+    if sum(wants) <= total:
+        return [want if want > EPS else 0.0 for want in wants]
     active = [i for i, want in enumerate(wants) if want > EPS]
     left = max(total, 0.0)
     while active and left > EPS:
@@ -161,7 +167,7 @@ class Wire:
     limit: float
 
 
-# INFO: Moves one kind of item over all of its links every tick.
+# INFO: Moves one kind of item over all of its links every tick, or repeats the last move when no stock it reads has changed.
 class Network:
     def __init__(self, item: str, wires: Iterable[Wire], storage: Mapping[str, float]):
         self.item = item
@@ -178,6 +184,10 @@ class Network:
         self.givers = [(name, links) for name, links in self.out_of.items() if name in storage]
         self.nodes = [(name, self.into.get(name, []), self.out_of.get(name, [])) for name in self._node_order()]
         self.carried = [0.0] * len(self.wires)
+        self.ends = [name for name, _ in self.givers] + [name for name, _, _ in self.takers]
+        self.before: list[float] = []
+        self.moved: list[float] = []
+        self.left: list[tuple[str, float]] = []
 
     def _node_order(self) -> list[str]:
         feeds: dict[str, list[str]] = {}
@@ -201,7 +211,14 @@ class Network:
 
     def move(self, stocks: Mapping[str, dict[str, float]]) -> list[float]:
         item, reach = self.item, self.reach
-        held = {name: stocks[name].get(item, 0.0) for name, _ in self.givers}
+        now = [stocks[name].get(item, 0.0) for name in self.ends]
+        if now == self.before:
+            for name, amount in self.left:
+                stocks[name][item] = amount
+            self.carried = [total + amount for total, amount in zip(self.carried, self.moved)]
+            return self.moved
+        self.before, self.left = now, []
+        held = dict(zip(self.ends, now[:len(self.givers)]))
         booked = [0.0] * len(reach)
         moved = [0.0] * len(reach)
 
@@ -221,15 +238,20 @@ class Network:
             if held[name] > EPS:
                 sent = self._send(held[name], links, booked, moved, arrived)
                 if sent > 0:
-                    stocks[name][item] = max(0.0, held[name] - sent)
+                    self._leave(stocks, name, max(0.0, held[name] - sent))
         for name, _, onward in self.nodes:
             if arrived.get(name, 0.0) > EPS:
                 self._send(arrived[name], onward, booked, moved, arrived)
 
-        for name, _, _ in self.takers:
+        for name, storage, _ in self.takers:
             if name in arrived:
-                stocks[name][item] = stocks[name].get(item, 0.0) + arrived[name]
+                self._leave(stocks, name, min(stocks[name].get(item, 0.0) + arrived[name], storage))
+        self.moved = moved
         return moved
+
+    def _leave(self, stocks: Mapping[str, dict[str, float]], name: str, amount: float) -> None:
+        stocks[name][self.item] = amount
+        self.left.append((name, amount))
 
     def _book(self, total: float, links: list[int], held: dict[str, float], booked: list[float]) -> None:
         wants = []

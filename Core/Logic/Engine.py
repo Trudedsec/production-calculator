@@ -23,10 +23,9 @@ class Engine[Result]:
 
     def __init__(
         self, works: Mapping[str, Sequence[Work]], storage: Mapping[str, float], wires: Mapping[str, Iterable[Wire]],
-        outside: Iterable[str], multiplier: float, quirks: bool = True, beacon_energy: float = 0.0,
+        multiplier: float, quirks: bool = True, beacon_energy: float = 0.0,
     ):
         self.works, self.storage, self.multiplier, self.quirks = works, storage, multiplier, quirks
-        self.outside = set(outside)
         self.beacon_energy = beacon_energy
         self.stocks: dict[str, dict[str, float]] = {name: {} for name in storage}
         self.networks = {item: Network(item, links, storage) for item, links in wires.items()}
@@ -39,12 +38,15 @@ class Engine[Result]:
         stocks = self.stocks
         coal_share, self.power_share = self._power()
         demand, coal_power = self.beacon_energy * self.multiplier, 0.0
+        overdrawn = set()
         for name, works in self.works.items():
             for place, (work, made) in enumerate(
                 zip(works, run_parcel(works, stocks[name], self.power_share, coal_share, self.quirks))
             ):
                 demand += (made.wanted + work.beacon_energy) * self.multiplier
                 coal_power += made.coal_power
+                if made.overdrawn:
+                    overdrawn.add(name)
                 self._count(name, place, work, made)
         self.demand, self.coal_power = demand, coal_power
 
@@ -52,11 +54,11 @@ class Engine[Result]:
         for network in self.networks.values():
             network.move(stocks)
         out = self._take_out()
-        for name, stock in stocks.items():
-            if name not in self.outside:
-                limit = self.storage[name]
-                for item, amount in stock.items():
-                    stock[item] = min(max(amount, 0.0), limit)
+        # SPECIAL_CASE: Speed beacons can take more than there is; the game sets that stock back to 0 after items move.
+        for name in overdrawn:
+            for item, amount in stocks[name].items():
+                if amount < 0:
+                    stocks[name][item] = 0.0
 
         self.tick += 1
         self._after_tick(out)

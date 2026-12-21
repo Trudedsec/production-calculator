@@ -49,7 +49,7 @@ def test_what_a_parcel_says_it_took_and_made_is_what_its_stock_shows(bonus, powe
     stock = {"oil_barrel": 250.0, "sulfur": 1.0}
     made = make(refinery, stock, power_share, 0, quirks)
     assert 250 - stock["oil_barrel"] == pytest.approx(10 * made.taken)
-    assert made.on_the_side == pytest.approx({"sulfur": stock["sulfur"] - 1})
+    assert dict(made.on_the_side) == pytest.approx({"sulfur": stock["sulfur"] - 1})
     assert made.output == pytest.approx(stock["petroleum_barrel"])
 
 
@@ -118,6 +118,15 @@ def test_share_is_even_but_never_more_than_wanted():
 
 def network(*wires, **storage):
     return Network("gears", [Wire(source, target, "gears", limit) for source, target, limit in wires], storage)
+
+
+def test_a_move_is_repeated_only_while_the_stocks_it_reads_are_the_same():
+    line = network(("a", "n", 9), ("n", "b", 9), a=100, b=100)
+    for had, left in ((9, 0), (9, 0), (4, 0), (9, 0)):
+        stocks = {"a": {"gears": had}, "b": {}}
+        line.move(stocks)
+        assert (stocks["a"]["gears"], stocks["b"]["gears"]) == (left, had)
+    assert line.carried == [31, 31]
 
 
 def test_nodes_pass_everything_on_in_the_same_tick():

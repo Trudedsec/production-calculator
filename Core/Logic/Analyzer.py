@@ -347,7 +347,7 @@ class CopySim(Engine[CopyRun]):
         self.before: dict[tuple[str, int], float] | None = None
         try:
             super().__init__(
-                works, storage, {item: [wire for _, wire in pairs] for item, pairs in self.wires.items()}, self.ends,
+                works, storage, {item: [wire for _, wire in pairs] for item, pairs in self.wires.items()},
                 switch.energy_multiplier, quirks, self.beacon_energy,
             )
         except ValueError as error:
@@ -455,7 +455,7 @@ class CopySim(Engine[CopyRun]):
         self.coal_made += made.coal_power
         for item, qty in work.inputs:
             self.used[item] += qty * made.taken
-        for item, amount in made.on_the_side.items():
+        for item, amount in made.on_the_side:
             self.byproducts[item] += amount
 
     # RESOURCE_LIMIT: A Source adds its rate each tick and banks what isn't taken, up to its storage.
