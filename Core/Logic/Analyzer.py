@@ -7,8 +7,7 @@ from copy import copy
 from dataclasses import dataclass, replace
 
 from Core.Data import (
-    COAL_PLANT, EXTENDER, EXTENDER_SLOTS, NODE_ROUTE, SOLAR_ARRAY, UNLIMITED_ROUTE, BeaconInfo,
-    game_buildings, item_names, route, source_rate,
+    COAL_PLANT, EXTENDER, EXTENDER_SLOTS, SOLAR_ARRAY, BeaconInfo, game_buildings, item_names, source_rate,
 )
 from Core.errors import InvalidInput, require_number, require_whole
 from Core.Logic.Engine import Engine
@@ -388,21 +387,17 @@ class CopySim(Engine[CopyRun]):
     # INFO: Fewest patch cable lanes the research allows that carry enough, and what one link carries with them.
     def Lanes(self, short: LinkShort) -> tuple[int, float] | None:
         cables = self.switch.mode.patch_cables
-        tier = min(self.switch.tiers["patch_cable"], len(cables) - 1) if self.switch.will("patch_cable") else 0
-        for lanes in range(2, tier + 2):
+        for lanes in range(2, self.switch.lanes + 1):
             if short.each * cables[lanes - 1] * short.links >= short.need - EPS:
                 return lanes, short.each * cables[lanes - 1]
         return None
 
     # RESOURCE_LIMIT: Link capacity comes from the two parcel types it joins, times the patch cable lanes.
     def _limit(self, source: str, target: str, lanes: int) -> float:
-        how = route(source, target)
-        if how == UNLIMITED_ROUTE or self.open_links:
+        if self.open_links:
             return UNLIMITED
-        limits, cables = self.switch.limits, self.switch.mode.patch_cables
-        tier = self.switch.tiers["patch_cable"] if self.switch.will("patch_cable") else 0
-        boost = cables[lanes - 1] if 1 < lanes <= len(cables) and lanes - 1 <= tier else 1
-        return limits.edge_throughput * (limits.node_multiplier if how == NODE_ROUTE else 1) * boost
+        boost = self.switch.mode.patch_cables[lanes - 1] if 1 < lanes <= self.switch.lanes else 1
+        return min(replace(self.switch.limits, patch_cable=boost).link_limit(source, target), UNLIMITED)
 
     def Port(self, parcel: str, way: str, item: str) -> list[tuple[PlannedLink, Wire]]:
         return [(link, wire) for link, wire in self.wires.get(item, ()) if link.end(way) == parcel]

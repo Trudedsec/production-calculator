@@ -3,13 +3,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from Core.Data import NODE as NODE_PARCEL
+from Core.Data import NODE as NODE_PARCEL, NODE_ROUTE, UNLIMITED_ROUTE, route
 from Core.errors import ConfigError, LinkError, require_number
 
 NODE = "node"
 SOURCE = "source"
-HUB_OUTPUT = "hub_output"
-HUB_INPUT = "hub_input"
+HUB_OUTPUT = "connectorOutput"
+HUB_INPUT = "connectorInput"
 WAREHOUSE = "warehouse"
 
 MAX_CONNECTIONS = NODE_PARCEL.connections
@@ -39,11 +39,10 @@ class NodeLimits:
         return self.edge_throughput * self.patch_cable
 
     def link_limit(self, source_type: str, target_type: str) -> float:
-        if source_type in (SOURCE, HUB_OUTPUT) or target_type == HUB_INPUT:
+        how = route(source_type, target_type)
+        if how == UNLIMITED_ROUTE:
             return math.inf
-        if source_type == NODE:
-            return math.inf if target_type in (NODE, WAREHOUSE) else self.output_limit
-        return self.parcel_limit
+        return self.output_limit if how == NODE_ROUTE else self.parcel_limit
 
 
 @dataclass(frozen=True)

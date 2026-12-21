@@ -82,6 +82,7 @@ class Selector:
         }
         self.beacon_energy = BeaconInfo.energy(self.beacon_tier) if self.beacon_tier else 0
         self.energy_multiplier = energy_share(self.tiers["energy_efficiency"])
+        self.lanes = min(self.tiers["patch_cable"] + 1, len(self.mode.patch_cables)) if self.will("patch_cable") else 1
         self.limits = self._limits()
         self.ports = HUB_PORTS[self.tiers["hub_ports"]] if self.mode.name == EMPIRE else None
 
@@ -199,7 +200,7 @@ class Selector:
         return power
 
     def _limits(self) -> NodeLimits:
-        patch = self.mode.patch_cables[self.tiers["patch_cable"]] if self.will("patch_cable") else 1
+        patch = self.mode.patch_cables[self.lanes - 1]
         if self.mode.link is not None and self.mode.node_multiplier is not None:
             return NodeLimits(self.mode.link, self.mode.node_multiplier, patch_cable=patch)
         return NodeLimits.from_tech(TechUpgrades(

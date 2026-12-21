@@ -34,7 +34,7 @@ def test_from_tech_needs_both_tiers():
 
 @pytest.mark.parametrize("source, target, limit", [
     ("node", "node", math.inf), ("node", "production", 64), ("production", "node", 32), ("production", "production", 32),
-    ("hub_output", "production", math.inf), ("production", "hub_input", math.inf),
+    ("connectorOutput", "production", math.inf), ("production", "connectorInput", math.inf),
     ("source", "node", math.inf), ("node", "warehouse", math.inf),
 ])
 def test_link_limits(source, target, limit):

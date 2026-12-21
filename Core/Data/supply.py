@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from Core.Data.modes import EMPIRE, INFINITE
+from Core.Data.sources import SOURCE_TOP_RANK, rank_rate
 
 SUPPLY_STORAGE = 1250
 
@@ -14,7 +15,6 @@ class SupplyLevel:
     research: Optional[str] = None
 
 
-SOURCE_RANKS = 17
 SOURCE_PRICES = (30, 120, 600)
 SOURCE_PAID_IN = {
     'stone': 'bricks',
@@ -39,13 +39,13 @@ LAST_RANK_RESEARCH = {
 
 
 def _source(item: str) -> List[SupplyLevel]:
-    levels = [SupplyLevel(0, 4)]
-    for rank in range(1, SOURCE_RANKS + 1):
+    levels = [SupplyLevel(0, rank_rate(0))]
+    for rank in range(1, SOURCE_TOP_RANK + 1):
         price = SOURCE_PRICES[rank - 1] if rank <= 3 else SOURCE_PRICES[2] * 2 ** (rank - 3)
         if rank == 1:
             price = FIRST_PRICE.get(item, price)
-        research = LAST_RANK_RESEARCH.get(item) if rank == SOURCE_RANKS else None
-        levels.append(SupplyLevel(rank, 4 * 2 ** rank, {SOURCE_PAID_IN[item]: price}, research))
+        research = LAST_RANK_RESEARCH.get(item) if rank == SOURCE_TOP_RANK else None
+        levels.append(SupplyLevel(rank, rank_rate(rank), {SOURCE_PAID_IN[item]: price}, research))
     return levels
 
 

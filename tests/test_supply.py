@@ -1,5 +1,6 @@
 import pytest
 
+from Core.Data import INFINITE, SUPPLY, source_rate
 from Core.errors import ConfigError, InvalidInput, NoUsableOption
 from Core.Logic.Selector import Selector
 from Core.Logic.SupEng import SupEng
@@ -15,6 +16,13 @@ def test_a_source_has_to_do_it_alone():
     assert best.cost == {"bricks": 30 + 120 + 600 + 1200 + 2400}
     with pytest.raises(NoUsableOption, match="stops at 32"):
         engine("infinite", tiers={"supply": 3}).Best("iron_ore", 33)
+
+
+def test_a_source_level_and_its_rank_in_a_save_give_the_same():
+    levels = SUPPLY[INFINITE]["copper_ore"]
+    assert [level.rate for level in levels] == [
+        source_rate("copperOre:wake"), *(source_rate(f"copperOre:scale-{rank}") for rank in range(1, len(levels)))
+    ]
 
 
 def test_hubs_can_share_the_work():

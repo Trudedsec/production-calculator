@@ -52,7 +52,7 @@ class AnalyzeView:
     def Data(self) -> dict:
         overview = self._overview()
         data = {
-            "mode": self.plan.mode, "save": self.plan.save, "inputs": self.inputs, "lanes": self._most_lanes(),
+            "mode": self.plan.mode, "save": self.plan.save, "inputs": self.inputs, "lanes": self.switch.lanes,
             "overview": overview, "functions": self._functions(), "nodes": self._nodes(),
             "rebuild": self._rebuild(overview), "map": self._map(),
         }
@@ -60,10 +60,6 @@ class AnalyzeView:
         data["names"] = {item: shown_name(item) for item in sorted(known)}
         data["icons"] = TreeView._icons(known)
         return data
-
-    def _most_lanes(self) -> int:
-        cables = self.switch.mode.patch_cables
-        return min(self.switch.tiers["patch_cable"], len(cables) - 1) + 1 if self.switch.will("patch_cable") else 1
 
     def _overview(self) -> dict:
         now, after = self.now.items, self.after.items

@@ -54,6 +54,7 @@ def test_patch_cables():
     limits = [Selector("infinite", tiers={"patch_cable": tier}).limits for tier in (0, 1, 2)]
     assert [(limit.parcel_limit, limit.output_limit) for limit in limits] == [(32, 32), (128, 128), (384, 384)]
     assert Selector("infinite", off=["patch_cable"]).limits.output_limit == 32
+    assert (Selector("infinite").lanes, Selector("infinite", off=["patch_cable"]).lanes, Selector("empire").lanes) == (3, 1, 1)
 
 
 def test_dark_science_keeps_adding_energy_efficiency():
