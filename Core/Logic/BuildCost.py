@@ -20,7 +20,7 @@ GENERATOR = "generator"
 SUPPLY = "supply"
 
 
-# CALC_MATH: What one of each item is worth in raw material, so a bill of many items weighs as one number.
+# CALC_MATH: Each item's worth in raw material, so a mixed bill compares as one number.
 def raw_worth(recipes: Mapping[str, Mapping]) -> dict[str, float]:
     worth: dict[str, float] = {}
 
@@ -68,7 +68,7 @@ class Bill:
         return {item: qty * self.count for item, qty in self.each.items()}
 
 
-# INFO: Reads a finished plan and adds up what it costs to build; it only counts, so planning never runs it.
+# INFO: Adds up what a finished plan costs to build; it's only for showing, planning never uses it.
 class BuildCost:
     def __init__(self, blueprint: Blueprint):
         self.blueprint = blueprint

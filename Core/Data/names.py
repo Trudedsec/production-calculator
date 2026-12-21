@@ -6,7 +6,7 @@ GAME = "steamapps/common/incremental-factory/resources/app"
 USUAL_LIBRARIES = (Path("C:/Program Files (x86)/Steam"), Path("D:/SteamLibrary"), Path("E:/SteamLibrary"))
 
 
-# CODE_INTERACT: Asks Steam which folders it keeps games in, so the game is found on any drive.
+# CODE_INTERACT: Gets Steam's library folders so the game is found on any drive.
 def steam_libraries() -> List[Path]:
     try:
         import winreg
@@ -18,11 +18,11 @@ def steam_libraries() -> List[Path]:
     return [steam] + [Path(found.replace("\\\\", "\\")) for found in re.findall(r'"path"\s+"([^"]+)"', text)]
 
 
-# INFO: Where Steam can have put the game: its own list first, then the usual places.
+# INFO: Where to look for the game: Steam's libraries first, then the default install paths.
 GAME_FOLDERS = tuple(dict.fromkeys((library / GAME).resolve() for library in [*steam_libraries(), *USUAL_LIBRARIES]))
 GAME_ICONS = tuple(folder / "assets" for folder in GAME_FOLDERS)
 
-# SPECIAL_CASE: Items the game spells differently, for the picture and for the name.
+# SPECIAL_CASE: Items the game spells differently, as (icon id, display name).
 SPELLED: Dict[str, Tuple[str, str]] = {
     'aluminum': ('aluminium', 'Aluminium'),
     'batteries': ('battery', 'Battery'),
@@ -50,6 +50,6 @@ def icon_file(item: str) -> str:
     return f"{game_id(item)}-96.png"
 
 
-# INFO: Finds an item's picture in the game's folder.
+# INFO: Finds an item's icon in the game folder.
 def find_icon(item: str, folders: Iterable[Path] = GAME_ICONS) -> Optional[Path]:
     return next((folder / icon_file(item) for folder in folders if (folder / icon_file(item)).is_file()), None)

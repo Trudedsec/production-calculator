@@ -43,7 +43,7 @@ def power(demand: float, coal_power: float, free: float) -> tuple[float, float]:
     return coal_share, min(supplied / demand, 1.0) if demand >= supplied and demand > 0 else 1.0
 
 
-# SPECIAL_CASE: What one parcel makes in a tick, with the game's own bugs when quirks is on.
+# SPECIAL_CASE: One parcel's output for a tick, including the game's bugs when quirks is on.
 def make(
     work: Work, stock: dict[str, float], power_share: float, coal_share: float, quirks: bool = True
 ) -> Made:

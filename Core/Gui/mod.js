@@ -1,4 +1,4 @@
-// INFO: Adds the Production Calculator to Incremental Factory, synced to the save being played and dressed in the game's theme.
+// INFO: The Calculator panel inside Incremental Factory; it reads the current save and matches the game's theme.
 (() => {
 	const SERVER = `http://127.0.0.1:${/*PORT*/8765}`;
 	const STORE = 'production-calculator';
@@ -7,7 +7,7 @@
 		off: [], hotkey: 'C', corner: 'right', button: true, theme: 'game', product: 'drone',
 		look: 'want', item: 'quartz', have: 256,
 	};
-	// CODE_INTERACT: Each mode's colour, taken from the game's own mode picker.
+	// CODE_INTERACT: Mode colours, copied from the game's mode picker.
 	const ACCENT = {
 		macro: { dark: '#e0a860', light: '#9a6420' },
 		infinite: { dark: '#6ab7ff', light: '#1f6fb8' },
@@ -138,7 +138,7 @@
 	const gameMode = () => save?.mode || new URL(location.href).searchParams.get('mode') || 'macro';
 	const mode = () => (settings.mode === 'game' ? gameMode() : settings.mode);
 
-	// CODE_INTERACT: Finds the save being played: whichever of the active save and the newest autosave was written last.
+	// CODE_INTERACT: Finds the current save: the newer of the active save and the latest autosave.
 	function readSave() {
 		return new Promise((resolve) => {
 			const opening = indexedDB.open('gameStatesDB');
@@ -176,7 +176,7 @@
 		});
 	}
 
-	// CODE_INTERACT: Matches the panel and the plan page to the game's light or dark theme and the mode's colour.
+	// CODE_INTERACT: Matches the panel to the game's light or dark theme and the mode colour.
 	function dress() {
 		const theme = settings.theme === 'game' ? (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') : settings.theme;
 		const colours = { ...GROUND[theme], accent: ACCENT[mode()]?.[theme] ?? ACCENT.macro[theme] };
@@ -284,7 +284,7 @@
 		note(settings.sync && !save && mode() !== 'custom' ? 'No save found yet, so every research counts.' : '');
 	}
 
-	// INFO: Switches the form between the three questions: what a product needs, what an item can make, and whether one makes the other.
+	// INFO: Switches the form between "I want", "I have", "Can I make" and "Analyze my copy".
 	function look(kind) {
 		settings.look = kind;
 		$('look').value = kind;
@@ -320,7 +320,7 @@
 		}
 	}
 
-	// CODE_INTERACT: Sends the parcels copied in the game to the calculator, with the rank each Source it touches has in the save.
+	// CODE_INTERACT: Sends the copied parcels to the calculator, with each linked Source's rank from the save.
 	async function analyze() {
 		if (!clipboard) throw new Error('Nothing copied yet. Select parcels in the game and press Ctrl+C (it needs the Blueprint research, like the game\'s own copy).');
 		const sources = Object.values((await readSave())?.sources ?? {});
@@ -341,7 +341,7 @@
 		return reply.text();
 	}
 
-	// CODE_INTERACT: Copies what the game copies: for the one Ctrl+C key press it notes each parcel the game looks up and the links it picks, then lets go.
+	// CODE_INTERACT: On Ctrl+C, briefly watches which parcels and links the game copies and keeps the same copy for the calculator.
 	let clipboard = null;
 	const isParcel = (found) => found !== null && typeof found === 'object' && typeof found.id === 'string' && typeof found.parcelType === 'string' && 'maxBuildings' in found;
 	const isLink = (found) => found !== null && typeof found === 'object' && 'source' in found && 'target' in found && 'sourceHandle' in found;
@@ -449,7 +449,7 @@
 		look($('look').value);
 		keep();
 	};
-	// CODE_INTERACT: A row or button on the have/check page asks for the full plan of that product at that rate.
+	// CODE_INTERACT: Opens the full plan when a product is clicked on the "I have" page.
 	addEventListener('message', (event) => {
 		if (event.source !== $('panel').querySelector('iframe').contentWindow || event.data?.calculator !== 'plan') return;
 		look('want');

@@ -9,7 +9,7 @@ MINED_PER_STEP = 50_000
 YIELD_STEP = 0.01
 
 
-# INFO: Compares every way to fill a parcel with miners and beacons.
+# INFO: Tries every mix of miners and beacons in an extraction parcel.
 class ExtEng:
     REQUIRED = ("df_raw", "min_yield", "ext_tier", "ext_bec_tier")
 

@@ -27,7 +27,7 @@ PLAN = {
 }
 
 
-# INFO: One parcel of 32 copper smelters fed by a node, like the players' own copies: ore from a Source, coal from a node outside.
+# INFO: One parcel of 32 copper smelters; ore comes from a Source through a node, coal from an outside node.
 SMELTERS = {
     "mode": "infinite",
     "parcels": [
@@ -228,7 +228,7 @@ def test_a_copy_without_spots_has_no_map():
     assert view(SMELTERS).Data()["map"] is None
 
 
-# INFO: Sixteen parcels of 32 copper smelters, each on one ore link, fed by one Source: the player's own Copper Plates copy.
+# INFO: 16 parcels of 32 copper smelters, one ore link each, all fed by one Source.
 def sixteen(rung, count=16):
     parcels = [{"id": "n", "name": "Node-1", "type": "node", "links": 25, "storage": 1250, "buildings": []}]
     links = [{"source": "src", "target": "n", "item": "copperOre"}]

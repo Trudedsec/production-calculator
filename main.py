@@ -74,7 +74,7 @@ def main():
     look_closer(plans[goal])
 
 
-# INFO: Asks for an item and a rate and shows how much of everything made from it that rate can keep going.
+# INFO: Asks for an item and rate, and shows how much of each product that rate can supply.
 def supported():
     mode = choose("Mode", list(MODES))
     item = input("Which item do you have [quartz]: ").strip() or "quartz"

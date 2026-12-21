@@ -70,7 +70,7 @@ class Plan:
     def raw(self) -> float:
         return sum(option.needed for option in self.supply.values())
 
-    # CALC_MATH: The most the plan can make by the numbers alone: its tightest parcels or raw material.
+    # CALC_MATH: The most the plan can make on paper, set by its tightest parcel or raw material.
     @property
     def estimate(self) -> float:
         shares = [step.output / step.needed for step in self.steps.values() if step.needed > TOLERANCE]

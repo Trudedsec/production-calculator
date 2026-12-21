@@ -55,7 +55,7 @@ class OutsideEnd:
     storage: float = 0.0
 
 
-# INFO: A player's own parcels and links as the game copied them (Ctrl+C), with the buildings in the order they were built.
+# INFO: The parcels and links from a Ctrl+C copy, with buildings in build order.
 class FactoryPlan:
     def __init__(self, data: Mapping):
         if not isinstance(data, Mapping) or not isinstance(data.get("parcels"), list):
@@ -188,7 +188,7 @@ class ItemCheck:
     maker: str = ""
     each: float = 0.0
 
-    # CALC_MATH: Makers this item is short of (above 0) or has to spare (below 0) to feed its users inside at full speed.
+    # CALC_MATH: Makers missing (positive) or spare (negative) to feed everything inside that uses this item at full speed.
     @property
     def makers_off(self) -> float:
         if not self.each or not self.used_full or self.in_limit:
@@ -216,7 +216,7 @@ class LinkShort:
         return math.ceil((self.need - self.carry) / self.each - 1e-9)
 
 
-# CALC_MATH: One input from outside the copy against what its buildings need: 512 ore for 16 parcels needing 64 each runs them at half speed.
+# CALC_MATH: An outside input against what its users need; 512 ore for 16 parcels needing 64 each runs them at half speed.
 @dataclass(frozen=True)
 class InputBudget:
     item: str
@@ -241,7 +241,7 @@ class CopyRun:
     power_share: float = 1.0
 
 
-# INFO: Runs a copy exactly as built, tick by tick, with whatever its outside links bring in and room for all it sends out.
+# INFO: Runs a copy tick by tick as built; outside ends give their known rate and take everything sent to them.
 class CopySim:
     LOOK = 7
     SHORTEST = 1000
@@ -325,7 +325,7 @@ class CopySim:
             )))
         return kinds
 
-    # INFO: The fewest patch cable lanes this research allows that make the links carry enough, with what one link then carries.
+    # INFO: Fewest patch cable lanes the research allows that carry enough, and what one link carries with them.
     def Lanes(self, short: LinkShort) -> tuple[int, float] | None:
         cables = self.switch.mode.patch_cables
         tier = min(self.switch.tiers["patch_cable"], len(cables) - 1) if self.switch.will("patch_cable") else 0
@@ -334,7 +334,7 @@ class CopySim:
                 return lanes, short.each * cables[lanes - 1]
         return None
 
-    # RESOURCE_LIMIT: The game's link capacity: by the route between the two parcel types, times the patch cable lanes researched.
+    # RESOURCE_LIMIT: Link capacity comes from the two parcel types it joins, times the patch cable lanes.
     def _limit(self, source: str, target: str, lanes: int) -> float:
         how = route(source, target)
         if how == UNLIMITED_ROUTE or self.open_links:
@@ -344,7 +344,7 @@ class CopySim:
         boost = cables[lanes - 1] if 1 < lanes <= len(cables) and lanes - 1 <= tier else 1
         return limits.edge_throughput * (limits.node_multiplier if how == NODE_ROUTE else 1) * boost
 
-    # RESOURCE_LIMIT: Each parcel's links that carry less than its buildings take in or send out at full speed.
+    # RESOURCE_LIMIT: Finds links that carry less than their parcel uses or makes at full speed.
     def Shorts(self) -> list[LinkShort]:
         kinds = {name: parcel.kind for name, parcel in self.plan.parcels.items()}
         kinds.update({name: end.kind for name, end in self.plan.outside.items()})
@@ -369,7 +369,7 @@ class CopySim:
                     found.append(LinkShort(name, item, way, carry, abs(amount), len(wires), each, others))
         return found
 
-    # CALC_MATH: For each item coming in from outside, the rate its ends give against what the buildings using it take at full speed.
+    # CALC_MATH: For each item from outside, how much comes in against what its users need at full speed.
     def Inputs(self) -> list[InputBudget]:
         budgets = []
         for item in sorted({item for items in self.feeds.values() for item in items}):
@@ -405,7 +405,7 @@ class CopySim:
         self.demand = (demand + self.beacon_energy) * self.switch.energy_multiplier
         self.last_coal = coal
         self.shares += share
-        # RESOURCE_LIMIT: Like the game, an end outside adds its rate each tick and keeps what isn't taken, up to its storage.
+        # RESOURCE_LIMIT: A Source adds its rate each tick and banks what isn't taken, up to its storage.
         for end in self.ends:
             bank = self.plan.outside[end].storage if end in self.plan.outside else 0.0
             for item in self.feeds[end]:
@@ -459,7 +459,7 @@ class CopySim:
         for network in self.networks.values():
             network.carried = [0.0] * len(network.wires)
 
-    # INFO: Notes for each kind of building whether it waits for an input or has no room left for what it makes.
+    # INFO: Records which buildings are waiting on an input or are full.
     def _look(self) -> None:
         self.looks += 1
         for name, works in self.works.items():
@@ -530,7 +530,7 @@ class Change:
     why_not: str = ""
 
 
-# INFO: Makes the changes the run asks for, one parcel at a time, until no link is too small or nothing more can be done.
+# INFO: Suggests more links or lanes where a link is too small, then keeps only the changes that help.
 def improve(plan: FactoryPlan, switch: Selector, rounds: int = 6, **given) -> tuple[FactoryPlan, list[Change]]:
     start = plan
     changes: list[Change] = []
@@ -570,11 +570,11 @@ def improve(plan: FactoryPlan, switch: Selector, rounds: int = 6, **given) -> tu
     return _proven(start, switch, changes, given)
 
 
-# EFFICIENCY_TUNING: Short runs are enough to tell which of two ways round makes more.
+# EFFICIENCY_TUNING: Short runs are enough to compare two versions of a copy.
 TRIAL_TICKS = 800
 
 
-# INFO: Tries taking out each link between two nodes, and keeps the one that makes the copy send out the most, while any helps.
+# INFO: Tries removing each node-to-node link and keeps the removal that raises output most, while one still helps.
 def _untangle(plan: FactoryPlan, switch: Selector, changes: list[Change], given: Mapping) -> tuple[FactoryPlan, list[Change]]:
     def sent(trial: FactoryPlan) -> float:
         return _sent(trial, switch, given)
@@ -599,11 +599,11 @@ def _sent(plan: FactoryPlan, switch: Selector, given: Mapping) -> float:
     return sum(check.sent_out for check in CopySim(plan, switch, **given).Run(TRIAL_TICKS).items.values())
 
 
-# EFFICIENCY_TUNING: A change has to add at least this share of the copy's output to be kept.
+# EFFICIENCY_TUNING: A change must raise output by at least 0.5% to be kept.
 PROVEN = 0.005
 
 
-# INFO: Keeps only the changes that make the copy send out more with the input it really gets, so no link is added for ore that isn't there.
+# INFO: Drops any change that doesn't raise output with the real input, so no links are added for ore that isn't there.
 def _proven(start: FactoryPlan, switch: Selector, changes: list[Change], given: Mapping) -> tuple[FactoryPlan, list[Change]]:
     kept = [change for change in changes if not change.why_not]
     best = _sent(_apply(start, kept), switch, given)
@@ -627,7 +627,7 @@ def _made(run: CopyRun) -> defaultdict[str, float]:
     return made
 
 
-# INFO: A copy with the analyzer's own changes made to it: links added or taken out, and lanes set.
+# INFO: Applies suggested changes to a copy: links added or removed, lanes set.
 def _apply(plan: FactoryPlan, changes: list[Change]) -> FactoryPlan:
     links = plan.links + plan.links_out
     for change in changes:
@@ -643,7 +643,7 @@ def _apply(plan: FactoryPlan, changes: list[Change]) -> FactoryPlan:
     return plan.With(links)
 
 
-# INFO: The copy with a player's own changes: building counts, and how many links and lanes each parcel has for an item.
+# INFO: Applies the edits typed on the page: building counts, link counts and lanes.
 def edit(plan: FactoryPlan, changes: Mapping) -> FactoryPlan:
     parcels = dict(plan.parcels)
     for name, buildings in (changes.get("buildings") or {}).items():

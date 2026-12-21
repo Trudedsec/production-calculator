@@ -1,4 +1,4 @@
-# INFO: The one door to the game facts: everything outside Core/Data imports from here, files inside import each other directly.
+# INFO: All game facts are imported from here; files inside Core/Data import each other directly.
 from Core.Data.beacons import BEACON_COST, BeaconInfo
 from Core.Data.game import (
     building_names, game_buildings, game_folder, item_names, maker_name, mode_from_game, progress, research_names,

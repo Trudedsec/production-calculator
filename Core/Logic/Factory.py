@@ -145,7 +145,7 @@ class Blueprint:
         ])
 
 
-# INFO: The whole calculator, from the product you pick to 4 tested plans.
+# INFO: The calculator's main entry: a product in, 4 tested plans out.
 class Factory:
     TRIES = 8
     MORE = 1.15
@@ -162,7 +162,7 @@ class Factory:
         self.switch = switch or Selector()
         self.optimizer = Optimizer(self.switch)
 
-    # INFO: Builds a plan for every goal and makes sure each one is the best at its own goal.
+    # INFO: Builds one plan per goal and checks each one wins at its own goal.
     def Projected(
         self, product: str = PRODUCT, rate: float = RATE, supply_limits: Mapping[str, float] | None = None,
         done: Callable[[str, Blueprint], object] = lambda goal, blueprint: None,
@@ -204,7 +204,7 @@ class Factory:
             for same in goals.values() if len(same) > 1
         ]
 
-    # INFO: Plans and simulates one factory, and gives more room to what ran short.
+    # INFO: Plans and simulates one factory, then adds room where it ran short.
     def Build(
         self, product: str = PRODUCT, rate: float = RATE, weights: Weights | None = None,
         supply_limits: Mapping[str, float] | None = None, band: float = 0.0,

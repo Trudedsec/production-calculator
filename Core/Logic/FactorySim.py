@@ -199,7 +199,7 @@ class FactorySim:
                     if crafts < work.count:
                         self.waits[work.item][item] += 1 - math.floor(crafts) / work.count
 
-    # EFFICIENCY_TUNING: Stops once the whole window and both its halves make what the math says, without living off its stock.
+    # EFFICIENCY_TUNING: Stops once the window and both its halves hit the expected rate without drawing down stock.
     def _at_estimate(self, window: int, estimate: float) -> bool:
         end = len(self.history)
         held = self._held()
@@ -246,7 +246,7 @@ class FactorySim:
             flows={item: [amount / window for amount in network.carried] for item, network in self.networks.items()},
         )
 
-    # INFO: Follows what the product waits for, down to what runs short.
+    # INFO: Traces what the product waits on, down to what's actually short.
     def _bottlenecks(self, steps: dict[str, StepRun], raw: dict[str, float], power_share: float) -> list[str]:
         supply = self.layout.plan.supply
         empty = {item for item, used in raw.items() if used >= supply[item].rate * self.BUSY}

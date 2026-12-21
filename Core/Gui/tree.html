@@ -348,7 +348,7 @@ function drawCost() {
   $("help").textContent = "Everything this plan needs to build, once: makers, beacons, extenders, power, parcels, nodes and the hub or source upgrades. The list at the bottom is the whole bill.";
 }
 
-// Columns by the longest way in from where things start. A long line gets a stop in every column it crosses, so it runs through the gaps.
+// INFO: Columns follow the longest path from the raw inputs; long lines bend at each column they cross to run through the gaps.
 const STOP = 10;
 function layered(nodes, edges, last) {
   const ids = nodes.map(node => node.id), into = new Map(ids.map(id => [id, []]));
@@ -399,7 +399,7 @@ function layered(nodes, edges, last) {
   return columns;
 }
 
-// INFO: Boxes over one SVG. Lines come in and go out at their own place on a box, with what they carry written by the box they go into.
+// INFO: Boxes over one SVG; each line enters and leaves at its own spot on a box, labelled with what it carries.
 function graph(nodes, edges, [w, base, gapX, gapY], last = new Set()) {
   const known = new Set(nodes.map(node => node.id));
   edges = edges.filter(edge => known.has(edge.from) && known.has(edge.to) && edge.from !== edge.to);
@@ -465,7 +465,7 @@ function graph(nodes, edges, [w, base, gapX, gapY], last = new Set()) {
 const LINE = cls => `<svg viewBox="0 0 26 8"><g class="wire ${cls}"><path class="edge" d="M0 4H26"/></g></svg>`;
 const STRIPE = cls => `<i class="stripe ${cls}"></i>`;
 
-// INFO: What is wrong, by the place it is wrong at and by item, from the layout and the simulation.
+// INFO: Lists problems from the layout and the sim, by place and by item.
 function troubles() {
   const p = plan(), places = {}, items = {};
   Object.entries(p.trouble).forEach(([where, found]) => {
@@ -519,7 +519,7 @@ function itemMap() {
   };
 }
 
-// INFO: One item's own links, and the links that bring its makers what they need, with parcels that do the same thing grouped.
+// INFO: One item's links plus the links feeding its makers, with identical parcels grouped.
 function itemNet(focus) {
   const p = plan(), places = p.places, bad = troubles(), open = focusable();
   const makes = n => {

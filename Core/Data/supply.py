@@ -72,7 +72,7 @@ HUB_LEVELS = [
     SupplyLevel(19, 1250, {f'gen{tier}_chip': 10000 for tier in range(1, 6)}),
 ]
 
-# INFO: What every hub or Source level brings in, for each mode.
+# INFO: What each hub or Source level brings in, per mode.
 SUPPLY: Dict[str, Dict[str, List[SupplyLevel]]] = {
     EMPIRE: {item: HUB_LEVELS for item in SOURCE_PAID_IN},
     INFINITE: {item: _source(item) for item in SOURCE_PAID_IN},

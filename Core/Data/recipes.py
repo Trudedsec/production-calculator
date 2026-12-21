@@ -7,7 +7,7 @@ EXTRACTED_RESOURCES = [
     'bauxite_ore', 'graphite', 'titanium_ore', 'hafnium_ore', 'cobalt_ore',
 ]
 
-# INFO: Recipe keys that describe the recipe and aren't ingredients.
+# INFO: Recipe keys that aren't ingredients.
 RECIPE_TAGS = {'output', 'Yield', 'Energy', 'Byproduct', 'Build'}
 
 
@@ -54,7 +54,7 @@ INFINITE_RECIPES = {
     'white_science': {'satellite': 1, 'rocket_parts': 100, 'output': 6400, 'Energy': 16, 'Build': {'steel': 5000, 'bricks': 5000, 'gen5_chip': 500}},
     'dark_science': {'red_science': 16, 'green_science': 16, 'blue_science': 16, 'purple_science': 16, 'yellow_science': 16, 'white_science': 16, 'output': 16, 'Energy': 6, 'Build': {'steel': 1000, 'bricks': 1000, 'gen4_chip': 500, 'gen5_chip': 250}},
 
-    # COMPLEXITY_SPECIAL: Additive's
+    # COMPLEXITY_SPECIAL: Additives
     'drone': {'gen2_chip': 1, 'servo': 1, 'gears': 4, 'output': 1, 'Energy': 16, 'Build': {'steel': 150, 'bricks': 150}},
 }
 
@@ -133,7 +133,7 @@ BASE_RECIPES = {
     'yellow_science': {'gen3_chip': 2, 'gen2_chip': 4, 'sulfur': 8, 'output': 1, 'Energy': 3, 'Build': {'gen3_chip': 250, 'steel': 250, 'bricks': 250}},
     'white_science': {'satellite': 1, 'rocket_parts': 100, 'output': 400, 'Energy': 16, 'Build': {'steel': 5000, 'bricks': 5000, 'gen5_chip': 500}},
 
-    # COMPLEXITY_SPECIAL: Additive's
+    # COMPLEXITY_SPECIAL: Additives
     'drone': {'gen1_chip': 1, 'gen2_chip': 1, 'copper_cables': 8, 'gears': 2, 'output': 1, 'Energy': 16, 'Build': {'steel': 150, 'bricks': 150}},
 }
 

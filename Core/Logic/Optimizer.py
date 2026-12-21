@@ -121,7 +121,7 @@ class Optimizer:
             for goal, weights in GOALS.items()
         }
 
-    # EFFICIENCY_TUNING: Plans the goal a little under and over it, and keeps the rate whose plan costs least.
+    # EFFICIENCY_TUNING: Tries rates a little under and over the target and keeps the cheapest plan.
     def best_rate(
         self, product: str, rate: float, band: float, supply_limits: Mapping[str, float] | None = None,
         weights: Weights | None = None,
@@ -329,7 +329,7 @@ class Optimizer:
             spent += add(item, picked[item], needs)
         return picked
 
-    # SPECIAL_CASE: Plans again until the byproducts it counts on are the ones it makes.
+    # SPECIAL_CASE: Replans until the byproducts it counts on match the ones it makes.
     def _settle(self, case: Case, picked: Mapping[str, Priced] | None = None) -> Draft:
         counted_on: dict[str, float] = {}
         lowest: dict[str, float] = {}

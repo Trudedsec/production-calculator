@@ -40,7 +40,7 @@ class Part:
         return "on" if self.will else "off" if self.can else "locked"
 
 
-# INFO: The switch for the mode, your research and what the factory may use.
+# INFO: Settings for a run: the mode, research, and what the factory may use.
 class Selector:
     TIERS = ("beacon", "patch_cable", "edge_throughput", "node_output", "hub_ports", "energy_efficiency", "supply")
 

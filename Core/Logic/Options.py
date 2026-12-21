@@ -52,7 +52,7 @@ def strong(setups: list[ParcelOption], share: float) -> list[ParcelOption]:
     return [option for option in setups if option.output >= best * share]
 
 
-# INFO: Parcels each projected option takes for every item in a list of (item, amount).
+# INFO: How many parcels each option needs for every (item, amount) in a list.
 def parcels_needed(resource_list, projected) -> dict[str, dict[str, int]]:
     return {
         item: {

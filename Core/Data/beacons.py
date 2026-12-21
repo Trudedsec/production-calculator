@@ -4,7 +4,7 @@ from Core.errors import UnknownOption, lookup
 
 SPEED_BONUS = {"Tier 1": 0.04, "Tier 2": 0.08, "Tier 3": 0.16}
 BEACON_ENERGY = {"Tier 1": 12, "Tier 2": 24, "Tier 3": 48}
-# INFO: What one beacon of a tier costs to build; speed and productivity cost the same.
+# INFO: Build cost of one beacon per tier; speed and productivity beacons cost the same.
 BEACON_COST = {
     "Tier 1": {"steel": 100, "gen2_chip": 100},
     "Tier 2": {"steel": 350, "gen3_chip": 350},
@@ -12,7 +12,7 @@ BEACON_COST = {
 }
 
 
-# INFO: The bonus and power use of every beacon tier.
+# INFO: Bonus and power use for each beacon tier.
 class BeaconInfo:
     @staticmethod
     def kind(name: str) -> str:
@@ -31,7 +31,7 @@ class BeaconInfo:
         lookup(SPEED_BONUS, found, "beacon tier")
         return found
 
-    # CALC_MATH: Speed beacons give the tier's bonus, productivity beacons half of it. Takes the two in either order.
+    # CALC_MATH: A speed beacon gives the full tier bonus, a productivity beacon half of it.
     @classmethod
     def efficiency(cls, kind: str, tier: str) -> float:
         if (kind or "").strip().title() in SPEED_BONUS:
@@ -43,7 +43,7 @@ class BeaconInfo:
     def building(cls, kind: str, tier: str) -> str:
         return f"{cls.kind(kind).lower()}BeaconT{cls.tier(tier).split()[-1]}"
 
-    # INFO: The kind and tier of a beacon from the game's building id, or None for any other building.
+    # INFO: Reads a beacon's kind and tier from its game id (speedBeaconT2), or None for other buildings.
     @staticmethod
     def from_building(building: str) -> tuple[str, str] | None:
         found = re.fullmatch(r"(speed|productivity)BeaconT(\d)", building)

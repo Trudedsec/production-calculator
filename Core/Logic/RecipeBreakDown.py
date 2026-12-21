@@ -97,7 +97,7 @@ class BreakdownEngine:
             raise CycleError(f"'{product}' has a recipe loop: {loop}.") from error
         return order[::-1]
 
-    # CALC_MATH: How much of every product that uses this item can be made if all of the rate goes into that one product.
+    # CALC_MATH: For each product that uses this item, how much it makes if the whole rate goes to it.
     def supported_by(self, item: str, rate: float) -> Dict[str, float]:
         rate = require_number("Rate", rate, above=0)
         self.production_chain.get_recipe(item)
@@ -107,7 +107,7 @@ class BreakdownEngine:
             if product != item and self.per_unit_totals(product).get(item, 0) > 0
         }
 
-    # CALC_MATH: Whether this much of an item makes that much of a product, and the most it can make.
+    # CALC_MATH: Whether an item rate reaches a product rate, and the most it can reach.
     def reach(self, item: str, have: float, product: str, want: float) -> Reach:
         have = require_number("Rate you have", have, above=0)
         totals = self.total_requirements(product, want)

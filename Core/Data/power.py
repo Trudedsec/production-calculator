@@ -32,7 +32,7 @@ SOLAR_ARRAY = PowerSource("solar", 16, cost={"steel": 150, "copper_cables": 150,
 COAL_PER_ENERGY = COAL_PLANT.inputs[COAL] / COAL_PLANT.energy
 ASH_PER_ENERGY = COAL_PLANT.outputs[COAL_ASH] / COAL_PLANT.energy
 
-# INFO: The power you can build inside the factory, for each mode.
+# INFO: Power buildings available in each mode.
 POWER_SOURCES: Dict[str, Dict[str, PowerSource]] = {
     EMPIRE: {"coal": COAL_PLANT},
     INFINITE: {"coal": COAL_PLANT, "solar": SOLAR_ARRAY},

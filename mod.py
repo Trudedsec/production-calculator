@@ -7,7 +7,7 @@ from Core.errors import run
 from Core.Gui.Bridge import PORT, install, remove, serve
 
 
-# INFO: Puts the calculator into the game and answers it, or takes it out again with "remove".
+# INFO: Installs the calculator into the game and runs its server; "remove" uninstalls it.
 def main():
     if sys.argv[1:] == ["remove"]:
         print(f"The game is back to how it was: {remove()}")
@@ -20,7 +20,7 @@ def main():
     serve()
 
 
-# CODE_INTERACT: Steam's launch option hands over the game's own command, so the calculator stops when the game does.
+# CODE_INTERACT: Started from Steam's launch options with the game's command, so the calculator closes with the game.
 def play(game: list[str]) -> None:
     with socket.socket() as probe:
         running = probe.connect_ex(("127.0.0.1", PORT)) == 0

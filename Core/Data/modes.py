@@ -16,7 +16,7 @@ class Mode:
     also_called: tuple[str, ...]
 
 
-# INFO: The two game modes and what sets them apart.
+# INFO: The two game modes and how their rules differ.
 MODES = {
     EMPIRE: Mode(EMPIRE, "hub", None, None, (1,), ("empire", "macro")),
     INFINITE: Mode(INFINITE, "source", 32, 1, (1, 4, 12), ("infinite", "infinity", "micro")),

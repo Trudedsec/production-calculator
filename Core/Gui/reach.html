@@ -87,7 +87,7 @@ const chips = also => Object.entries(also).sort((a, b) => b[1] - a[1]).map(([ite
 const ask = (product, rate) => parent.postMessage({ calculator: "plan", product, rate }, "*");
 const state = { sort: "steps", up: true, steps: "all" };
 
-// INFO: Everything the item can feed, one product at a time, sortable and clickable into a full plan.
+// INFO: Lists every product the item can feed; sortable, and each row opens a full plan.
 function supports() {
   const order = {
     product: (a, b) => name(a.product).localeCompare(name(b.product)),
@@ -129,7 +129,7 @@ function supports() {
   }
 }
 
-// INFO: Says whether the rate you have makes the rate you want, and what it can make instead.
+// INFO: Whether the rate you have reaches the rate you want, and what it makes instead.
 function check() {
   const { item, have, product, want, needs, most, can, left } = DATA;
   const told = can

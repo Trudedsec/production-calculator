@@ -3,16 +3,16 @@ from typing import Dict
 
 from Core.Data.modes import EMPIRE, INFINITE
 
-# RESOURCE_LIMIT: Links a production parcel can have, and the most slots it can use with them.
+# RESOURCE_LIMIT: The more slots a parcel fills, the fewer links it gets: 8 links up to 2 slots, down to 3 links at 32.
 CONNECTION_TECH = ((8, 2), (7, 8), (6, 14), (5, 20), (4, 26), (3, 32))
 
-# RESOURCE_LIMIT: Slots one Connection Extender takes for 1 more link.
+# RESOURCE_LIMIT: A Connection Extender takes 4 slots and adds 1 link.
 EXTENDER_SLOTS = 4
 EXTENDER = "connectionExtender"
 EXTENDER_COST = {"copper_cables": 200, "gen1_chip": 50}
 
 
-# RESOURCE_LIMIT: What a link carries by the game's route table (unlimited, a node's output, or the edge throughput); HQ links unlimited as the hub.
+# RESOURCE_LIMIT: A link's capacity depends on what it joins: no limit, a node's output, or the edge throughput; HQ links have no limit.
 UNLIMITED_ROUTE, NODE_ROUTE, BASE_ROUTE = "unlimited", "nodeOutput", "base"
 ROUTES = {
     "extraction": {"node": UNLIMITED_ROUTE, "connectorInput": UNLIMITED_ROUTE},
@@ -26,7 +26,7 @@ ROUTES = {
 }
 
 
-# INFO: How the game draws a parcel on its map: a box with a handle per item every row, or a circle for a node.
+# INFO: Sizes the game draws parcels with: a box with one handle per row, or a circle for a node.
 DRAWING = {"width": 160, "height": 96, "row": 48, "node_x": 28, "node_y": 48, "node_r": 28, "handle_gap": 28, "handle_r": 20}
 ROUND_SHAPES = ("node", "connectorInput", "connectorOutput", "source")
 NO_BUILDINGS = ROUND_SHAPES + ("connector", "warehouse", "HQ", "extraction")

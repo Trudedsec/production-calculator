@@ -151,7 +151,7 @@ class Producer:
         bonus = lookup(self.bonus, kind, "beacon type") * beacons if kind and beacons else 0.0
         return bonus, 1 + bonus if kind == "Speed" else 1.0
 
-    # INFO: Adds makers one by one and keeps every count that makes more than the one before.
+    # INFO: Adds makers one at a time and keeps each count that makes more than the last.
     def Fullest(self, job: Job, parcel: ParcelType, beacons: int, kind: str | None) -> tuple[list[tuple[int, Fit]], str | None]:
         fits: list[tuple[int, Fit]] = []
         for makers in range(1, parcel.slots - beacons + 1):

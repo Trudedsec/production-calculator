@@ -67,7 +67,7 @@ class Problem:
         return math.inf if self.available <= 0 else self.needed / self.available
 
 
-# INFO: Passes one kind of item on to other parcels, and says what is wrong with its links.
+# INFO: A node passing one item on to other parcels, with any problems on its links.
 @dataclass
 class Node:
     name: str

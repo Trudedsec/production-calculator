@@ -11,7 +11,7 @@ from Core.Logic.Selector import Selector
 REACH_PAGE = PAGE.with_name("reach.html")
 
 
-# INFO: Turns "I have this much of an item" into a page: everything the research can build from it, or whether it makes a chosen product.
+# INFO: Builds the "I have" page: everything an item rate can feed, or whether it makes enough of one product.
 class ReachView:
     def __init__(self, switch: Selector, item: str, have: float, product: str | None = None, want: float | None = None):
         self.switch = switch

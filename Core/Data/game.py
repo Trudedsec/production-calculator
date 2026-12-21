@@ -25,7 +25,7 @@ def game_folder() -> Path:
     return found
 
 
-# INFO: Reads every research id and its English name out of the installed game's own code.
+# INFO: Reads each research id and its English name from the installed game.
 @cache
 def research_names(game: Path | None = None) -> dict[str, str]:
     names: dict[str, str] = {}
@@ -39,7 +39,7 @@ def research_names(game: Path | None = None) -> dict[str, str]:
     return names
 
 
-# INFO: Reads every building out of the game: its English name and the items it makes; empty when the game isn't installed.
+# INFO: Reads each building's English name and what it makes from the installed game; empty if it isn't installed.
 @cache
 def game_buildings(game: Path | None = None) -> dict[str, tuple[str, tuple[str, ...]]]:
     buildings: dict[str, tuple[str, tuple[str, ...]]] = {}
@@ -73,7 +73,7 @@ def maker_name(item: str) -> str:
     return building_names()[1].get(game_id(item), f"{shown_name(item)} maker")
 
 
-# CODE_INTERACT: Turns the game's camelCase item ids back into the calculator's own names.
+# CODE_INTERACT: Maps the game's item ids (copperPlates) to the calculator's names (copper_plates).
 @cache
 def item_names() -> dict[str, str]:
     from Core.Data.power import COAL_ASH, NUCLEAR_LOOP
@@ -86,12 +86,12 @@ def item_names() -> dict[str, str]:
     return {game_id(item): item for item in known if isinstance(item, str)}
 
 
-# SPECIAL_CASE: The game saves "macro" and "infinite"; Custom has no rules of its own yet, so it plans on a base mode.
+# SPECIAL_CASE: Saves say "macro" (Factory Empire) or "infinite"; Custom has no rules yet, so it borrows a base mode.
 def mode_from_game(game_mode: str, base: str = "macro") -> Mode:
     return find_mode(base if game_mode == "custom" else game_mode or "macro")
 
 
-# INFO: Turns the research a save has finished into the calculator's research names and energy tier.
+# INFO: Turns a save's finished research into the calculator's research names and energy tier.
 def progress(done: Iterable[str], mode: str, game: Path | None = None) -> tuple[list[str], dict[str, int], list[str]]:
     names = research_names(game)
     research, unknown, energy = [], [], 0

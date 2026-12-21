@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import re
 
-# INFO: Infinite mode's Source parcels: waking one gives 4 a tick, and each rank bought on it doubles that, up to rank 17.
+# INFO: Infinite mode Sources: a woken Source gives 4 a tick, and each rank doubles it, up to rank 17.
 SOURCE_WAKE_RATE = 4.0
 SOURCE_TOP_RANK = 17
 
 
-# CALC_MATH: What a Source gives a tick on the rank saved for it, like "copperOre:scale-7" (4 x 2^7 = 512).
+# CALC_MATH: Rate = 4 x 2^rank, from the rank id in the save; "copperOre:scale-7" gives 512.
 def source_rate(rung: str | None, awake: bool = True) -> float | None:
     if not awake:
         return 0.0

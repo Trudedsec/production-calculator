@@ -114,7 +114,7 @@ const icon = item => item in pictures
   ? `<span class="icon pic p${pictures[item]}" aria-hidden="true"></span>`
   : `<span class="icon letter" aria-hidden="true">${esc(name(item)[0])}</span>`;
 
-// EFFICIENCY_TUNING: Each item's picture is written once, as a style and a map symbol, and every icon points at it.
+// EFFICIENCY_TUNING: Each icon image is written once and reused, which keeps the page small.
 function paint() {
   pictures = Object.fromEntries(Object.keys(DATA.icons).map((item, place) => [item, place]));
   document.getElementById("pictures").textContent = Object.entries(DATA.icons)
@@ -129,7 +129,7 @@ const title = fn => fn.items.length ? fn.items.map(name).join(" + ") : "Other pa
 const gained = (now, after) => after > now * 1.005 + 1e-9;
 const path = parts => esc(JSON.stringify(parts));
 
-// INFO: The player's own inputs, sent with the copy every time one changes, so the page always shows what they make of it.
+// INFO: Sends the copy and typed inputs back for a rerun whenever an input changes.
 function set(parts, value) {
   let place = inputs;
   for (const key of parts.slice(0, -1)) place = place[key] ??= {};
@@ -228,7 +228,7 @@ function buildings(parcel) {
     <span>× ${esc(building.shown)}</span></div>`).join("") || '<span class="soft">empty</span>';
 }
 
-// CALC_MATH: What one input runs: "512 a tick runs 8 of your 16 parcels at full speed (64 each), or all 16 at 50%".
+// CALC_MATH: Explains an input's limit: 512 ore runs 8 of 16 parcels at full speed, or all 16 at 50%.
 function budget(input) {
   const from = input.from.map(esc).join(", ");
   if (input.supply == null) return `<p>${thing(input.item)} from ${from}: we don't know what it gives, so it counts as all ${rate(input.need)} the buildings need. Type it in on the Overview.</p>`;
@@ -240,7 +240,7 @@ function budget(input) {
   return `<p>${thing(input.item)}: ${from} gives ${rate(input.supply)}${where}. Your ${users} ${need}: <span class="warn">${runs}</span>. More links won't add any: only more ${esc(name(input.item))} will.</p>`;
 }
 
-// INFO: One function's parcels: each with its buildings and links to edit, now, the change to make, and after.
+// INFO: A product's tab: each parcel's buildings and links to edit, output now, the change, and output after.
 function functionTab(fn) {
   const math = fn.math.map(row => {
     const verdict = row.off > 0.05 ? `<span class="bad">short: ${Math.ceil(row.off - 1e-9)} more ${esc(row.maker)}</span>`
@@ -334,7 +334,7 @@ function rebuild() {
     <p><button type="button" class="small" data-plan="1">Open our full plan</button></p>`;
 }
 
-// INFO: The copy drawn the way the game draws it, at its own spots, with what every link carries now.
+// INFO: Draws the copy like the game's map, with the flow on each link.
 function map() {
   const m = DATA.map;
   if (!m) return '<p class="soft">Copy again in the game to see the map: this copy was made before the calculator kept where each parcel sits.</p>';
@@ -400,7 +400,7 @@ function tabs() {
   return list.map(([id, label, gain]) => `<button type="button" role="tab" data-tab="${esc(id)}" aria-selected="${id === tab}">${label}${gain ? ` <span class="gain">${gain}</span>` : ""}</button>`).join("");
 }
 
-// INFO: Draws the open tab again after every change, keeping the field being typed in.
+// INFO: Redraws the open tab after each change without losing the field being typed in.
 function render() {
   const focused = document.activeElement?.dataset?.path || document.activeElement?.dataset?.building;
   const parcels = DATA.functions.reduce((sum, fn) => sum + fn.parcels.length, 0);

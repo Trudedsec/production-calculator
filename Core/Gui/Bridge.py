@@ -28,7 +28,7 @@ LARGEST_PLAN = 32 * 1024 * 1024
 LAST_PLAN = TEMP / "last_plan.json"
 
 
-# CODE_INTERACT: Puts the mod into the game, keeping the game's own start page next to it.
+# CODE_INTERACT: Installs the mod and keeps a copy of the game's start page.
 def install(game: Path | None = None) -> Path:
     game = game or game_folder()
     page = game / "index.html"
@@ -42,7 +42,7 @@ def install(game: Path | None = None) -> Path:
     return game
 
 
-# CODE_INTERACT: Takes the mod out and gives the game its own start page back.
+# CODE_INTERACT: Removes the mod and restores the game's start page.
 def remove(game: Path | None = None) -> Path:
     game = game or game_folder()
     if (game / BACKUP).exists():
@@ -51,7 +51,7 @@ def remove(game: Path | None = None) -> Path:
     return game
 
 
-# INFO: Answers the game: what can be built in a mode, and the plans as the tree page.
+# INFO: The local server the in-game panel talks to.
 class Bridge(BaseHTTPRequestHandler):
     factories: dict[tuple, Factory] = {}
 
@@ -91,7 +91,7 @@ class Bridge(BaseHTTPRequestHandler):
         except CalcError as error:
             self._reply(400, json.dumps({"error": str(error)}).encode(), "application/json")
 
-    # CODE_INTERACT: Reads a copy from the game with the panel's research, in the copy's own mode, and keeps it to look at again.
+    # CODE_INTERACT: Analyzes a pasted copy in its own mode with the panel's research, and saves it as the last plan.
     @classmethod
     def Analyze(cls, body: bytes, ask: dict[str, str] | None = None) -> str:
         data = cls._read(body)
@@ -102,7 +102,7 @@ class Bridge(BaseHTTPRequestHandler):
         query = urlencode(ask or {})
         return AnalyzeView(plan, switch, planner).Page(data, f"http://127.0.0.1:{PORT}", query)
 
-    # INFO: The same copy again with the player's own inputs, for the page to show without a new paste.
+    # INFO: Runs the same copy again with the inputs typed on the page.
     @classmethod
     def Rerun(cls, body: bytes, ask: dict[str, str] | None = None) -> dict:
         sent = cls._read(body)
@@ -126,7 +126,7 @@ class Bridge(BaseHTTPRequestHandler):
             ask["mode"] = plan.mode
         return cls._switch(ask)[0], cls._switch({**ask, "power": OWN_POWER})[0]
 
-    # CODE_INTERACT: What can be built with this save's research, so players don't have to check.
+    # CODE_INTERACT: What the save's research can build.
     @classmethod
     def Choices(cls, ask: dict[str, str]) -> dict:
         switch, synced = cls._switch({**ask, "power": "coal", "tiers": ""})
@@ -156,7 +156,7 @@ class Bridge(BaseHTTPRequestHandler):
         rate = require_number("Amount", ask.get("rate"), above=0)
         return TreeView(cls.factories[key].Projected(ask.get("product", ""), rate)).Page()
 
-    # INFO: The page for a rate you have: everything it can feed, or, with a product, whether it makes that much.
+    # INFO: The "I have" page: what a rate can feed, or whether it reaches a chosen product rate.
     @classmethod
     def Reach(cls, ask: dict[str, str]) -> str:
         have = require_number("Rate you have", ask.get("have"), above=0)
@@ -164,7 +164,7 @@ class Bridge(BaseHTTPRequestHandler):
         want = require_number("Rate you want", ask.get("rate"), above=0) if product else None
         return ReachView(cls._switch(ask)[0], ask.get("item", ""), have, product, want).Page()
 
-    # SPECIAL_CASE: Custom has every research and lets each tier dial go anywhere up to the game's top.
+    # SPECIAL_CASE: Custom mode has all research, and each tier can go up to the game's max.
     @staticmethod
     def _switch(ask: dict[str, str]) -> tuple[Selector, dict]:
         custom = ask.get("mode") == "custom"

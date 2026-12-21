@@ -47,7 +47,7 @@ def _from_text(table: Dict[str, Any], value: Any, what: str) -> Any:
     return value
 
 
-# INFO: Turns your upgrade tiers, as numbers or as text like "Tier 3", into link limits and power savings.
+# INFO: Turns upgrade tiers (3 or "Tier 3") into link limits and power savings.
 class TechUpgrades:
     def __init__(self, connection_Tech=None, edge_throughput=None, energy_efficiency=None, tech_tier=None, extraction_tier=None):
         self.connection_Tech = None if connection_Tech is None else int(require_number("Connection tech", connection_Tech, minimum=0))

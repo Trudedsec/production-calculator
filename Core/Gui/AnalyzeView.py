@@ -16,7 +16,7 @@ from Core.Logic.Tick import UNLIMITED
 ANALYZE_PAGE = PAGE.with_name("analyze.html")
 
 
-# INFO: A copy from the game parcel by parcel: what each does now, the change to make to it, and what it does after, from the player's own inputs.
+# INFO: The analyzer page: for each parcel in a copy, what it makes now, what to change, and what it makes after.
 class AnalyzeView:
     def __init__(self, plan: FactoryPlan, switch: Selector, planner: Selector | None = None, inputs: Mapping | None = None):
         self.switch, self.planner = switch, planner
@@ -94,7 +94,7 @@ class AnalyzeView:
             "skipped": [[self.plan.parcels[name].name, self.names.get(building, (building,))[0]] for name, building in self.now.skipped],
         }
 
-    # CALC_MATH: What one input can run: the parcels using it, what each needs at full speed, and how many of them it keeps at full speed.
+    # CALC_MATH: How many parcels an input runs at full speed; 512 ore for parcels needing 64 each runs 8.
     def _budget(self, budget) -> dict:
         needs = {round(need, 6) for _, need in budget.users}
         each = needs.pop() if len(needs) == 1 else None
@@ -108,7 +108,7 @@ class AnalyzeView:
             "saved": all(self.plan.outside[end].rate is not None and end not in self.inputs["supply"] for end in ends),
         }
 
-    # INFO: Parcels grouped by what they make, each with its ports, its run now, the change to make and its run after.
+    # INFO: One tab per product, listing the parcels that make it with their links, changes and output before and after.
     def _functions(self) -> list[dict]:
         groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
         for name, parcel in self.plan.parcels.items():
@@ -230,7 +230,7 @@ class AnalyzeView:
             })
         return nodes
 
-    # INFO: The calculator's own plan for the copy's main output at the rate the changes reach, next to the copy.
+    # INFO: Our own plan for the copy's main product at the improved rate, to compare with the copy.
     def _rebuild(self, overview: dict) -> dict | None:
         made = {kind.item for kind in self.after.kinds}
         products = [(after, item) for item, _, after in overview["out"] if item in made and after > 0]
@@ -266,7 +266,7 @@ class AnalyzeView:
         self.items |= set(plan.steps)
         return found
 
-    # INFO: Lays the copy out the way the game draws it, at the parcels' own spots, with what each link carries now.
+    # INFO: Draws the copy the way the game does, at each parcel's map position, with the flow on every link.
     def _map(self) -> dict | None:
         plan, look = self.plan, DRAWING
         if any(parcel.x is None or parcel.y is None for parcel in plan.parcels.values()):

@@ -22,7 +22,7 @@ class End:
     kind: str = "production"
 
 
-# INFO: One middle node with the other nodes around it, so every maker works equally hard.
+# INFO: A middle node with the others around it, so every maker gets an equal share.
 @dataclass(frozen=True)
 class Star:
     front: int

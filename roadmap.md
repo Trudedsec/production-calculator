@@ -81,3 +81,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-20 | Analyzer G6: the copy drawn as the game draws it, with each link's flow | b39f0d1 |
 | 2026-12-20 | Analyzer G7: tabs per function, each parcel's change and prediction, the player's own inputs run again | 9ce914d |
 | 2026-12-20 | Analyzer G5 + G8: a Source's rate from the save, what each input runs, only changes the input can use | d795b9c |
+| 2026-12-20 | Notes rewritten in plain words, by game mechanic | |

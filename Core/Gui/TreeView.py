@@ -96,7 +96,7 @@ class TreeView:
             **TreeView._network(blueprint),
         }
 
-    # INFO: Every link of the layout by item with what it carried in the simulation, what each end is and what is wrong with it.
+    # INFO: Each link by item: what it carried in the sim, its two ends, and any problem.
     @staticmethod
     def _network(blueprint: Blueprint) -> dict:
         layout, flows = blueprint.layout, blueprint.run.flows
@@ -128,7 +128,7 @@ class TreeView:
             "inside": TreeView._inside(blueprint),
         }
 
-    # INFO: What is built inside each parcel, by the game's own building names, and how many of its slots that takes.
+    # INFO: What each parcel holds, by game building name, and how many slots it uses.
     @staticmethod
     def _inside(blueprint: Blueprint) -> dict:
         layout, switch, power = blueprint.layout, blueprint.layout.switch, blueprint.plan.power
