@@ -28,6 +28,17 @@ The plans open as one page with four tabs:
 
 The same page runs **inside the game** as a panel. There it reads your save, so it knows your mode and research, and marks the products you can't make yet with the research they need. It follows the game's light or dark theme and the colour of the mode you're playing.
 
+The panel answers four questions:
+
+| Question | What you give it | What you get |
+|---|---|---|
+| **I want** | a product and how many per tick | the four plans above |
+| **I have** | an item and how many per tick | everything that rate can keep going, each one a click away from its plan |
+| **Can I make** | what you have and what you want | whether it's enough, and the most it can make |
+| **Analyze my copy** | parcels you copied in the game (Ctrl+C) | what each parcel makes, what holds it back, and what to change |
+
+**Analyze my copy** works on your real factory. Select parcels in the game, press **Ctrl+C** (it needs the Blueprint research), then paste in the panel with **Ctrl+V**. It runs your parcels tick by tick with the game's own rules and gives every product its own tab: each parcel with its buildings and links, what it makes now, the change to make, and what it makes after. It reads each Source's rank from your save, so it knows how much ore really comes in. If 512 ore a tick feeds 16 parcels that need 64 each, it tells you that runs 8 of them at full speed, and doesn't ask for links the ore can't fill. Type in other numbers (a Source's rate, power, buildings, links) and it works it out again.
+
 ## Just playing?
 
 Download **Production Calculator.exe** from the [latest release](https://github.com/Trudedsec/production-calculator/releases/latest) and follow [INSTALL.md](INSTALL.md). It needs nothing but the game: you add one line to the game's Launch Options in Steam, and the calculator starts and stops with the game.
@@ -95,5 +106,4 @@ It asks for the mode, the power source, anything you don't want to use, the prod
 
 ## Not covered yet
 
-- Edge Throughput Tiers 4–5 and Input/Output Parcels Limit Tier 10.
 - Custom mode has no rules of its own in the game yet. Until it does, the calculator plans it on Factory Empire or Infinite rules, with a dial for each tier.

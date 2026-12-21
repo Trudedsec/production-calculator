@@ -7,7 +7,7 @@ The calculator opens as a panel inside the game. Pick a product and how many you
 
 ## 1. Put the calculator somewhere it can stay
 
-1. Download **Production-Calculator-v1.3.zip** from the release page and open it.
+1. Download **Production-Calculator-v1.4.zip** from the release page and open it.
 2. Make a folder you won't delete, for example **Documents\Production Calculator**.
 3. Move **Production Calculator.exe** into it. Steam will start it from there every time.
 4. Double-click it once. Windows may say "Windows protected your PC", because the calculator isn't from a known publisher. Click **More info**, then **Run anyway**.
