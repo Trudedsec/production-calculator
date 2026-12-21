@@ -84,11 +84,11 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-20 | Notes rewritten in plain words, by game mechanic | cb1606e |
 | 2026-12-20 | Recipes: extracted resources are complexity 0 | f5996d1 |
 | 2026-12-20 | Recipes: extracted resources worked out from each mode's recipes | f63250f |
-| 2026-12-20 | CopySim waits for slow parcels, and counts what was really taken and made on the side | |
-| 2026-12-20 | One place for what makers take and give at full speed, and for setting up a parcel's work | |
-| 2026-12-21 | Created optimizations where FactorySim and CopySim were put into one Engine | |
-| 2026-12-21 | A parcel's links looked up, relaned and cut in one place | |
-| 2026-12-21 | Source rates, link limits and cable lanes each kept in one place | |
-| 2026-12-21 | The three pages share their colours and helpers in one file | |
-| 2026-12-21 | Faster ticks: links repeat an unchanged move, only overdrawn stock is reset | |
-| 2026-12-21 | The same factory is simulated once | |
+| 2026-12-20 | CopySim waits for slow parcels, and counts what was really taken and made on the side | 489a706 |
+| 2026-12-20 | One place for what makers take and give at full speed, and for setting up a parcel's work | 3d516c0 |
+| 2026-12-21 | Created optimizations where FactorySim and CopySim were put into one Engine | 5a6d2bf |
+| 2026-12-21 | A parcel's links looked up, relaned and cut in one place | b8ca096 |
+| 2026-12-21 | Source rates, link limits and cable lanes each kept in one place | f4bc9ec |
+| 2026-12-21 | The three pages share their colours and helpers in one file | 0f38e40 |
+| 2026-12-21 | Faster ticks: links repeat an unchanged move, only overdrawn stock is reset | dd390fd |
+| 2026-12-21 | The same factory is simulated once | eeeee95 |
