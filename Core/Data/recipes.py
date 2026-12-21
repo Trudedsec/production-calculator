@@ -144,6 +144,7 @@ class Production_Chain:
         self.production_chain = {**BASE_RECIPES, **(INFINITE_RECIPES if self.mode == INFINITE else {})}
 
     COMPLEXITY_UNKNOWN = "UNKNOWN"
+    COMPLEXITY_0 = "COMPLEXITY_0"
     COMPLEXITY_1 = "COMPLEXITY_1"
     COMPLEXITY_2 = "COMPLEXITY_2"
     COMPLEXITY_3 = "COMPLEXITY_3"
@@ -159,6 +160,8 @@ class Production_Chain:
             return self.COMPLEXITY_UNKNOWN
 
         ingredients = list(ingredients_of(recipe))
+        if not ingredients:
+            return self.COMPLEXITY_0
 
         if all(ingredient in EXTRACTED_RESOURCES for ingredient in ingredients):
             return self.COMPLEXITY_1

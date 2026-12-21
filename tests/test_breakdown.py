@@ -126,3 +126,10 @@ def test_reach_rejects_a_product_not_made_from_the_item(engine):
         engine.reach("iron_ore", 256, "silicon", 1)
     with pytest.raises(InvalidInput):
         engine.reach("steel", 10, "steel", 1)
+
+
+def test_extracted_resources_are_complexity_0_and_their_first_products_complexity_1():
+    chain = Production_Chain()
+    assert chain.categorize_recipe("coal") == chain.COMPLEXITY_0
+    assert chain.categorize_recipe("iron_plates") == chain.COMPLEXITY_1
+    assert set(chain.get_all_recipes_by_complexity(chain.COMPLEXITY_0)) == set(EXTRACTED_RESOURCES)
