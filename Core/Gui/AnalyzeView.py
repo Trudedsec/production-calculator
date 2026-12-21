@@ -26,6 +26,7 @@ class AnalyzeView:
         self.sim = CopySim(self.plan, switch, **given)
         self.now = self.sim.Run()
         self.shorts = self.sim.Shorts()
+        self.budgets = {budget.item: budget for budget in self.sim.Inputs()}
         self.fixed, self.changes = improve(self.plan, switch, **given)
         self.after_sim = CopySim(self.fixed, switch, **given)
         self.after = self.after_sim.Run()
@@ -76,7 +77,7 @@ class AnalyzeView:
             gives = sorted(self.sim.feeds.get(name, ()))
             if gives:
                 ends.append({
-                    "id": name, "name": end.name, "kind": end.kind, "items": gives,
+                    "id": name, "name": end.name, "kind": end.kind, "items": gives, "saved": end.rate,
                     "now": round(sum(run.carried for run in self.now.links if run.link.source == name), 3),
                     "after": round(sum(run.carried for run in self.after.links if run.link.source == name), 3),
                 })
@@ -87,9 +88,24 @@ class AnalyzeView:
             "in": [[item, rate(now, item, "taken_in"), rate(after, item, "taken_in")]
                    for item in both if rate(now, item, "taken_in") or rate(after, item, "taken_in")],
             "ends": ends,
+            "inputs": [self._budget(budget) for budget in self.budgets.values()],
             "power": [round(self.now.power_used, 2), round(self.after.power_used, 2), round(self.now.power_share, 4)],
             "changes": sum(1 for change in self.changes if not change.why_not),
             "skipped": [[self.plan.parcels[name].name, self.names.get(building, (building,))[0]] for name, building in self.now.skipped],
+        }
+
+    # CALC_MATH: What one input can run: the parcels using it, what each needs at full speed, and how many of them it keeps at full speed.
+    def _budget(self, budget) -> dict:
+        needs = {round(need, 6) for _, need in budget.users}
+        each = needs.pop() if len(needs) == 1 else None
+        ends = [end for end, items in self.sim.feeds.items() if budget.item in items]
+        self.items.add(budget.item)
+        return {
+            "item": budget.item, "supply": None if budget.supply is None else round(budget.supply, 3),
+            "need": round(budget.need, 3), "share": round(budget.share, 4), "users": len(budget.users),
+            "each": each, "full": None if budget.supply is None or not each else int(budget.supply // each + 1e-9),
+            "from": [self._name(end) for end in ends],
+            "saved": all(self.plan.outside[end].rate is not None and end not in self.inputs["supply"] for end in ends),
         }
 
     # INFO: Parcels grouped by what they make, each with its ports, its run now, the change to make and its run after.
@@ -109,6 +125,8 @@ class AnalyzeView:
                 "now": round(sum(parcel["now"]["total"] for parcel in parcels), 3),
                 "after": round(sum(parcel["after"]["total"] for parcel in parcels), 3),
                 "full": round(sum(parcel["full"] for parcel in parcels), 3),
+                "inputs": sorted({port["item"] for parcel in parcels for port in parcel["ports"]
+                                  if port["way"] == "in" and port["item"] in self.budgets}),
                 "math": [{"item": check.item, "made_full": round(check.made_full, 3), "used_full": round(check.used_full, 3),
                           "off": round(check.makers_off, 2), "maker": check.maker} for check in checks],
             })
@@ -163,8 +181,12 @@ class AnalyzeView:
             return {"made": {}, "total": 0.0, "share": None, "why": None}
         share = min(kind.uptime for kind in kinds)
         short = next((short for short in shorts if short.parcel == name), None)
+        taken = {item for work in self.sim.works.get(name, ()) for item, _ in work.inputs}
+        tight = min((budget for item, budget in self.budgets.items() if item in taken), key=lambda budget: budget.share, default=None)
         why = None
-        if short:
+        if tight and share < 0.995 and tight.share < 0.995 and (not short or tight.share <= short.carry / short.need + 0.005):
+            why = ["input", tight.item, round(tight.supply, 3), round(tight.need, 3)]
+        elif short:
             why = [short.way, short.item, round(short.carry, 3), round(short.need, 3)]
         elif share < 0.995:
             slowest = min(kinds, key=lambda kind: kind.uptime)

@@ -15,5 +15,6 @@ from Core.Data.power import (
 )
 from Core.Data.recipes import EXTRACTED_RESOURCES, RECIPE_TAGS, Production_Chain, ingredients_of
 from Core.Data.research import LAST_ENERGY_TIER, RESEARCH, unlocked_by
+from Core.Data.sources import SOURCE_TOP_RANK, SOURCE_WAKE_RATE, source_rate
 from Core.Data.supply import HUB_PORTS, ONE_PER_ITEM, SUPPLY, SUPPLY_STORAGE, SupplyLevel
 from Core.Data.upgrades import TechUpgrades, energy_share

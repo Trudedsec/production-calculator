@@ -168,6 +168,7 @@
 						mode: row.manifest?.gameMode ?? row.gameMode ?? 'macro',
 						time: row.manifest?.timestamp ?? row.timestamp,
 						research: done.filter(([, value]) => value).map(([id]) => id),
+						sources: sections.sources?.sourceState ?? row.sourceState ?? {},
 					});
 				};
 				reading.onerror = () => resolve(null);
@@ -319,14 +320,19 @@
 		}
 	}
 
-	// CODE_INTERACT: Sends the parcels copied in the game to the calculator.
+	// CODE_INTERACT: Sends the parcels copied in the game to the calculator, with the rank each Source it touches has in the save.
 	async function analyze() {
 		if (!clipboard) throw new Error('Nothing copied yet. Select parcels in the game and press Ctrl+C (it needs the Blueprint research, like the game\'s own copy).');
+		const sources = Object.values((await readSave())?.sources ?? {});
+		const outside = Object.fromEntries(Object.entries(clipboard.outside).map(([id, end]) => {
+			const source = sources.find((one) => one?.parcelId === id);
+			return [id, source ? { ...end, rung: source.rungId ?? null, awake: Boolean(source.awake) } : end];
+		}));
 		let reply;
 		try {
 			reply = await fetch(`${SERVER}/analyze?${query()}`, {
 				method: 'POST', headers: { 'Content-Type': 'text/plain' },
-				body: JSON.stringify({ mode: clipboard.mode, save: save?.name ?? '', ...clipboard }),
+				body: JSON.stringify({ mode: clipboard.mode, save: save?.name ?? '', ...clipboard, outside }),
 			});
 		} catch {
 			throw new Error('The calculator is not running. Start it with: .venv\\Scripts\\python.exe mod.py');
@@ -390,7 +396,7 @@
 			for (const end of [link.source, link.target]) {
 				if (ids.has(end) || end in outside) continue;
 				const other = lookup(end);
-				outside[end] = { name: other?.name ?? end, type: other?.parcelType ?? 'unknown', x: other?.x, y: other?.y };
+				outside[end] = { name: other?.name ?? end, type: other?.parcelType ?? 'unknown', x: other?.x, y: other?.y, storage: other?.maxResources };
 			}
 		}
 		return {

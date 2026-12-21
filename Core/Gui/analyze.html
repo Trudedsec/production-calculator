@@ -166,7 +166,8 @@ function status(text, bad = false) {
 function why(state) {
   if (!state || state.share == null) return '<span class="soft">—</span>';
   const [kind, item, carry, need] = state.why || [];
-  const text = kind === "in" ? `${thing(item)} links bring ${rate(carry)} of ${rate(need)}`
+  const text = kind === "input" ? `${thing(item)} coming in is ${rate(carry)} for ${rate(need)} of need`
+    : kind === "in" ? `${thing(item)} links bring ${rate(carry)} of ${rate(need)}`
     : kind === "out" ? `${thing(item)} links take ${rate(carry)} of ${rate(need)}`
     : kind === "blocked" ? `full: nowhere to send ${thing(item)}`
     : kind === "waits" ? `waits for ${thing(item)} from upstream`
@@ -193,6 +194,7 @@ function cutText(change) {
 function changes(parcel) {
   if (parcel.changes.length) return `<ul class="plain change">${parcel.changes.map(change => changeText(parcel, change)).join("")}</ul>`;
   const [kind, item] = parcel.now.why || [];
+  if (kind === "input") return `<span class="soft">Nothing on this parcel: every ${esc(name(item))} coming in is already used, so more links won't bring more.</span>`;
   if (kind === "waits") return `<span class="soft">Nothing on this parcel: the ${esc(name(item))} it needs runs short upstream.</span>`;
   if (kind === "power") return '<span class="soft">Nothing on this parcel: it needs more power.</span>';
   if (kind === "blocked") return `<span class="soft">Nothing on this parcel: what takes its ${esc(name(item))} is full.</span>`;
@@ -226,6 +228,18 @@ function buildings(parcel) {
     <span>× ${esc(building.shown)}</span></div>`).join("") || '<span class="soft">empty</span>';
 }
 
+// CALC_MATH: What one input runs: "512 a tick runs 8 of your 16 parcels at full speed (64 each), or all 16 at 50%".
+function budget(input) {
+  const from = input.from.map(esc).join(", ");
+  if (input.supply == null) return `<p>${thing(input.item)} from ${from}: we don't know what it gives, so it counts as all ${rate(input.need)} the buildings need. Type it in on the Overview.</p>`;
+  const where = input.saved ? ' <span class="soft">(its rank in your save)</span>' : "";
+  const users = `${plural(input.users, "parcel")} ${input.users === 1 ? "needs" : "need"}`;
+  const need = input.each && input.users > 1 ? `${rate(input.each)} each at full speed (${rate(input.need)} in all)` : `${rate(input.need)} at full speed`;
+  if (input.share >= 0.995) return `<p>${thing(input.item)}: ${from} gives ${rate(input.supply)}${where}. Your ${users} ${need}: <span class="good">enough for all of them${input.supply > input.need + 1e-6 ? `, ${rate(input.supply - input.need)} to spare` : ""}</span>.</p>`;
+  const runs = input.full != null && input.users > 1 ? `it runs ${input.full} of them at full speed, or all ${input.users} at ${percent(input.share)}` : `it runs them at ${percent(input.share)}`;
+  return `<p>${thing(input.item)}: ${from} gives ${rate(input.supply)}${where}. Your ${users} ${need}: <span class="warn">${runs}</span>. More links won't add any: only more ${esc(name(input.item))} will.</p>`;
+}
+
 // INFO: One function's parcels: each with its buildings and links to edit, now, the change to make, and after.
 function functionTab(fn) {
   const math = fn.math.map(row => {
@@ -241,7 +255,7 @@ function functionTab(fn) {
       <div class="card"><div class="soft">With the changes below</div><div class="big ${gained(fn.now, fn.after) ? "good" : ""}">${rate(fn.after)}</div></div>
       <div class="card"><div class="soft">Every building at full speed</div><div class="big">${rate(fn.full)}</div></div>
     </div>
-    ${math}
+    ${math}${DATA.overview.inputs.filter(input => fn.inputs.includes(input.item)).map(budget).join("")}
     <div class="sheet"><table>
       <thead><tr><th>Parcel</th><th>Buildings</th><th>Links (→ in, ← out)</th><th>Now</th><th>Change to make</th><th>After</th></tr></thead>
       <tbody>${fn.parcels.map(parcel => `<tr class="parcel">
@@ -264,7 +278,7 @@ function overview() {
   const rows = (list, word) => list.map(([item, now, after]) => `<tr><td>${thing(item)}</td><td class="num">${rate(now)}</td><td class="num ${gained(now, after) ? "good" : ""}">${rate(after)}</td></tr>`).join("")
     || `<tr><td colspan="3" class="soft">${word}</td></tr>`;
   const ends = o.ends.map(end => `<label>${esc(end.name)} <span class="soft">(${esc(end.kind)})</span> gives
-    <input type="number" min="0" step="any" placeholder="any" value="${inputs.supply?.[end.id] ?? ""}" data-path="${path(["supply", end.id])}" class="${edited(["supply", end.id])}">
+    <input type="number" min="0" step="any" placeholder="${end.saved ?? "any"}" value="${inputs.supply?.[end.id] ?? ""}" data-path="${path(["supply", end.id])}" class="${edited(["supply", end.id])}">
     ${end.items.map(thing).join(", ")} a tick <span class="soft">· takes ${rate(end.now)} now, ${rate(end.after)} after the changes</span></label>`).join("");
   return `
     <h2>What it makes</h2>${lead}${ours}
@@ -273,7 +287,9 @@ function overview() {
       <thead><tr><th>Comes in from outside</th><th class="num">Now</th><th class="num">With the changes</th></tr></thead><tbody>${rows(o.in, "Nothing comes in.")}</tbody>
     </table></div>
 
-    <h2>Tell it more <span class="soft">· blank means "as much as it needs"</span></h2>
+    ${o.inputs.length ? `<h2>What the inputs run</h2>${o.inputs.map(budget).join("")}` : ""}
+
+    <h2>Tell it more <span class="soft">· blank means the rank in your save, or "as much as it needs" when that isn't known</span></h2>
     <div class="card ask">${ends}
       <label>Power for the copy <input type="number" min="0" step="any" placeholder="enough" value="${inputs.power ?? ""}" data-path="${path(["power"])}" class="${edited(["power"])}">
         <span class="soft">· it uses ${num(o.power[0])} now, ${num(o.power[1])} after the changes${o.power[2] < 0.995 ? `, gets ${percent(o.power[2])} of what it asks` : ""}</span></label>

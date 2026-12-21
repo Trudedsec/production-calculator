@@ -47,7 +47,8 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | G2 | Constraints: link capacity by the game's route table and patch cable lanes (with their research), room for more links at both ends; slots and link counts shown. Still to do: storage, research the copy needs | part |
 | G3 | Run the exact copy tick by tick (CopySim): what each parcel makes and what holds it back, as built and with every link big enough. Same as the game's own code to 1e-12 on a real copy, beacons and a mixed parcel (tools/versus_copy.py) | done |
 | G4 | Improvements per parcel: more links or the fewest patch cable lanes that do, node links to take out (each tried in the run, kept if it makes more), makers short or spare; the calculator's own rebuild of the same output next to it | done |
-| G5 | Outside ends and power: the player types what a Source or outside node gives and the power there is; blank still means enough. Still to do: read a Source's rate from the game | part |
+| G5 | Outside ends and power: the player types what a Source or outside node gives and the power there is. A Source's rate comes from its rank in the save (4 doubled once per rank: rank 7 gives 512), and it keeps what isn't taken up to its storage, like the game. Blank for an outside node still means enough | done |
+| G8 | Reason from the input: each input against what its buildings need at full speed ("512 runs 8 of your 16 parcels at full speed, or all 16 at 50%"), a parcel held back by it says so, and a change is only listed when the run with that input proves it makes more | done |
 | G6 | Map: the copy drawn at the game's own spots with the game's box, node and handle sizes, each link with what it carries in the run | done |
 | G7 | One tab per function, a parcel per row: its buildings, links and lanes to edit, now, the change to make (Use it), after. Every edit runs again | done |
 
@@ -79,3 +80,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-20 | Analyzer G3: run the copy tick by tick, what holds it back and the fix, the math at full speed | dfbd960 |
 | 2026-12-20 | Analyzer G6: the copy drawn as the game draws it, with each link's flow | b39f0d1 |
 | 2026-12-20 | Analyzer G7: tabs per function, each parcel's change and prediction, the player's own inputs run again | 9ce914d |
+| 2026-12-20 | Analyzer G5 + G8: a Source's rate from the save, what each input runs, only changes the input can use | |

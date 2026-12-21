@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from Core.Data import INFINITE, BeaconInfo, route
+from Core.Data import INFINITE, BeaconInfo, route, source_rate
 from Core.errors import InvalidInput
 from Core.Gui import Bridge as bridge
 from Core.Gui.AnalyzeView import AnalyzeView
@@ -46,8 +46,8 @@ SMELTERS = {
 }
 
 
-def view(data, switch=None):
-    return AnalyzeView(FactoryPlan(data), switch or Selector(INFINITE))
+def view(data, switch=None, inputs=None):
+    return AnalyzeView(FactoryPlan(data), switch or Selector(INFINITE), inputs=inputs)
 
 
 def with_link(data, lanes):
@@ -226,3 +226,66 @@ def test_the_map_draws_parcels_where_the_game_has_them_with_the_games_sizes():
 
 def test_a_copy_without_spots_has_no_map():
     assert view(SMELTERS).Data()["map"] is None
+
+
+# INFO: Sixteen parcels of 32 copper smelters, each on one ore link, fed by one Source: the player's own Copper Plates copy.
+def sixteen(rung, count=16):
+    parcels = [{"id": "n", "name": "Node-1", "type": "node", "links": 25, "storage": 1250, "buildings": []}]
+    links = [{"source": "src", "target": "n", "item": "copperOre"}]
+    for spot in range(count):
+        parcels.append({"id": f"c{spot}", "name": f"Copper Plates-{spot}", "type": "assembly", "slots": 32, "links": 6,
+                        "storage": 384, "buildings": [["copperSmelter", 32]]})
+        links += [{"source": "n", "target": f"c{spot}", "item": "copperOre"},
+                  {"source": "coal", "target": f"c{spot}", "item": "coal"},
+                  {"source": f"c{spot}", "target": "out", "item": "copperPlates"}]
+    return {"mode": "infinite", "parcels": parcels, "links": links,
+            "outside": {"src": {"name": "Source-4", "type": "source", "rung": rung, "awake": True},
+                        "coal": {"name": "Node-2", "type": "node"}, "out": {"name": "Node-13", "type": "node"}}}
+
+
+def test_a_source_gives_four_doubled_once_for_each_rank():
+    assert source_rate("copperOre:wake") == 4
+    assert source_rate("copperOre:fixed-3") == 32
+    assert source_rate("copperOre:scale-7") == 512
+    assert source_rate("copperOre:infinity-17") == 4 * 2 ** 17
+    assert source_rate("copperOre:scale-7", awake=False) == 0
+    assert source_rate(None) is None and source_rate("copperOre:scale-99") is None
+
+
+def test_ore_the_source_does_not_give_is_not_asked_for_with_more_links():
+    plan = FactoryPlan(sixteen("copperOre:scale-7"))
+    assert plan.outside["src"].rate == 512
+    fixed, changes = improve(plan, Selector(INFINITE))
+    assert changes == []
+    data = view(sixteen("copperOre:scale-7")).Data()
+    ore = next(row for row in data["overview"]["inputs"] if row["item"] == "copper_ore")
+    assert (ore["supply"], ore["need"], ore["each"], ore["users"], ore["full"], ore["share"], ore["saved"]) == (512, 1024, 64, 16, 8, 0.5, True)
+    parcel = data["functions"][0]["parcels"][0]
+    assert parcel["now"]["why"] == ["input", "copper_ore", 512, 1024] and parcel["now"]["share"] == 0.5
+
+
+def test_more_links_are_asked_for_only_while_the_source_has_ore_to_spare():
+    switch = Selector(INFINITE)
+    fixed, changes = improve(FactoryPlan(sixteen("copperOre:scale-7", 4)), switch)
+    assert [change.links for change in changes] == [1, 1, 1, 1]
+    assert CopySim(fixed, switch).Run().items["copper_plates"].sent_out == pytest.approx(128)
+    fixed, changes = improve(FactoryPlan(sixteen("copperOre:scale-8")), switch)
+    assert len(changes) == 16 and CopySim(fixed, switch).Run().items["copper_plates"].sent_out == pytest.approx(512)
+
+
+def test_a_typed_supply_beats_the_rank_in_the_save():
+    data = view(sixteen("copperOre:scale-7"), inputs={"supply": {"src": 1024}}).Data()
+    ore = next(row for row in data["overview"]["inputs"] if row["item"] == "copper_ore")
+    assert (ore["supply"], ore["share"], ore["saved"]) == (1024, 1, False)
+    assert data["overview"]["out"] == [["copper_plates", 256, 512]]
+
+
+def test_a_source_keeps_what_isnt_taken_up_to_its_storage_like_the_game():
+    data = sixteen("copperOre:scale-7", 4)
+    data["outside"]["src"]["storage"] = 5000
+    plan = FactoryPlan(data)
+    assert (plan.outside["src"].rate, plan.outside["src"].storage) == (512, 5000)
+    banked, unbanked = CopySim(plan, Selector(INFINITE)), CopySim(FactoryPlan(sixteen("copperOre:scale-7", 4)), Selector(INFINITE))
+    for sim in (banked, unbanked):
+        assert sim.Run().items["copper_plates"].sent_out == pytest.approx(64)
+    assert banked.stocks["src"]["copper_ore"] == pytest.approx(5000 - 128) and unbanked.stocks["src"]["copper_ore"] == pytest.approx(512 - 128)
