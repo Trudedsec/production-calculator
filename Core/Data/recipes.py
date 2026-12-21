@@ -142,6 +142,7 @@ class Production_Chain:
     def __init__(self, mode=EMPIRE):
         self.mode = find_mode(mode).name
         self.production_chain = {**BASE_RECIPES, **(INFINITE_RECIPES if self.mode == INFINITE else {})}
+        self.extracted_resources = {name for name, recipe in self.production_chain.items() if not ingredients_of(recipe)}
 
     COMPLEXITY_UNKNOWN = "UNKNOWN"
     COMPLEXITY_0 = "COMPLEXITY_0"
@@ -163,10 +164,10 @@ class Production_Chain:
         if not ingredients:
             return self.COMPLEXITY_0
 
-        if all(ingredient in EXTRACTED_RESOURCES for ingredient in ingredients):
+        if all(ingredient in self.extracted_resources for ingredient in ingredients):
             return self.COMPLEXITY_1
 
-        if any(ingredient in EXTRACTED_RESOURCES for ingredient in ingredients):
+        if any(ingredient in self.extracted_resources for ingredient in ingredients):
             return self.COMPLEXITY_2
 
         intermediate_complexities = [self.categorize_recipe(ingredient) for ingredient in ingredients]
@@ -218,9 +219,9 @@ class Production_Chain:
         while to_visit:
             item = to_visit.pop()
             recipe = self.get_recipe(item)
-            if item in EXTRACTED_RESOURCES:
+            if item in self.extracted_resources:
                 Erecipes[item] = recipe
-            if item not in Precipes and (item == product or item not in EXTRACTED_RESOURCES):
+            if item not in Precipes and (item == product or item not in self.extracted_resources):
                 Precipes[item] = recipe
                 to_visit.extend(ingredients_of(recipe))
         return Precipes, Erecipes

@@ -133,3 +133,8 @@ def test_extracted_resources_are_complexity_0_and_their_first_products_complexit
     assert chain.categorize_recipe("coal") == chain.COMPLEXITY_0
     assert chain.categorize_recipe("iron_plates") == chain.COMPLEXITY_1
     assert set(chain.get_all_recipes_by_complexity(chain.COMPLEXITY_0)) == set(EXTRACTED_RESOURCES)
+
+
+@pytest.mark.parametrize("mode", ["Factory Empire", "Infinite"])
+def test_the_extracted_resources_are_the_recipes_with_no_ingredients(mode):
+    assert Production_Chain(mode).extracted_resources == set(EXTRACTED_RESOURCES)
