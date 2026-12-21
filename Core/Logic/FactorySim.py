@@ -4,11 +4,12 @@ import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from Core.Data import COAL, COAL_ASH, COAL_PLANT, FREE_ENERGY, OWN_POWER, POWER, SOLAR_ARRAY, SUPPLY_STORAGE
+from Core.Data import COAL, FREE_ENERGY, OWN_POWER, POWER, SOLAR_ARRAY, SUPPLY_STORAGE
 from Core.errors import require_whole
 from Core.Logic.Layout import Layout
 from Core.Logic.ProdEng import ProdEng
 from Core.Logic.Tick import UNLIMITED, Network, Wire, Work, power, run_parcel
+from Core.Logic.Works import coal_work
 
 
 @dataclass(frozen=True)
@@ -80,10 +81,7 @@ class FactorySim:
             if layout.plan.power.source == SOLAR_ARRAY.name:
                 self.free += buildings * SOLAR_ARRAY.energy
                 continue
-            self.works[name] = (Work(
-                COAL_ASH, buildings, tuple(COAL_PLANT.inputs.items()), tuple(COAL_PLANT.outputs.items()),
-                kind.storage, makes_energy=COAL_PLANT.energy,
-            ),)
+            self.works[name] = (coal_work(buildings, kind.storage),)
             storage[name] = kind.storage
         if layout.plan.power.source == OWN_POWER:
             self.free = UNLIMITED

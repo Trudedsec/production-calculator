@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 
 
 EPS = 1e-9
@@ -21,6 +22,16 @@ class Work:
     production: float = 1.0
     speed: float = 1.0
     beacon_energy: float = 0.0
+
+    # CALC_MATH: What the makers take per tick at full speed.
+    @cached_property
+    def takes(self) -> dict[str, float]:
+        return {item: self.count * qty * self.speed for item, qty in self.inputs}
+
+    # CALC_MATH: What the makers give per tick at full speed, byproducts included.
+    @cached_property
+    def gives(self) -> dict[str, float]:
+        return {item: self.count * value * self.production for item, value in self.outputs}
 
 
 @dataclass

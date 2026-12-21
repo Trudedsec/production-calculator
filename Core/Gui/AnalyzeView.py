@@ -153,10 +153,10 @@ class AnalyzeView:
     def _ports(self, name: str) -> list[dict]:
         flow: defaultdict[tuple[str, str], float] = defaultdict(float)
         for work in self.sim.works.get(name, ()):
-            for item, qty in work.inputs:
-                flow["in", item] += work.count * qty * work.speed
-            for item, value in work.outputs:
-                flow["out", item] += work.count * value * work.production
+            for item, need in work.takes.items():
+                flow["in", item] += need
+            for item, full in work.gives.items():
+                flow["out", item] += full
         for link in self.plan.links + self.plan.links_out:
             if name in (link.source, link.target):
                 flow.setdefault(("in" if link.target == name else "out", link.item), 0.0)

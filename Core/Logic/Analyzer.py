@@ -7,12 +7,13 @@ from copy import copy
 from dataclasses import dataclass, replace
 
 from Core.Data import (
-    COAL_ASH, COAL_PLANT, EXTENDER, EXTENDER_SLOTS, NODE_ROUTE, SOLAR_ARRAY, UNLIMITED_ROUTE, BeaconInfo,
-    game_buildings, ingredients_of, item_names, route, source_rate,
+    COAL_PLANT, EXTENDER, EXTENDER_SLOTS, NODE_ROUTE, SOLAR_ARRAY, UNLIMITED_ROUTE, BeaconInfo,
+    game_buildings, item_names, route, source_rate,
 )
 from Core.errors import InvalidInput, require_number, require_whole
 from Core.Logic.Selector import Selector
 from Core.Logic.Tick import EPS, UNLIMITED, Network, Wire, Work, power, run_parcel
+from Core.Logic.Works import coal_work, recipe_work
 
 
 @dataclass(frozen=True)
@@ -341,21 +342,16 @@ class CopySim:
                 self.solar += SOLAR_ARRAY.energy * count
                 continue
             if building == COAL_PLANT.building:
-                kinds.append((building, Work(
-                    COAL_ASH, count, tuple(COAL_PLANT.inputs.items()), tuple(COAL_PLANT.outputs.items()),
-                    parcel.storage, makes_energy=COAL_PLANT.energy,
-                )))
+                kinds.append((building, coal_work(count, parcel.storage)))
                 continue
             _, makes = names.get(building, (building, ()))
             item = items.get(makes[0]) if makes else None
             recipe = self.switch.chain.production_chain.get(item) if item else None
-            if recipe is None:
+            if item is None or recipe is None:
                 self.skipped.append((parcel.id, building))
                 continue
-            kinds.append((building, Work(
-                item, count, tuple(ingredients_of(recipe).items()),
-                ((item, recipe["output"]), *recipe.get("Byproduct", {}).items()), parcel.storage,
-                energy=recipe["Energy"], production=1 + speed + productivity, speed=1 + speed,
+            kinds.append((building, recipe_work(
+                item, recipe, count, parcel.storage, production=1 + speed + productivity, speed=1 + speed,
             )))
         return kinds
 
@@ -386,10 +382,10 @@ class CopySim:
         for name, works in self.works.items():
             flow: defaultdict[str, float] = defaultdict(float)
             for work in works:
-                for item, qty in work.inputs:
-                    flow[item] -= work.count * qty * work.speed
-                for item, value in work.outputs:
-                    flow[item] += work.count * value * work.production
+                for item, need in work.takes.items():
+                    flow[item] -= need
+                for item, full in work.gives.items():
+                    flow[item] += full
             for item, amount in flow.items():
                 way, side = ("out", "source") if amount > 0 else ("in", "target")
                 wires = [wire for _, wire in self.wires.get(item, ()) if getattr(wire, side) == name]
@@ -411,7 +407,7 @@ class CopySim:
             rates = [self.supply.get(end) for end in ends]
             users = []
             for name, works in self.works.items():
-                need = sum(work.count * qty * work.speed for work in works for used, qty in work.inputs if used == item)
+                need = sum(work.takes.get(item, 0.0) for work in works)
                 if need > EPS:
                     users.append((name, need))
             budgets.append(InputBudget(
@@ -532,8 +528,7 @@ class CopySim:
         names = game_buildings()
         for name, pairs in self.kinds.items():
             for place, (building, work) in enumerate(pairs):
-                item, value = work.outputs[0]
-                full = work.count * value * work.production
+                item, full = next(iter(work.gives.items()))
                 kind = KindRun(
                     name, building, item, work.count, self.made[name, place].rate(window), full,
                     {short: lost / looks for short, lost in self.short[name, place].items()},
@@ -545,8 +540,8 @@ class CopySim:
                 made.made += kind.made
                 if not made.maker or full / work.count > made.each:
                     made.maker, made.each = names.get(building, (building, ()))[0], full / work.count
-                for needed, qty in work.inputs:
-                    check(needed).used_full += work.count * qty * work.speed
+                for needed, need in work.takes.items():
+                    check(needed).used_full += need
         for item, amount in self.used.items():
             check(item).used = amount / window
         for item, amount in self.byproducts.items():

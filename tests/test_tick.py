@@ -52,6 +52,14 @@ def test_what_a_parcel_says_it_took_and_made_is_what_its_stock_shows(bonus, powe
     assert made.output == pytest.approx(stock["petroleum_barrel"])
 
 
+def test_full_speed_takes_and_gives_with_beacons():
+    refinery = work(
+        item="petroleum_barrel", inputs=(("oil_barrel", 10),), outputs=(("petroleum_barrel", 1), ("sulfur", 1)),
+        production=1.5, speed=1.25,
+    )
+    assert refinery.takes == {"oil_barrel": 125} and refinery.gives == {"petroleum_barrel": 15, "sulfur": 15}
+
+
 def test_full_storage_stops_the_makers():
     stock = {"iron_plates": 100.0, "gears": 250.0}
     made = make(work(), stock, 1, 0)

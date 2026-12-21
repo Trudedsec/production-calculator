@@ -4,12 +4,12 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from Core.Data import ingredients_of
 from Core.errors import InvalidInput, NoUsableOption, lookup, require_number, require_whole
 from Core.Logic.Nodes import TOLERANCE
 from Core.Logic.Options import ParcelOption, parcels_needed, strong
 from Core.Logic.Production import Producer
 from Core.Logic.Tick import Work, make
+from Core.Logic.Works import recipe_work
 
 
 @dataclass(frozen=True)
@@ -83,16 +83,9 @@ class ProdEng:
     def Work(self, option: ParcelOption) -> Work:
         recipe = self.producer.chain.get_recipe(option.recipe)
         bonus, speed = self.producer.boost(option.beacon_type, option.beacons)
-        return Work(
-            item=option.recipe,
-            count=option.buildings,
-            inputs=tuple(ingredients_of(recipe).items()),
-            outputs=((option.recipe, recipe["output"]), *recipe.get("Byproduct", {}).items()),
-            storage=self.producer.parcels[option.parcel].storage,
-            energy=recipe["Energy"],
-            production=1 + bonus,
-            speed=speed,
-            beacon_energy=option.beacons * self.producer.bec_energy,
+        return recipe_work(
+            option.recipe, recipe, option.buildings, self.producer.parcels[option.parcel].storage,
+            production=1 + bonus, speed=speed, beacon_energy=option.beacons * self.producer.bec_energy,
         )
 
     def Works(self, option: ParcelOption) -> tuple[Work, ...]:
@@ -146,10 +139,10 @@ class ProdEng:
         crafts = sum(taken[settled:]) / (ticks - settled)
         inputs = {name: qty * crafts for name, qty in work.inputs}
 
-        full = work.count * work.outputs[0][1] * work.production * power
+        full = work.gives[item] * power
         shares = {
-            name: arrives[name] / (work.count * qty * work.speed * power) if power else math.inf
-            for name, qty in work.inputs
+            name: arrives[name] / (need * power) if power else math.inf
+            for name, need in work.takes.items()
         }
         shares["output"] = min(leaves, work.storage) / full if power else math.inf
         tightest = min(shares, key=lambda name: shares[name])
