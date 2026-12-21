@@ -26,6 +26,7 @@ class Blueprint:
     plan: Plan
     layout: Layout
     run: FactoryRun
+    remarks: tuple[str, ...] = ()
 
     @property
     def works(self) -> bool:
@@ -33,7 +34,7 @@ class Blueprint:
 
     @property
     def notes(self) -> list[str]:
-        return [*self.layout.notes, *(problem.message for problem in self.plan.problems)]
+        return [*self.layout.notes, *self.remarks, *(problem.message for problem in self.plan.problems)]
 
     @property
     def power_busy(self) -> float:
@@ -168,8 +169,9 @@ class Factory:
         done: Callable[[str, Blueprint], object] = lambda goal, blueprint: None,
     ) -> dict[str, Blueprint]:
         plans = {}
+        ran: list[Blueprint] = []
         for goal, weights in GOALS.items():
-            plans[goal] = self.Build(product, rate, weights, supply_limits, RATE_BAND.get(goal, 0.0))
+            plans[goal] = self.Build(product, rate, weights, supply_limits, RATE_BAND.get(goal, 0.0), ran)
             done(goal, plans[goal])
 
         for goal, weights in GOALS.items():
@@ -177,7 +179,7 @@ class Factory:
                 if goal == "Fewest parcels" or self._winner(goal, plans, rate) is plans[goal]:
                     break
                 tried = self.Build(product, rate, replace(weights, parcels=weights.parcels * stricter), supply_limits,
-                                   RATE_BAND.get(goal, 0.0))
+                                   RATE_BAND.get(goal, 0.0), ran)
                 plans[goal] = self._winner(goal, {"before": plans[goal], "stricter": tried}, rate)
         winners = {goal: self._winner(goal, plans, rate) for goal in plans}
         for goal, winner in winners.items():
@@ -207,9 +209,10 @@ class Factory:
     # INFO: Plans and simulates one factory, then adds room where it ran short.
     def Build(
         self, product: str = PRODUCT, rate: float = RATE, weights: Weights | None = None,
-        supply_limits: Mapping[str, float] | None = None, band: float = 0.0,
+        supply_limits: Mapping[str, float] | None = None, band: float = 0.0, ran: list[Blueprint] | None = None,
     ) -> Blueprint:
         asked = rate
+        ran = [] if ran is None else ran
         rate = self.optimizer.best_rate(product, rate, band, supply_limits, weights)
         boost: dict[str, float] = {}
         at_least: dict[str, float] = {}
@@ -221,8 +224,7 @@ class Factory:
                     f"{rate:,.10g} '{product}' per tick takes {plan.parcels:,} parcels, and more than {self.BIGGEST:,} "
                     "take too long to simulate. Plan a smaller factory and build it more than once."
                 )
-            layout = Layout(plan, self.switch)
-            tried = Blueprint(plan, layout, FactorySim(layout).Run())
+            tried = self._run(plan, ran)
             if best is None or tried.run.share > best.run.share:
                 best = tried
             if tried.run.reached:
@@ -234,11 +236,20 @@ class Factory:
                     at_least[item] = step.made + plan.byproducts.get(item, 0.0)
         assert best is not None
         if abs(rate - asked) > TOLERANCE:
-            best.layout.notes.append(
+            best = replace(best, remarks=(
                 f"This plan makes {rate:,.4g} per tick, {rate / asked:.1%} of the goal: within {band:.0%} of it, "
-                "that was the cheapest to build."
-            )
+                "that was the cheapest to build.",
+            ))
         return best
+
+    # EFFICIENCY_TUNING: Two goals often end on the same factory, so it's only simulated once.
+    def _run(self, plan: Plan, ran: list[Blueprint]) -> Blueprint:
+        for before in ran:
+            if plan.same_factory(before.plan):
+                return Blueprint(plan, before.layout, before.run)
+        layout = Layout(plan, self.switch)
+        ran.append(Blueprint(plan, layout, FactorySim(layout).Run()))
+        return ran[-1]
 
     @staticmethod
     def Compare(blueprints: Mapping[str, Blueprint]) -> pd.DataFrame:

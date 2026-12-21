@@ -93,6 +93,15 @@ def test_every_science_pack_at_200(mode, product):
     assert blueprint.works and blueprint.run.share < 1.15
 
 
+def test_the_same_factory_is_simulated_once(monkeypatch):
+    runs = []
+    run = FactorySim.Run
+    monkeypatch.setattr(FactorySim, "Run", lambda sim, ticks=None: runs.append(sim.layout.plan) or run(sim, ticks))
+    plans = Factory(Selector()).Projected("drone", 200)
+    assert not any(plan.same_factory(other) for place, plan in enumerate(runs) for other in runs[:place])
+    assert [note for note in plans["Least build cost"].notes if "of the goal" in note] == list(plans["Least build cost"].remarks)
+
+
 def test_too_big_to_simulate():
     with pytest.raises(InvalidInput, match="1,000,000 'drone' per tick takes .* parcels, and more than 5,000"):
         FACTORIES["empire"].Build("drone", 1_000_000)

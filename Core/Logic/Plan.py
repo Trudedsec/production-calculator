@@ -77,5 +77,13 @@ class Plan:
         shares += [option.rate / option.needed for option in self.supply.values() if option.needed > TOLERANCE]
         return self.rate * min(shares, default=1.0)
 
+    # INFO: Whether both plans build the same factory; what they cost and what else could be built don't matter.
+    def same_factory(self, other: Plan) -> bool:
+        def built(plan: Plan) -> tuple:
+            steps = [(step.item, step.option, step.needed, step.parcels) for step in plan.steps.values()]
+            return plan.product, plan.rate, steps, list(plan.supply.items()), list(plan.byproducts.items()), plan.power
+
+        return built(self) == built(other)
+
     def is_valid(self) -> bool:
         return not self.problems
