@@ -82,3 +82,5 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-20 | Analyzer G7: tabs per function, each parcel's change and prediction, the player's own inputs run again | 9ce914d |
 | 2026-12-20 | Analyzer G5 + G8: a Source's rate from the save, what each input runs, only changes the input can use | d795b9c |
 | 2026-12-20 | Notes rewritten in plain words, by game mechanic | cb1606e |
+| 2026-12-20 | Recipes: extracted resources are complexity 0 | f5996d1 |
+| 2026-12-20 | Recipes: extracted resources worked out from each mode's recipes | f63250f |
