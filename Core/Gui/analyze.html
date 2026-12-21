@@ -161,10 +161,9 @@ function why(state) {
 
 function changeText(parcel, change) {
   if (change.why_not) return `<li class="warn">${thing(change.item)}: can't, ${esc(change.why_not)}.</li>`;
-  const apply = `<button type="button" class="small go" data-apply="${path([parcel.id, change.way, change.item, change.links, change.lanes])}">Use it</button>`;
+  const apply = `<button type="button" class="small go" data-apply="${path([parcel.id, change.way, change.item, change.add, change.lanes])}">Use it</button>`;
   if (change.links) {
-    const words = `${change.links} more ${esc(name(change.item))} link${change.links === 1 ? "" : "s"} ${change.way === "in" ? "from" : "to"} ${esc(change.other)}`;
-    return `<li>Add ${icon(change.item)}${words}${apply}</li>`;
+    return `<li>Add a ${thing(change.item)} link ${change.way === "in" ? "from" : "to"} ${esc(change.other)}${apply}</li>`;
   }
   return `<li>Use a ${change.lanes}-lane patch cable on its ${thing(change.item)} link${apply}</li>`;
 }
@@ -199,8 +198,9 @@ function ports(parcel) {
     const enough = port.carry == null || port.carry >= port.need - 1e-9;
     const carry = port.carry == null ? "no limit" : `carry ${rate(port.carry)}`;
     const others = port.other.length ? ` ${port.way === "in" ? "from" : "to"} ${port.other.join(", ")}` : "";
-    return `<div class="port" title="${esc(name(port.item) + others)}"><span class="way">${port.way === "in" ? "→" : "←"}</span>${icon(port.item)}
-      <input type="number" min="0" step="1" value="${port.links}" data-path="${path(["links", parcel.id, key])}" class="${edited(["links", parcel.id, key])}" aria-label="${esc(name(port.item))} links ${port.way}">
+    const most = `. Up to ${port.most} here: the game allows one link to each node.`;
+    return `<div class="port" title="${esc(name(port.item) + others + most)}"><span class="way">${port.way === "in" ? "→" : "←"}</span>${icon(port.item)}
+      <input type="number" min="0" max="${port.most}" step="1" value="${port.links}" data-path="${path(["links", parcel.id, key])}" class="${edited(["links", parcel.id, key])}" aria-label="${esc(name(port.item))} links ${port.way}">
       ${lanes}<span class="${enough ? "soft" : "bad"}">${carry}${port.need ? ` of ${rate(port.need)}` : ""}</span></div>`;
   }).join("");
 }
@@ -400,11 +400,14 @@ function parcelById(id) {
   return DATA.functions.flatMap(fn => fn.parcels).find(parcel => parcel.id === id);
 }
 
-function apply(id, way, item, links, lanes) {
+function apply(id, way, item, add, lanes) {
   const parcel = parcelById(id), port = parcel?.ports.find(each => each.way === way && each.item === item);
   if (!port) return;
   const key = `${way}:${item}`;
-  if (links) set(["links", id, key], port.links + links);
+  if (add) {
+    set(["add"], [...(inputs.add || []), add]);
+    if (inputs.links?.[id]?.[key] !== undefined) set(["links", id, key], ++port.links);
+  }
   if (lanes) set(["lanes", id, key], lanes);
 }
 
@@ -416,7 +419,7 @@ document.addEventListener("click", event => {
   if (target.dataset.cut) set(["cut"], [...(inputs.cut || []), JSON.parse(target.dataset.cut)]);
   if (target.dataset.applyAll) {
     for (const parcel of DATA.functions.flatMap(fn => fn.parcels)) {
-      for (const change of parcel.changes.filter(change => !change.why_not)) apply(parcel.id, change.way, change.item, change.links, change.lanes);
+      for (const change of parcel.changes.filter(change => !change.why_not)) apply(parcel.id, change.way, change.item, change.add, change.lanes);
     }
     const cuts = DATA.nodes.flatMap(node => node.changes.filter(change => change.cut).map(change => change.cut));
     if (cuts.length) set(["cut"], [...(inputs.cut || []), ...cuts]);

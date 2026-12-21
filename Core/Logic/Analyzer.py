@@ -11,6 +11,7 @@ from Core.Data import (
 )
 from Core.errors import InvalidInput, require_number, require_whole
 from Core.Logic.Engine import Engine
+from Core.Logic.Nodes import HUB_INPUT, HUB_OUTPUT, NODE
 from Core.Logic.Selector import Selector
 from Core.Logic.Tick import EPS, UNLIMITED, Made, Wire, Work
 from Core.Logic.Works import coal_work, recipe_work
@@ -58,6 +59,11 @@ class PlannedLink:
 # INFO: One parcel's links for one item, coming "in" or going "out".
 def port_links(links: Iterable[PlannedLink], parcel: str, way: str, item: str) -> list[PlannedLink]:
     return [link for link in links if link.item == item and link.end(way) == parcel]
+
+
+def linked(parcel: str, way: str, item: str, other: str, lanes: int = 1) -> PlannedLink:
+    source, target = (other, parcel) if way == "in" else (parcel, other)
+    return PlannedLink(source, target, item, lanes)
 
 
 def with_lanes(links: Iterable[PlannedLink], port: list[PlannedLink], lanes: int) -> list[PlannedLink]:
@@ -148,6 +154,20 @@ class FactoryPlan:
         changed = copy(self)
         changed._set_links(links)
         return changed
+
+    # RESOURCE_LIMIT: The game takes one link per item between two parcels, so each extra link needs another node with that item.
+    def MoreLinks(self, parcel: str, way: str, item: str, many: int) -> list[PlannedLink]:
+        links = [link for link in self.every_link if link.item == item]
+        port = port_links(links, parcel, way, item)
+        near = {parcel} | {end for link in links if link.touches(parcel) for end in (link.source, link.target)}
+        passing = {link.end(way) for link in links if link.end(way) in self.parcels}
+        beyond = {link.other(way) for link in links if link.other(way) in self.outside}
+        kinds, joins = self.kinds, (NODE, HUB_OUTPUT if way == "in" else HUB_INPUT)
+        free = {name: self.parcels[name].links - self.Used(name) for name in passing | {parcel}}
+        ends = [name for name in (passing | beyond) - near if kinds[name] in joins and free.get(name, 1) > 0]
+        ends.sort(key=lambda name: (name in beyond, -free.get(name, 0), name))
+        lanes = max((link.lanes for link in port), default=1)
+        return [linked(parcel, way, item, end, lanes) for end in ends[:max(0, min(many, free[parcel]))]]
 
     def Outside(self, parcel: str) -> tuple[list[tuple[str, OutsideEnd]], list[tuple[str, OutsideEnd]]]:
         unknown = OutsideEnd("a parcel outside the copy", "unknown")
@@ -580,31 +600,28 @@ def improve(plan: FactoryPlan, switch: Selector, rounds: int = 6, **given) -> tu
         shorts = [short for short in sim.Shorts() if (short.parcel, short.item, short.way) not in tried]
         if not shorts:
             break
-        links = plan.every_link
-        room = {name: parcel.links - plan.Used(name) for name, parcel in plan.parcels.items()}
         for short in shorts:
             tried.add((short.parcel, short.item, short.way))
-            mine = port_links(links, short.parcel, short.way, short.item)
+            port = short.parcel, short.way, short.item
+            mine = port_links(plan.every_link, *port)
             if not mine:
                 changes.append(Change(short.parcel, short.item, short.way, why_not="it has no link of this item to add to"))
                 continue
             other = mine[0].other(short.way)
-            there = room.get(other, short.more)
-            lanes = sim.Lanes(short)
-            if short.more <= room[short.parcel] and short.more <= there:
-                links = links + [mine[0]] * short.more
-                room[short.parcel] -= short.more
-                if other in room:
-                    room[other] -= short.more
-                changes.append(Change(short.parcel, short.item, short.way, links=short.more, other=other))
-            elif lanes:
-                links = with_lanes(links, mine, lanes[0])
+            more, lanes = plan.MoreLinks(*port, short.more), sim.Lanes(short)
+            if len(more) < short.more and lanes:
+                plan = plan.With(with_lanes(plan.every_link, mine, lanes[0]))
                 changes.append(Change(short.parcel, short.item, short.way, lanes=lanes[0], other=other))
-            else:
-                full = short.parcel if short.more > room[short.parcel] else other
-                shown = plan.parcels[full].name if full in plan.parcels else plan.outside[full].name if full in plan.outside else full
-                changes.append(Change(short.parcel, short.item, short.way, other=other, why_not=f"no links free on {shown}"))
-        plan = plan.With(links)
+                continue
+            parcel = plan.parcels[short.parcel]
+            full = parcel.links - plan.Used(short.parcel) < short.more
+            plan = plan.With(plan.every_link + more)
+            changes += [Change(short.parcel, short.item, short.way, links=1, other=link.other(short.way)) for link in more]
+            if len(more) < short.more:
+                changes.append(Change(short.parcel, short.item, short.way, other=other, why_not=(
+                    f"no links free on {parcel.name}" if full
+                    else "the game allows one link to each node, and only another node with this item can add to it"
+                )))
     plan, changes = _untangle(plan, switch, changes, given)
     return _proven(start, switch, changes, given)
 
@@ -672,8 +689,8 @@ def _apply(plan: FactoryPlan, changes: list[Change]) -> FactoryPlan:
     for change in changes:
         mine = port_links(links, change.parcel, change.way, change.item)
         if change.links > 0:
-            same = [link for link in mine if link.other(change.way) == change.other] or mine
-            links = links + same[:1] * change.links
+            lanes = max((link.lanes for link in mine), default=1)
+            links = links + [linked(change.parcel, change.way, change.item, change.other, lanes)]
         elif change.links < 0:
             links = without(links, change.parcel, change.other, change.item)
         if change.lanes:
@@ -681,7 +698,7 @@ def _apply(plan: FactoryPlan, changes: list[Change]) -> FactoryPlan:
     return plan.With(links)
 
 
-# INFO: Applies the edits typed on the page: building counts, link counts and lanes.
+# INFO: Applies the edits made on the page: building counts, added and removed links, link counts and lanes.
 def edit(plan: FactoryPlan, changes: Mapping) -> FactoryPlan:
     parcels = dict(plan.parcels)
     for name, buildings in (changes.get("buildings") or {}).items():
@@ -690,13 +707,18 @@ def edit(plan: FactoryPlan, changes: Mapping) -> FactoryPlan:
                            for building, count in buildings)
             parcels[name] = replace(parcels[name], buildings=tuple(pair for pair in counts if pair[1]))
     links = plan.every_link
+    for source, target, item in changes.get("add") or []:
+        port = (target, "in", item) if target in parcels else (source, "out", item)
+        lanes = max((link.lanes for link in port_links(links, *port)), default=1)
+        if not any((link.source, link.target, link.item) == (source, target, item) for link in links):
+            links = links + [PlannedLink(source, target, item, lanes)]
     for name, wanted in (changes.get("links") or {}).items():
         for port, count in wanted.items():
             way, _, item = port.partition(":")
             mine = port_links(links, name, way, item)
             count = require_whole(f"Links of {item}", count, minimum=0)
             if mine and count > len(mine):
-                links = links + [mine[0]] * (count - len(mine))
+                links = links + plan.With(links).MoreLinks(name, way, item, count - len(mine))
             elif count < len(mine):
                 links = list(links)
                 for link in mine[count:]:

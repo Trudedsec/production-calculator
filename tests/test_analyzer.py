@@ -153,8 +153,8 @@ def test_each_parcel_gets_its_change_and_what_it_does_after():
     parcel = smelters_of(view(SMELTERS).Data())
     assert parcel["now"] == {"made": {"copper_plates": 16}, "total": 16, "share": 0.5, "why": ["in", "copper_ore", 32, 64]}
     [change] = parcel["changes"]
-    assert (change["item"], change["way"], change["links"], change["other"]) == ("copper_ore", "in", 1, "Node-11")
-    assert parcel["after"]["share"] == 1 and parcel["after_links"] == 4
+    assert (change["item"], change["way"], change["links"], change["lanes"], change["other"]) == ("copper_ore", "in", 0, 2, "Node-11")
+    assert parcel["after"]["share"] == 1 and parcel["after_links"] == 3
 
 
 def test_with_no_links_free_the_change_is_lanes_or_says_why_not():
@@ -184,8 +184,8 @@ def test_the_overview_answers_what_it_makes_now_and_after_the_changes():
 
 def test_a_players_edits_change_buildings_links_lanes_and_cut_links():
     plan = FactoryPlan(SMELTERS)
-    more = edit(plan, {"links": {"c": {"in:copper_ore": 3}}})
-    assert more.Used("c") == 5 and edit(more, {"links": {"c": {"in:copper_ore": 1}}}).Used("c") == 3
+    assert edit(plan, {"links": {"c": {"in:copper_ore": 3}}}).Used("c") == 3
+    assert edit(plan, {"links": {"c": {"in:copper_ore": 0}}}).Used("c") == 2
     laned = edit(plan, {"lanes": {"c": {"in:copper_ore": 2}}})
     assert [link.lanes for link in laned.links if link.item == "copper_ore"] == [2]
     fewer = edit(plan, {"buildings": {"c": [["copperSmelter", 16]]}})
@@ -208,7 +208,9 @@ def test_on_a_real_copy_it_finds_the_links_and_the_node_link_to_take_out():
     assert CopySim(plan, switch).Run().items["copper_cables"].sent_out == 320
     fixed, changes = improve(plan, switch)
     names = {name: parcel.name for name, parcel in plan.parcels.items()}
-    assert sum(change.links for change in changes if change.links > 0) == 20
+    assert sum(change.links for change in changes if change.links > 0) == 10
+    assert sum(change.lanes == 2 for change in changes) == 10
+    assert not doubled(fixed)
     assert [(names[c.parcel], names[c.other]) for c in changes if c.links < 0] == [("Node-57", "Node-58")]
     after = CopySim(fixed, switch).Run()
     assert round(after.items["copper_cables"].sent_out, 6) == 640 and min(kind.uptime for kind in after.kinds) == 1
@@ -252,6 +254,49 @@ def sixteen(rung, count=16):
                         "coal": {"name": "Node-2", "type": "node"}, "out": {"name": "Node-13", "type": "node"}}}
 
 
+def doubled(plan):
+    links = [(link.source, link.target, link.item) for link in plan.every_link]
+    return len(links) - len(set(links))
+
+
+# INFO: Eight parcels of 32 smelters on 512 ore, four on each of two ore nodes, as built in the game without patch cables.
+def two_nodes(count=8):
+    data = sixteen("copperOre:scale-7", count)
+    data["parcels"].append({**data["parcels"][0], "id": "m", "name": "Node-3"})
+    for link in data["links"]:
+        if link["source"] == "n" and int(link["target"][1:]) >= count / 2:
+            link["source"] = "m"
+    data["links"].append({"source": "src", "target": "m", "item": "copperOre"})
+    return data
+
+
+def test_a_second_link_comes_from_the_other_node_never_the_same_one():
+    plan, switch = FactoryPlan(two_nodes()), Selector(INFINITE, research=[])
+    assert CopySim(plan, switch).Run().items["copper_plates"].sent_out == pytest.approx(128)
+    fixed, changes = improve(plan, switch)
+    assert sorted((change.parcel, change.other, change.links) for change in changes) == [
+        (f"c{spot}", "m" if spot < 4 else "n", 1) for spot in range(8)]
+    assert not doubled(fixed) and CopySim(fixed, switch).Run().items["copper_plates"].sent_out == pytest.approx(256)
+
+
+def test_with_one_node_and_no_patch_cables_it_says_why_not():
+    fixed, changes = improve(FactoryPlan(sixteen("copperOre:scale-7", 4)), Selector(INFINITE, research=[]))
+    assert all("one link to each node" in change.why_not for change in changes) and len(changes) == 4 and not doubled(fixed)
+
+
+def test_using_a_change_on_the_page_adds_just_that_link():
+    switch = Selector(INFINITE, research=[])
+    parcels = view(two_nodes(), switch).Data()["functions"][0]["parcels"]
+    adds = [change["add"] for parcel in parcels for change in parcel["changes"]]
+    assert adds[0] == ["m", "c0", "copper_ore"]
+    ore = next(port for port in parcels[0]["ports"] if port["item"] == "copper_ore")
+    assert (ore["links"], ore["most"]) == (1, 2)
+    data = view(two_nodes(), switch, {"add": [*adds, adds[0]]}).Data()
+    assert data["overview"]["out"] == [["copper_plates", 256, 256]] and data["overview"]["changes"] == 0
+    typed = edit(FactoryPlan(two_nodes()), {"links": {"c0": {"in:copper_ore": 5}}})
+    assert typed.Used("c0") == 4 and not doubled(typed)
+
+
 def test_a_source_gives_four_doubled_once_for_each_rank():
     assert source_rate("copperOre:wake") == 4
     assert source_rate("copperOre:fixed-3") == 32
@@ -276,7 +321,7 @@ def test_ore_the_source_does_not_give_is_not_asked_for_with_more_links():
 def test_more_links_are_asked_for_only_while_the_source_has_ore_to_spare():
     switch = Selector(INFINITE)
     fixed, changes = improve(FactoryPlan(sixteen("copperOre:scale-7", 4)), switch)
-    assert [change.links for change in changes] == [1, 1, 1, 1]
+    assert [change.lanes for change in changes] == [2, 2, 2, 2]
     assert CopySim(fixed, switch).Run().items["copper_plates"].sent_out == pytest.approx(128)
     fixed, changes = improve(FactoryPlan(sixteen("copperOre:scale-8")), switch)
     assert len(changes) == 16 and CopySim(fixed, switch).Run().items["copper_plates"].sent_out == pytest.approx(512)

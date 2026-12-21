@@ -92,3 +92,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-21 | The three pages share their colours and helpers in one file | 0f38e40 |
 | 2026-12-21 | Faster ticks: links repeat an unchanged move, only overdrawn stock is reset | dd390fd |
 | 2026-12-21 | The same factory is simulated once | eeeee95 |
+| 2026-12-21 | Analyzer: extra links come from another node, as the game allows one per item between two parcels |  |

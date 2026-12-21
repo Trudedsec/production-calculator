@@ -43,7 +43,7 @@ class AnalyzeView:
             "buildings": dict(raw.get("buildings") or {}),
             "links": dict(raw.get("links") or {}),
             "lanes": dict(raw.get("lanes") or {}),
-            "cut": [list(map(str, cut)) for cut in raw.get("cut") or [] if len(cut) == 3],
+            **{key: [list(map(str, link)) for link in raw.get(key) or [] if len(link) == 3] for key in ("add", "cut")},
         }
 
     def Data(self) -> dict:
@@ -159,6 +159,7 @@ class AnalyzeView:
             others = dict.fromkeys(link.other(way) for link, _ in wires)
             ports.append({
                 "way": way, "item": item, "links": len(wires), "need": round(need, 3),
+                "most": len(wires) + len(self.plan.MoreLinks(name, way, item, self.plan.parcels[name].links)),
                 "lanes": max((link.lanes for link, _ in wires), default=1),
                 "carry": None if carry >= UNLIMITED else round(carry, 3),
                 "other": [self._name(other) for other in others],
@@ -195,8 +196,10 @@ class AnalyzeView:
                 "share": round(share, 4), "why": why}
 
     def _change(self, change) -> dict:
+        ends = (change.other, change.parcel) if change.way == "in" else (change.parcel, change.other)
         return {"item": change.item, "way": change.way, "links": change.links, "lanes": change.lanes,
                 "other": self._name(change.other) if change.other else "", "why_not": change.why_not,
+                "add": [*ends, change.item] if change.links > 0 else None,
                 "cut": [change.parcel, change.other, change.item] if change.links < 0 else None}
 
     def _name(self, name: str) -> str:
