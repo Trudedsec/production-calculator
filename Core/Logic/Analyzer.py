@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from copy import copy
 from dataclasses import dataclass, replace
 
@@ -46,6 +46,28 @@ class PlannedLink:
     item: str
     lanes: int = 1
 
+    def end(self, way: str) -> str:
+        return self.target if way == "in" else self.source
+
+    def other(self, way: str) -> str:
+        return self.source if way == "in" else self.target
+
+    def touches(self, parcel: str) -> bool:
+        return parcel in (self.source, self.target)
+
+
+# INFO: One parcel's links for one item, coming "in" or going "out".
+def port_links(links: Iterable[PlannedLink], parcel: str, way: str, item: str) -> list[PlannedLink]:
+    return [link for link in links if link.item == item and link.end(way) == parcel]
+
+
+def with_lanes(links: Iterable[PlannedLink], port: list[PlannedLink], lanes: int) -> list[PlannedLink]:
+    return [replace(link, lanes=lanes) if link in port else link for link in links]
+
+
+def without(links: Iterable[PlannedLink], source: str, target: str, item: str) -> list[PlannedLink]:
+    return [link for link in links if (link.source, link.target, link.item) != (source, target, item)]
+
 
 @dataclass(frozen=True)
 class OutsideEnd:
@@ -75,9 +97,20 @@ class FactoryPlan:
             )
             for key, end in (data.get("outside") or {}).items()
         }
-        links = [self._link(raw) for raw in data.get("links") or []]
+        self._set_links([self._link(raw) for raw in data.get("links") or []])
+
+    def _set_links(self, links: list[PlannedLink]) -> None:
         self.links = [link for link in links if link.source in self.parcels and link.target in self.parcels]
         self.links_out = [link for link in links if (link.source in self.parcels) != (link.target in self.parcels)]
+
+    @property
+    def every_link(self) -> list[PlannedLink]:
+        return self.links + self.links_out
+
+    @property
+    def kinds(self) -> dict[str, str]:
+        parcels = {name: parcel.kind for name, parcel in self.parcels.items()}
+        return parcels | {name: end.kind for name, end in self.outside.items()}
 
     def Groups(self) -> list[list[str]]:
         joined: dict[str, set[str]] = {name: set() for name in self.parcels}
@@ -110,12 +143,11 @@ class FactoryPlan:
         return into, out_of
 
     def Used(self, parcel: str) -> int:
-        return sum(parcel in (link.source, link.target) for link in self.links + self.links_out)
+        return sum(link.touches(parcel) for link in self.every_link)
 
     def With(self, links: list[PlannedLink]) -> FactoryPlan:
         changed = copy(self)
-        changed.links = [link for link in links if link.source in self.parcels and link.target in self.parcels]
-        changed.links_out = [link for link in links if (link.source in self.parcels) != (link.target in self.parcels)]
+        changed._set_links(links)
         return changed
 
     def Outside(self, parcel: str) -> tuple[list[tuple[str, OutsideEnd]], list[tuple[str, OutsideEnd]]]:
@@ -242,6 +274,9 @@ class CopyRun:
     skipped: list[tuple[str, str]]
     power_share: float = 1.0
 
+    def carried(self, parcel: str, way: str) -> float:
+        return round(sum(run.carried for run in self.links if run.link.end(way) == parcel), 3)
+
 
 # CALC_MATH: One kind's rate; when it mostly waits, it's counted from the start of its first batch to the start of its last.
 @dataclass
@@ -294,8 +329,7 @@ class CopySim(Engine[CopyRun]):
         self.kinds: dict[str, list[tuple[str, Work]]] = {name: self._kinds(parcel) for name, parcel in plan.parcels.items()}
         works = {name: [work for _, work in kinds] for name, kinds in self.kinds.items() if kinds}
 
-        kind_of = {name: parcel.kind for name, parcel in plan.parcels.items()}
-        kind_of.update({name: end.kind for name, end in plan.outside.items()})
+        kind_of = plan.kinds
         storage = {name: parcel.storage for name, parcel in plan.parcels.items() if parcel.kind != "node"}
         self.feeds: dict[str, set[str]] = defaultdict(set)
         self.ends: set[str] = set()
@@ -307,7 +341,7 @@ class CopySim(Engine[CopyRun]):
                 self.feeds[end].add(link.item)
 
         self.wires: dict[str, list[tuple[PlannedLink, Wire]]] = defaultdict(list)
-        for link in plan.links + plan.links_out:
+        for link in plan.every_link:
             limit = self._limit(kind_of.get(link.source, "unknown"), kind_of.get(link.target, "unknown"), link.lanes)
             self.wires[link.item].append((link, Wire(link.source, link.target, link.item, limit)))
         self.made: dict[tuple[str, int], Pace] = {}
@@ -370,10 +404,12 @@ class CopySim(Engine[CopyRun]):
         boost = cables[lanes - 1] if 1 < lanes <= len(cables) and lanes - 1 <= tier else 1
         return limits.edge_throughput * (limits.node_multiplier if how == NODE_ROUTE else 1) * boost
 
+    def Port(self, parcel: str, way: str, item: str) -> list[tuple[PlannedLink, Wire]]:
+        return [(link, wire) for link, wire in self.wires.get(item, ()) if link.end(way) == parcel]
+
     # RESOURCE_LIMIT: Finds links that carry less than their parcel uses or makes at full speed.
     def Shorts(self) -> list[LinkShort]:
-        kinds = {name: parcel.kind for name, parcel in self.plan.parcels.items()}
-        kinds.update({name: end.kind for name, end in self.plan.outside.items()})
+        kinds = self.plan.kinds
         found = []
         for name, works in self.works.items():
             flow: defaultdict[str, float] = defaultdict(float)
@@ -383,14 +419,15 @@ class CopySim(Engine[CopyRun]):
                 for item, full in work.gives.items():
                     flow[item] += full
             for item, amount in flow.items():
-                way, side = ("out", "source") if amount > 0 else ("in", "target")
-                wires = [wire for _, wire in self.wires.get(item, ()) if getattr(wire, side) == name]
+                way = "out" if amount > 0 else "in"
+                port = self.Port(name, way, item)
+                wires = [wire for _, wire in port]
                 if abs(amount) <= EPS or any(wire.limit >= UNLIMITED for wire in wires):
                     continue
                 carry = sum(wire.limit for wire in wires)
                 ends = ("node", kinds[name]) if way == "in" else (kinds[name], "node")
                 each = max((wire.limit for wire in wires), default=self._limit(*ends, 1))
-                others = tuple(dict.fromkeys(wire.target if way == "out" else wire.source for wire in wires))
+                others = tuple(dict.fromkeys(link.other(way) for link, _ in port))
                 if carry < abs(amount) - EPS:
                     found.append(LinkShort(name, item, way, carry, abs(amount), len(wires), each, others))
         return found
@@ -548,16 +585,15 @@ def improve(plan: FactoryPlan, switch: Selector, rounds: int = 6, **given) -> tu
         shorts = [short for short in sim.Shorts() if (short.parcel, short.item, short.way) not in tried]
         if not shorts:
             break
-        links = plan.links + plan.links_out
+        links = plan.every_link
         room = {name: parcel.links - plan.Used(name) for name, parcel in plan.parcels.items()}
         for short in shorts:
             tried.add((short.parcel, short.item, short.way))
-            side = "target" if short.way == "in" else "source"
-            mine = [link for link in links if link.item == short.item and getattr(link, side) == short.parcel]
+            mine = port_links(links, short.parcel, short.way, short.item)
             if not mine:
                 changes.append(Change(short.parcel, short.item, short.way, why_not="it has no link of this item to add to"))
                 continue
-            other = mine[0].source if short.way == "in" else mine[0].target
+            other = mine[0].other(short.way)
             there = room.get(other, short.more)
             lanes = sim.Lanes(short)
             if short.more <= room[short.parcel] and short.more <= there:
@@ -567,7 +603,7 @@ def improve(plan: FactoryPlan, switch: Selector, rounds: int = 6, **given) -> tu
                     room[other] -= short.more
                 changes.append(Change(short.parcel, short.item, short.way, links=short.more, other=other))
             elif lanes:
-                links = [replace(link, lanes=lanes[0]) if link in mine else link for link in links]
+                links = with_lanes(links, mine, lanes[0])
                 changes.append(Change(short.parcel, short.item, short.way, lanes=lanes[0], other=other))
             else:
                 full = short.parcel if short.more > room[short.parcel] else other
@@ -591,13 +627,13 @@ def _untangle(plan: FactoryPlan, switch: Selector, changes: list[Change], given:
     for _ in range(3):
         nodes = {name for name, parcel in plan.parcels.items() if parcel.kind == "node"}
         between = list(dict.fromkeys(link for link in plan.links if link.source in nodes and link.target in nodes))
-        tried = [(sent(cut), link, cut) for link in between for cut in [plan.With([other for other in plan.links + plan.links_out if other != link])]]
+        tried = [(sent(cut), link, cut) for link in between for cut in [plan.With([other for other in plan.every_link if other != link])]]
         if not tried:
             break
         top, link, cut = max(tried, key=lambda trial: trial[0])
         if top <= best * 1.005 + EPS:
             break
-        count = (plan.links + plan.links_out).count(link)
+        count = plan.every_link.count(link)
         changes.append(Change(link.source, link.item, "out", links=-count, other=link.target))
         plan, best = cut, top
     return plan, changes
@@ -637,17 +673,16 @@ def _made(run: CopyRun) -> defaultdict[str, float]:
 
 # INFO: Applies suggested changes to a copy: links added or removed, lanes set.
 def _apply(plan: FactoryPlan, changes: list[Change]) -> FactoryPlan:
-    links = plan.links + plan.links_out
+    links = plan.every_link
     for change in changes:
-        side, there = ("target", "source") if change.way == "in" else ("source", "target")
-        mine = [link for link in links if link.item == change.item and getattr(link, side) == change.parcel]
+        mine = port_links(links, change.parcel, change.way, change.item)
         if change.links > 0:
-            same = [link for link in mine if getattr(link, there) == change.other] or mine
+            same = [link for link in mine if link.other(change.way) == change.other] or mine
             links = links + same[:1] * change.links
         elif change.links < 0:
-            links = [link for link in links if (link.source, link.target, link.item) != (change.parcel, change.other, change.item)]
+            links = without(links, change.parcel, change.other, change.item)
         if change.lanes:
-            links = [replace(link, lanes=change.lanes) if link in mine else link for link in links]
+            links = with_lanes(links, mine, change.lanes)
     return plan.With(links)
 
 
@@ -659,12 +694,11 @@ def edit(plan: FactoryPlan, changes: Mapping) -> FactoryPlan:
             counts = tuple((str(building), require_whole(f"'{building}' in {parcels[name].name}", count, minimum=0))
                            for building, count in buildings)
             parcels[name] = replace(parcels[name], buildings=tuple(pair for pair in counts if pair[1]))
-    links = plan.links + plan.links_out
+    links = plan.every_link
     for name, wanted in (changes.get("links") or {}).items():
         for port, count in wanted.items():
             way, _, item = port.partition(":")
-            side = "target" if way == "in" else "source"
-            mine = [link for link in links if link.item == item and getattr(link, side) == name]
+            mine = port_links(links, name, way, item)
             count = require_whole(f"Links of {item}", count, minimum=0)
             if mine and count > len(mine):
                 links = links + [mine[0]] * (count - len(mine))
@@ -675,11 +709,10 @@ def edit(plan: FactoryPlan, changes: Mapping) -> FactoryPlan:
     for name, wanted in (changes.get("lanes") or {}).items():
         for port, lanes in wanted.items():
             way, _, item = port.partition(":")
-            side = "target" if way == "in" else "source"
             lanes = require_whole(f"Lanes of {item}", lanes, minimum=1)
-            links = [replace(link, lanes=lanes) if link.item == item and getattr(link, side) == name else link for link in links]
+            links = with_lanes(links, port_links(links, name, way, item), lanes)
     for source, target, item in changes.get("cut") or []:
-        links = [link for link in links if (link.source, link.target, link.item) != (source, target, item)]
+        links = without(links, source, target, item)
     changed = plan.With(links)
     changed.parcels = parcels
     return changed

@@ -78,8 +78,7 @@ class AnalyzeView:
             if gives:
                 ends.append({
                     "id": name, "name": end.name, "kind": end.kind, "items": gives, "saved": end.rate,
-                    "now": round(sum(run.carried for run in self.now.links if run.link.source == name), 3),
-                    "after": round(sum(run.carried for run in self.after.links if run.link.source == name), 3),
+                    "now": self.now.carried(name, "out"), "after": self.after.carried(name, "out"),
                 })
                 self.items |= set(gives)
         return {
@@ -157,15 +156,14 @@ class AnalyzeView:
                 flow["in", item] += need
             for item, full in work.gives.items():
                 flow["out", item] += full
-        for link in self.plan.links + self.plan.links_out:
-            if name in (link.source, link.target):
+        for link in self.plan.every_link:
+            if link.touches(name):
                 flow.setdefault(("in" if link.target == name else "out", link.item), 0.0)
         ports = []
         for (way, item), need in sorted(flow.items()):
-            side = "target" if way == "in" else "source"
-            wires = [(link, wire) for link, wire in self.sim.wires.get(item, ()) if getattr(wire, side) == name]
+            wires = self.sim.Port(name, way, item)
             carry = sum(wire.limit for _, wire in wires)
-            others = dict.fromkeys(link.source if way == "in" else link.target for link, _ in wires)
+            others = dict.fromkeys(link.other(way) for link, _ in wires)
             ports.append({
                 "way": way, "item": item, "links": len(wires), "need": round(need, 3),
                 "lanes": max((link.lanes for link, _ in wires), default=1),
@@ -214,16 +212,15 @@ class AnalyzeView:
         return self.plan.outside[name].name if name in self.plan.outside else name
 
     def _nodes(self) -> list[dict]:
-        every = self.plan.links + self.plan.links_out
+        every = self.plan.every_link
         nodes = []
         for name, parcel in sorted(self.plan.parcels.items(), key=lambda pair: _natural(pair[1].name)):
             if parcel.kind != "node":
                 continue
             nodes.append({
                 "id": name, "name": parcel.name, "links": [self.plan.Used(name), parcel.links], "after_links": self.fixed.Used(name),
-                "item": next((link.item for link in every if name in (link.source, link.target)), None),
-                "now": round(sum(run.carried for run in self.now.links if run.link.target == name), 3),
-                "after": round(sum(run.carried for run in self.after.links if run.link.target == name), 3),
+                "item": next((link.item for link in every if link.touches(name)), None),
+                "now": self.now.carried(name, "in"), "after": self.after.carried(name, "in"),
                 "changes": [self._change(change) for change in self.changes if change.parcel == name],
                 "from": sorted({self._name(link.source) for link in every if link.target == name}, key=_natural),
                 "to": sorted({self._name(link.target) for link in every if link.source == name}, key=_natural),
@@ -241,7 +238,7 @@ class AnalyzeView:
         def theirs(run: CopyRun, plan: FactoryPlan) -> dict:
             return {
                 "output": round(run.items[product].sent_out, 2), "parcels": sum(p.kind != "node" for p in plan.parcels.values()),
-                "nodes": sum(p.kind == "node" for p in plan.parcels.values()), "links": len(plan.links + plan.links_out),
+                "nodes": sum(p.kind == "node" for p in plan.parcels.values()), "links": len(plan.every_link),
                 "makers": sum(kind.count for kind in run.kinds), "in": round(sum(check.taken_in for check in run.items.values()), 2),
                 "power": round(run.power_used, 1),
             }
@@ -273,7 +270,7 @@ class AnalyzeView:
             return None
         ins: defaultdict[str, list[str]] = defaultdict(list)
         outs: defaultdict[str, list[str]] = defaultdict(list)
-        for link in plan.links + plan.links_out:
+        for link in plan.every_link:
             ins[link.target] += [link.item] if link.item not in ins[link.target] else []
             outs[link.source] += [link.item] if link.item not in outs[link.source] else []
         spots = {name: (parcel.x, parcel.y, parcel.kind, plan.Used(name) >= parcel.links, parcel.name)
@@ -283,7 +280,7 @@ class AnalyzeView:
             x, y = end.x, end.y
             if x is None or y is None:
                 near = [spots[link.target if link.source == name else link.source][1]
-                        for link in plan.links_out if name in (link.source, link.target)]
+                        for link in plan.links_out if link.touches(name)]
                 x = min(xs) - 480 if outs[name] else max(xs) + 480
                 y = sum(near) / len(near) if near else 0.0
                 while any(abs(x - other[0]) < 1 and abs(y - other[1]) < 120 for other in spots.values()):

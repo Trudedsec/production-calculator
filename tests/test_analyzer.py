@@ -7,7 +7,7 @@ from Core.Data import INFINITE, BeaconInfo, route, source_rate
 from Core.errors import InvalidInput
 from Core.Gui import Bridge as bridge
 from Core.Gui.AnalyzeView import AnalyzeView
-from Core.Logic.Analyzer import CopySim, FactoryPlan, edit, improve
+from Core.Logic.Analyzer import CopySim, FactoryPlan, edit, improve, port_links, with_lanes, without
 from Core.Logic.Selector import Selector
 
 PLAN = {
@@ -76,6 +76,15 @@ def test_the_page_counts_links_to_outside_against_the_parcels_links():
     workshop = next(parcel for parcel in parcels if parcel["name"] == "Workshop-3")
     ore = next(port for port in workshop["ports"] if port["item"] == "iron_ore")
     assert workshop["links"] == [3, 3] and (ore["way"], ore["links"], ore["other"]) == ("in", 1, ["Iron Ore Source"])
+
+
+def test_a_port_is_one_parcels_links_for_one_item_and_way():
+    plan = FactoryPlan(with_link(SMELTERS, 2))
+    ore = port_links(plan.every_link, "c", "in", "copper_ore")
+    assert [(link.source, link.other("in"), link.lanes) for link in ore] == [("n", "n", 2)]
+    assert port_links(plan.every_link, "c", "out", "copper_ore") == []
+    assert [link.lanes for link in with_lanes(plan.every_link, ore, 3) if link in port_links(plan.every_link, "n", "in", "copper_ore")] == [1]
+    assert len(without(plan.every_link, "n", "c", "copper_ore")) == len(plan.every_link) - 1
 
 
 def test_parcels_joined_by_links_are_one_group():
