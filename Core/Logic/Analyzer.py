@@ -11,8 +11,9 @@ from Core.Data import (
     game_buildings, item_names, route, source_rate,
 )
 from Core.errors import InvalidInput, require_number, require_whole
+from Core.Logic.Engine import Engine
 from Core.Logic.Selector import Selector
-from Core.Logic.Tick import EPS, UNLIMITED, Network, Wire, Work, power, run_parcel
+from Core.Logic.Tick import EPS, UNLIMITED, Made, Wire, Work
 from Core.Logic.Works import coal_work, recipe_work
 
 
@@ -275,10 +276,7 @@ class Pace:
 
 
 # INFO: Runs a copy tick by tick as built; outside ends give their known rate and take everything sent to them.
-class CopySim:
-    LOOK = 7
-    SHORTEST = 1000
-    LONGEST = 32000
+class CopySim(Engine[CopyRun]):
     SAME = 0.002
     BATCHES = 3
 
@@ -286,16 +284,15 @@ class CopySim:
         self, plan: FactoryPlan, switch: Selector, quirks: bool = True, open_links: bool = False,
         supply: Mapping[str, float] | None = None, energy: float | None = None,
     ):
-        self.plan, self.switch, self.quirks, self.open_links = plan, switch, quirks, open_links
+        self.plan, self.switch, self.open_links = plan, switch, open_links
         known = {name: end.rate for name, end in plan.outside.items() if end.rate is not None}
         self.supply = {name: float(rate) for name, rate in {**known, **(supply or {})}.items() if rate is not None}
         self.energy = energy
-        self.demand = self.last_coal = 0.0
         self.solar = 0.0
         self.beacon_energy = 0.0
         self.skipped: list[tuple[str, str]] = []
         self.kinds: dict[str, list[tuple[str, Work]]] = {name: self._kinds(parcel) for name, parcel in plan.parcels.items()}
-        self.works = {name: [work for _, work in kinds] for name, kinds in self.kinds.items() if kinds}
+        works = {name: [work for _, work in kinds] for name, kinds in self.kinds.items() if kinds}
 
         kind_of = {name: parcel.kind for name, parcel in plan.parcels.items()}
         kind_of.update({name: end.kind for name, end in plan.outside.items()})
@@ -308,21 +305,20 @@ class CopySim:
             self.ends.add(end)
             if end == link.source:
                 self.feeds[end].add(link.item)
-        self.storage = storage
-        self.stocks: dict[str, dict[str, float]] = {name: {} for name in storage}
 
         self.wires: dict[str, list[tuple[PlannedLink, Wire]]] = defaultdict(list)
         for link in plan.links + plan.links_out:
             limit = self._limit(kind_of.get(link.source, "unknown"), kind_of.get(link.target, "unknown"), link.lanes)
             self.wires[link.item].append((link, Wire(link.source, link.target, link.item, limit)))
+        self.made: dict[tuple[str, int], Pace] = {}
+        self.before: dict[tuple[str, int], float] | None = None
         try:
-            self.networks = {item: Network(item, [wire for _, wire in pairs], storage) for item, pairs in self.wires.items()}
+            super().__init__(
+                works, storage, {item: [wire for _, wire in pairs] for item, pairs in self.wires.items()}, self.ends,
+                switch.energy_multiplier, quirks, self.beacon_energy,
+            )
         except ValueError as error:
             raise InvalidInput(f"This copy can't be run: {error}") from error
-
-        self.tick = 0
-        self.made: dict[tuple[str, int], Pace] = {}
-        self._start_counting()
 
     def _kinds(self, parcel: PlannedParcel) -> list[tuple[str, Work]]:
         speed = productivity = 0.0
@@ -415,69 +411,45 @@ class CopySim:
             ))
         return budgets
 
-    def Tick(self) -> None:
-        stocks = self.stocks
-        coal_share, share = 1.0, 1.0
-        if self.energy is not None:
-            coal_share, share = power(self.demand, self.last_coal, self.energy + self.solar)
-        demand = coal = 0.0
-        for name, works in self.works.items():
-            for place, (work, made) in enumerate(zip(works, run_parcel(works, stocks[name], share, coal_share, self.quirks))):
-                self.made[name, place].Add(self.tick, made.output)
-                self.wanted += made.wanted
-                self.coal_power += made.coal_power
-                demand += made.wanted
-                coal += made.coal_power
-                for item, qty in work.inputs:
-                    self.used[item] += qty * made.taken
-                for item, amount in made.on_the_side.items():
-                    self.byproducts[item] += amount
-        self.demand = (demand + self.beacon_energy) * self.switch.energy_multiplier
-        self.last_coal = coal
-        self.shares += share
-        # RESOURCE_LIMIT: A Source adds its rate each tick and banks what isn't taken, up to its storage.
-        for end in self.ends:
-            bank = self.plan.outside[end].storage if end in self.plan.outside else 0.0
-            for item in self.feeds[end]:
-                rate, have = self.supply.get(end, UNLIMITED), stocks[end].get(item, 0.0)
-                stocks[end][item] = have + min(rate, max(bank, rate) - have)
-        for network in self.networks.values():
-            network.move(stocks)
-        for name in self.ends:
-            stocks[name] = {item: amount for item, amount in stocks[name].items() if item in self.feeds[name]}
-        for name, stock in stocks.items():
-            if name in self.ends:
-                continue
-            limit = self.storage[name]
-            for item, amount in stock.items():
-                stock[item] = min(max(amount, 0.0), limit)
-        self.tick += 1
-        if self.tick % self.LOOK == 0:
-            self._look()
+    def _power(self) -> tuple[float, float]:
+        return (1.0, 1.0) if self.energy is None else super()._power()
 
-    def Run(self, ticks: int | None = None) -> CopyRun:
-        if ticks is not None:
-            self._advance(ticks // 2)
-            self._start_counting()
-            self._advance(ticks - ticks // 2)
-            return self._result(ticks - ticks // 2)
-        length = self.SHORTEST
-        before: dict[tuple[str, int], float] | None = None
-        while True:
-            last = length >= self.LONGEST
-            window = length // 4 if last else length // 2
-            self._advance(length - window - self.tick)
-            self._start_counting()
-            self._advance(window)
-            now = {kind: pace.rate(window) for kind, pace in self.made.items()}
-            if last or (before is not None and self._settled(now, before, window)):
-                return self._result(window)
-            before = now
-            length *= 2
+    def _free_power(self) -> float:
+        return (self.energy or 0.0) + self.solar
+
+    def _count(self, name: str, place: int, work: Work, made: Made) -> None:
+        self.made[name, place].Add(self.tick, made.output)
+        self.wanted += made.wanted
+        self.coal_made += made.coal_power
+        for item, qty in work.inputs:
+            self.used[item] += qty * made.taken
+        for item, amount in made.on_the_side.items():
+            self.byproducts[item] += amount
+
+    # RESOURCE_LIMIT: A Source adds its rate each tick and banks what isn't taken, up to its storage.
+    def _bring_in(self) -> None:
+        for end in self.ends:
+            stock, bank = self.stocks[end], self.plan.outside[end].storage if end in self.plan.outside else 0.0
+            for item in self.feeds[end]:
+                rate, have = self.supply.get(end, UNLIMITED), stock.get(item, 0.0)
+                stock[item] = have + min(rate, max(bank, rate) - have)
+
+    def _take_out(self) -> float:
+        out = 0.0
+        for name in self.ends:
+            stock = self.stocks[name]
+            for item in [item for item in stock if item not in self.feeds[name]]:
+                out += stock.pop(item)
+        return out
+
+    def _after_tick(self, out: float) -> None:
+        self.shares += self.power_share
 
     # EFFICIENCY_TUNING: Stops once every kind makes the same in two windows, and none is on its first few batches or still filling up.
-    def _settled(self, now: Mapping[tuple[str, int], float], before: Mapping[tuple[str, int], float], window: int) -> bool:
-        if any(abs(rate - before[kind]) > self.SAME * max(rate, before[kind]) for kind, rate in now.items()):
+    def _settled(self, window: int) -> bool:
+        before, now = self.before, {kind: pace.rate(window) for kind, pace in self.made.items()}
+        self.before = now
+        if before is None or any(abs(rate - before[kind]) > self.SAME * max(rate, before[kind]) for kind, rate in now.items()):
             return False
         return not any(
             pace.waits(window) and pace.batches < self.BATCHES or not pace.busy and self._filling(*kind)
@@ -489,37 +461,25 @@ class CopySim:
         short = [item for item, qty in self.works[name][place].inputs if stock.get(item, 0.0) < qty]
         return bool(short) and all(stock.get(item, 0.0) > held.get(item, 0.0) + EPS for item in short)
 
-    def _advance(self, ticks: int) -> None:
-        for _ in range(ticks):
-            self.Tick()
-
     def _start_counting(self) -> None:
+        super()._start_counting()
         self.made = {
             (name, place): Pace(going=(name, place) in self.made and self.made[name, place].going)
             for name, works in self.works.items() for place in range(len(works))
         }
-        self.held = {name: dict(self.stocks[name]) for name in self.works}
         self.used: defaultdict[str, float] = defaultdict(float)
         self.byproducts: defaultdict[str, float] = defaultdict(float)
-        self.wanted = self.coal_power = self.shares = 0.0
+        self.wanted = self.coal_made = self.shares = 0.0
         self.short: defaultdict[tuple[str, int], defaultdict[str, float]] = defaultdict(lambda: defaultdict(float))
         self.blocked: defaultdict[tuple[str, int], int] = defaultdict(int)
-        self.looks = 0
-        for network in self.networks.values():
-            network.carried = [0.0] * len(network.wires)
 
     # INFO: Records which buildings are waiting on an input or are full.
-    def _look(self) -> None:
-        self.looks += 1
-        for name, works in self.works.items():
-            stock = self.stocks[name]
-            for place, work in enumerate(works):
-                if stock.get(work.outputs[0][0], 0.0) >= work.storage - EPS:
-                    self.blocked[name, place] += 1
-                if work.inputs:
-                    crafts, item = min((stock.get(item, 0.0) / qty, item) for item, qty in work.inputs)
-                    if crafts < work.count:
-                        self.short[name, place][item] += 1 - math.floor(crafts) / work.count
+    def _look(self, name: str, place: int, work: Work, stock: Mapping[str, float], waits: tuple[str, float] | None) -> None:
+        if stock.get(work.outputs[0][0], 0.0) >= work.storage - EPS:
+            self.blocked[name, place] += 1
+        if waits:
+            item, lost = waits
+            self.short[name, place][item] += lost
 
     def _result(self, window: int) -> CopyRun:
         looks = max(self.looks, 1)
@@ -561,7 +521,7 @@ class CopySim:
         return CopyRun(
             ticks=self.tick, kinds=kinds, links=links, items=items,
             power_used=(self.wanted / window + self.beacon_energy) * multiplier,
-            power_made=self.coal_power / window + self.solar,
+            power_made=self.coal_made / window + self.solar,
             power_share=self.shares / window,
             skipped=self.skipped,
         )

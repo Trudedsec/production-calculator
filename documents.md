@@ -105,7 +105,9 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 | `Nodes.py` | `Node`, `NodeLimits`, `Link`, `Problem` |
 | `Tick.py` | `make` (one parcel, one tick), `Work` (with `takes` and `gives` at full speed), `power`, `share`, `Network` |
 | `Works.py` | `recipe_work`, `coal_work`: what a parcel's makers or coal plants do, for every simulator |
-| `FactorySim.py` | `FactorySim`, `FactoryRun` |
+| `Engine.py` | `Engine`: the tick by tick run every whole-factory simulator shares. `waiting_on` |
+| `FactorySim.py` | `FactorySim`, `FactoryRun`: the engine on a planned layout |
+| `Analyzer.py` | `CopySim`: the engine on a pasted copy. `FactoryPlan`, `improve`, `edit` |
 | `Tree.py` | `FactoryTree`: a finished plan from the product down to raw materials |
 | `Factory.py` | `Factory`, `Blueprint`. The whole calculator in one place. |
 | `BuildCost.py` | `BuildCost`, `Bill`: what a finished plan costs to build. `raw_worth`, `setup_cost` |

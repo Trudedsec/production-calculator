@@ -1,5 +1,6 @@
 import pytest
 
+from Core.Logic.Engine import waiting_on
 from Core.Logic.Tick import Network, Wire, Work, make, power, run_parcel, share
 
 
@@ -58,6 +59,13 @@ def test_full_speed_takes_and_gives_with_beacons():
         production=1.5, speed=1.25,
     )
     assert refinery.takes == {"oil_barrel": 125} and refinery.gives == {"petroleum_barrel": 15, "sulfur": 15}
+
+
+def test_the_scarcest_input_is_what_a_parcel_waits_on():
+    smelter = work(inputs=(("iron_ore", 2), ("coal", 0.2)))
+    assert waiting_on(smelter, {"iron_ore": 8, "coal": 1.5}) == ("iron_ore", 0.6)
+    assert waiting_on(smelter, {"iron_ore": 20, "coal": 2}) is None
+    assert waiting_on(work(inputs=()), {}) is None
 
 
 def test_full_storage_stops_the_makers():

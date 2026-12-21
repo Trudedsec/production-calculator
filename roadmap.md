@@ -86,3 +86,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-20 | Recipes: extracted resources worked out from each mode's recipes | f63250f |
 | 2026-12-20 | CopySim waits for slow parcels, and counts what was really taken and made on the side | |
 | 2026-12-20 | One place for what makers take and give at full speed, and for setting up a parcel's work | |
+| 2026-12-21 | Created optimizations where FactorySim and CopySim were put into one Engine | |

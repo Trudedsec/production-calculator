@@ -294,6 +294,11 @@ def test_a_slow_parcel_is_waited_for_next_to_a_steady_one(units):
     assert next(kind.made for kind in run.kinds if kind.item == "rocket_parts") == pytest.approx(units / 4, rel=0.005)
 
 
+def test_a_run_needs_at_least_two_ticks():
+    with pytest.raises(InvalidInput, match="Ticks"):
+        rockets(1).Run(1)
+
+
 def test_a_parcel_that_never_gets_an_input_isnt_waited_for():
     run = rockets(0).Run()
     assert run.ticks == 2000 and next(kind.made for kind in run.kinds if kind.item == "rocket_parts") == 0

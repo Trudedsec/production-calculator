@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-import math
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from Core.Data import COAL, FREE_ENERGY, OWN_POWER, POWER, SOLAR_ARRAY, SUPPLY_STORAGE
-from Core.errors import require_whole
+from Core.Logic.Engine import Engine
 from Core.Logic.Layout import Layout
 from Core.Logic.ProdEng import ProdEng
-from Core.Logic.Tick import UNLIMITED, Network, Wire, Work, power, run_parcel
+from Core.Logic.Tick import UNLIMITED, Made, Wire, Work
 from Core.Logic.Works import coal_work
 
 
@@ -50,38 +50,33 @@ class FactoryRun:
 
 
 # INFO: Runs the whole factory tick by tick until its output settles.
-class FactorySim:
+class FactorySim(Engine[FactoryRun]):
     CLOSE_ENOUGH = 0.995
     BUSY = 0.995
-    SHORTEST = 1000
-    LONGEST = 32000
     SAME = 0.002
     SAME_ON_TARGET = 0.02
-    LOOK = 7
     A_LOT = 0.2
     AT_ESTIMATE = 0.005
     DRAINING = 0.02
 
     def __init__(self, layout: Layout, quirks: bool = True):
         self.layout = layout
-        self.quirks = quirks
-        self.multiplier = layout.switch.energy_multiplier
         engine = ProdEng({"switch": layout.switch})
-        works: dict[int, tuple[Work, ...]] = {}
-        self.works: dict[str, tuple[Work, ...]] = {}
+        made: dict[int, tuple[Work, ...]] = {}
+        works: dict[str, tuple[Work, ...]] = {}
         for name, option in layout.parcels.items():
-            if id(option) not in works:
-                works[id(option)] = engine.Works(option)
-            self.works[name] = works[id(option)]
+            if id(option) not in made:
+                made[id(option)] = engine.Works(option)
+            works[name] = made[id(option)]
 
         self.free = FREE_ENERGY
-        storage = {name: kinds[0].storage for name, kinds in self.works.items()}
+        storage = {name: kinds[0].storage for name, kinds in works.items()}
         for name, buildings in layout.power.items():
             kind = layout.switch.parcels[layout.plan.power.parcel]
             if layout.plan.power.source == SOLAR_ARRAY.name:
                 self.free += buildings * SOLAR_ARRAY.energy
                 continue
-            self.works[name] = (coal_work(buildings, kind.storage),)
+            works[name] = (coal_work(buildings, kind.storage),)
             storage[name] = kind.storage
         if layout.plan.power.source == OWN_POWER:
             self.free = UNLIMITED
@@ -89,119 +84,69 @@ class FactorySim:
         for name, source in layout.supply.items():
             storage[name] = max(SUPPLY_STORAGE * source.count, source.rate)
 
-        self.storage = storage
-        self.stocks: dict[str, dict[str, float]] = {name: {} for name in storage}
         wires: defaultdict[str, list[Wire]] = defaultdict(list)
         for wire in layout.wires:
             wires[wire.item].append(wire)
-        self.networks = {item: Network(item, links, storage) for item, links in wires.items()}
-
-        self.tick = 0
-        self.demand = self.coal_power = 0.0
-        self.power_share = 1.0
         self.history: list[float] = []
         self.demands: list[float] = []
         self.shares: list[float] = []
-        self._start_counting()
+        self.before = 0.0
+        super().__init__(works, storage, wires, {layout.exit, *layout.supply}, layout.switch.energy_multiplier, quirks)
 
-    def Tick(self) -> float:
-        stocks, made_so_far = self.stocks, self.made
-        coal_share, self.power_share = power(self.demand, self.coal_power, self.free)
-        demand = coal_power = 0.0
-        for name, kinds in self.works.items():
-            for work, made in zip(kinds, run_parcel(kinds, stocks[name], self.power_share, coal_share, self.quirks)):
-                demand += (made.wanted + work.beacon_energy) * self.multiplier
-                coal_power += made.coal_power
-                if name in self.layout.parcels:
-                    made_so_far[work.item] += made.output
-        self.demand, self.coal_power = demand, coal_power
+    def _free_power(self) -> float:
+        return self.free
 
+    def _count(self, name: str, place: int, work: Work, made: Made) -> None:
+        if name in self.layout.parcels:
+            self.made[work.item] += made.output
+
+    def _bring_in(self) -> None:
         for name, option in self.layout.supply.items():
-            stock = stocks[name]
+            stock = self.stocks[name]
             have = stock.get(option.item, 0.0)
             added = max(0.0, min(option.rate, self.storage[name] - have))
             stock[option.item] = have + added
             self.raw[name] += added
 
-        for network in self.networks.values():
-            network.move(stocks)
+    def _take_out(self) -> float:
+        return self.stocks[self.layout.exit].pop(self.layout.plan.product, 0.0)
 
-        out = stocks[self.layout.exit].pop(self.layout.plan.product, 0.0)
-        for name in self.works:
-            stock, limit = stocks[name], self.storage[name]
-            for item, amount in stock.items():
-                if amount < 0:
-                    stock[item] = 0.0
-                elif amount > limit:
-                    stock[item] = limit
-
-        self.tick += 1
+    def _after_tick(self, out: float) -> None:
         self.history.append(out)
         self.demands.append(self.demand)
         self.shares.append(self.power_share)
-        if self.tick % self.LOOK == 0:
-            self._look()
-        return out
-
-    def Run(self, ticks: int | None = None) -> FactoryRun:
-        if ticks is not None:
-            ticks = require_whole("Ticks", ticks, minimum=2)
-            self._advance(ticks // 2)
-            self._start_counting()
-            self._advance(ticks - ticks // 2)
-            return self._result(ticks - ticks // 2)
-
-        rate, estimate = self.layout.plan.rate, self.layout.plan.estimate
-        before = 0.0
-        length = self.SHORTEST
-        while True:
-            last = length >= self.LONGEST
-            window = length // 4 if last else length // 2
-            self._advance(length - window - self.tick)
-            self._start_counting()
-            self._advance(window)
-            now = self._average(window)
-            same = self.SAME_ON_TARGET if min(now, before) >= rate * self.CLOSE_ENOUGH else self.SAME
-            if last or (before > 0 and abs(now - before) <= same * rate) or self._at_estimate(window, estimate):
-                return self._result(window)
-            before = now
-            length *= 2
-
-    def _advance(self, ticks: int) -> None:
-        for _ in range(ticks):
-            self.Tick()
-
-    def _held(self) -> defaultdict[str, float]:
-        held: defaultdict[str, float] = defaultdict(float)
-        for name in self.works:
-            for item, amount in self.stocks[name].items():
-                held[item] += amount
-        return held
 
     def _start_counting(self) -> None:
-        self.held = self._held()
+        super()._start_counting()
         self.made: defaultdict[str, float] = defaultdict(float)
         self.raw: dict[str, float] = dict.fromkeys(self.layout.supply, 0.0)
-        for network in self.networks.values():
-            network.carried = [0.0] * len(network.wires)
-        self.looks = 0
         self.waits: dict[str, defaultdict[str, float]] = {item: defaultdict(float) for item in self.layout.plan.steps}
 
-    def _look(self) -> None:
-        self.looks += 1
-        for name in self.layout.parcels:
-            stock = self.stocks[name]
-            for work in self.works[name]:
-                if work.inputs:
-                    crafts, item = min((stock.get(item, 0.0) / qty, item) for item, qty in work.inputs)
-                    if crafts < work.count:
-                        self.waits[work.item][item] += 1 - math.floor(crafts) / work.count
+    def _look(self, name: str, place: int, work: Work, stock: Mapping[str, float], waits: tuple[str, float] | None) -> None:
+        if waits and name in self.layout.parcels:
+            item, lost = waits
+            self.waits[work.item][item] += lost
+
+    # EFFICIENCY_TUNING: Stops once two windows make the same, with more slack when both reach the target.
+    def _settled(self, window: int) -> bool:
+        rate, now, before = self.layout.plan.rate, self._average(window), self.before
+        self.before = now
+        same = self.SAME_ON_TARGET if min(now, before) >= rate * self.CLOSE_ENOUGH else self.SAME
+        return (before > 0 and abs(now - before) <= same * rate) or self._at_estimate(window, self.layout.plan.estimate)
+
+    @staticmethod
+    def _total(held: Mapping[str, Mapping[str, float]]) -> defaultdict[str, float]:
+        total: defaultdict[str, float] = defaultdict(float)
+        for stock in held.values():
+            for item, amount in stock.items():
+                total[item] += amount
+        return total
 
     # EFFICIENCY_TUNING: Stops once the window and both its halves hit the expected rate without drawing down stock.
     def _at_estimate(self, window: int, estimate: float) -> bool:
         end = len(self.history)
-        held = self._held()
-        if any(held.get(item, 0.0) < amount * (1 - self.DRAINING) - 1 for item, amount in self.held.items()):
+        held = self._total({name: self.stocks[name] for name in self.works})
+        if any(held.get(item, 0.0) < amount * (1 - self.DRAINING) - 1 for item, amount in self._total(self.held).items()):
             return False
         return all(
             abs(self._between(start, stop) - estimate) <= estimate * self.AT_ESTIMATE
