@@ -218,7 +218,10 @@ function budget(input) {
   const where = input.saved ? ' <span class="soft">(its rank in your save)</span>' : "";
   const users = `${plural(input.users, "parcel")} ${input.users === 1 ? "needs" : "need"}`;
   const need = input.each && input.users > 1 ? `${rate(input.each)} each at full speed (${rate(input.need)} in all)` : `${rate(input.need)} at full speed`;
-  if (input.share >= 0.995) return `<p>${thing(input.item)}: ${from} gives ${rate(input.supply)}${where}. Your ${users} ${need}: <span class="good">enough for all of them${input.supply > input.need + 1e-6 ? `, ${rate(input.supply - input.need)} to spare` : ""}</span>.</p>`;
+  const left = input.supply - input.need;
+  const spare = input.more ? `, with room for ${plural(input.more, "more building")} taking ${rate(input.building)} each`
+    : left > 1e-6 ? `, but no room for another building: ${rate(left)} is left and one takes ${rate(input.building)}` : "";
+  if (input.share >= 0.995) return `<p>${thing(input.item)}: ${from} gives ${rate(input.supply)}${where}. Your ${users} ${need}: <span class="good">enough for all of them${spare}</span>.</p>`;
   const runs = input.full != null && input.users > 1 ? `it runs ${input.full} of them at full speed, or all ${input.users} at ${percent(input.share)}` : `it runs them at ${percent(input.share)}`;
   return `<p>${thing(input.item)}: ${from} gives ${rate(input.supply)}${where}. Your ${users} ${need}: <span class="warn">${runs}</span>. More links won't add any: only more ${esc(name(input.item))} will.</p>`;
 }

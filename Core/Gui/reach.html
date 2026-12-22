@@ -107,19 +107,19 @@ function supports() {
 
 // INFO: Whether the rate you have reaches the rate you want, and what it makes instead.
 function check() {
-  const { item, have, product, want, needs, most, can, left } = DATA;
+  const { item, have, product, want, needs, most, can, left, more } = DATA;
   const told = can
-    ? `<span class="big">Yes</span><p>${fmt(want)} ${esc(name(product))} takes ${fmt(needs)} ${esc(name(item))} per tick. You have ${fmt(have)}, so ${fmt(left)} is left over.</p>`
+    ? `<span class="big">Yes</span><p>${fmt(want)} ${esc(name(product))} takes ${fmt(needs)} ${esc(name(item))} per tick. You have ${fmt(have)}, so ${fmt(left)} is left over${left > 1e-6 ? more ? `, enough for ${fmt(more)} more ${esc(name(product))} building${more === 1 ? "" : "s"}` : `, not enough for another ${esc(name(product))} building` : ""}.</p>`
     : `<span class="big">No</span><p>${fmt(want)} ${esc(name(product))} takes ${fmt(needs)} ${esc(name(item))} per tick. You have ${fmt(have)}, so you are ${fmt(-left)} short.</p>`;
   const path = [[item, needs, "you use"], ...Object.entries(DATA.between).map(([one, qty]) => [one, qty, "made"]), [product, want, "out"]];
   $("page").innerHTML = `
     <h1>${icon(item)}${fmt(have)} ${esc(name(item))} → ${icon(product)}${fmt(want)} ${esc(name(product))}</h1>
     <p class="sub">${esc(DATA.mode)} · per tick${DATA.locked ? ` · ${esc(name(product))}: ${esc(DATA.locked)}` : ""}</p>
     <div class="verdict${can ? "" : " no"}">${told}
-      <p>The most ${fmt(have)} ${esc(name(item))} can make is <strong>${fmt(most)} ${esc(name(product))}</strong> per tick.</p>
+      <p>The most ${fmt(have)} ${esc(name(item))} can keep going in whole buildings is <strong>${fmt(most)} ${esc(name(product))}</strong> per tick.</p>
       <div class="actions">
         <button data-rate="${want}">Plan ${fmt(want)} ${esc(name(product))}</button>
-        ${Math.abs(most - want) > 1e-9 ? `<button data-rate="${most}">Plan the most: ${fmt(most)}</button>` : ""}
+        ${most > want + 1e-9 || !can ? `<button data-rate="${most}">Plan the most: ${fmt(most)}</button>` : ""}
       </div>
     </div>
     <h2>On the way, for ${fmt(want)} per tick</h2>

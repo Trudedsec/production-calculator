@@ -12,6 +12,7 @@ import pandas as pd
 
 from Core.Data import EXTRACTED_RESOURCES, Production_Chain, ingredients_of
 from Core.errors import TEMP, CycleError, InvalidInput, require_number
+from Core.Logic.Works import whole_makers
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class Reach:
     most: float
     between: Dict[str, float]
     also: Dict[str, float]
+    more: int = 0
 
     @property
     def can(self) -> bool:
@@ -97,12 +99,17 @@ class BreakdownEngine:
             raise CycleError(f"'{product}' has a recipe loop: {loop}.") from error
         return order[::-1]
 
-    # CALC_MATH: For each product that uses this item, how much it makes if the whole rate goes to it.
+    # CALC_MATH: A rate rounded down to whole buildings of the product; under one building it stays, as that one runs part of the time.
+    def whole_rate(self, product: str, rate: float) -> float:
+        each = self.production_chain.get_recipe(product)["output"]
+        return whole_makers(rate, each) * each or rate
+
+    # CALC_MATH: For each product that uses this item, how much its whole buildings make if the whole rate goes to it.
     def supported_by(self, item: str, rate: float) -> Dict[str, float]:
         rate = require_number("Rate", rate, above=0)
         self.production_chain.get_recipe(item)
         return {
-            product: rate / self.per_unit_totals(product)[item]
+            product: self.whole_rate(product, rate / self.per_unit_totals(product)[item])
             for product in self.production_chain.production_chain
             if product != item and self.per_unit_totals(product).get(item, 0) > 0
         }
@@ -119,7 +126,9 @@ class BreakdownEngine:
             if name not in (item, product) and self.per_unit_totals(name).get(item, 0) > 0
         }
         also = {name: qty for name, qty in self.raw_requirements(product, want).items() if name != item}
-        return Reach(item, have, product, want, totals[item], have / totals[item] * want, between, also)
+        most = have / totals[item] * want
+        more = whole_makers(most - want, self.production_chain.get_recipe(product)["output"])
+        return Reach(item, have, product, want, totals[item], self.whole_rate(product, most), between, also, more)
 
     def steps_away(self, item: str) -> Dict[str, int]:
         users: Dict[str, List[str]] = defaultdict(list)

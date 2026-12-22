@@ -318,6 +318,17 @@ def test_ore_the_source_does_not_give_is_not_asked_for_with_more_links():
     assert parcel["now"]["why"] == ["input", "copper_ore", 512, 1024] and parcel["now"]["share"] == 0.5
 
 
+@pytest.mark.parametrize("parcels, more", [(17, 0), (16, 10)])
+def test_quartz_to_spare_is_counted_in_whole_silicon_buildings(parcels, more):
+    data = sixteen("quartz:scale-7", parcels)
+    data = json.loads(json.dumps(data).replace("copperOre", "quartz").replace("copperPlates", "silicon"))
+    for parcel in data["parcels"]:
+        if parcel.get("buildings"):
+            parcel["buildings"] = [["siliconFurnace", 10]]
+    quartz = next(row for row in view(data).Data()["overview"]["inputs"] if row["item"] == "quartz")
+    assert (quartz["supply"], quartz["need"], quartz["building"], quartz["more"]) == (512, parcels * 30, 3, more)
+
+
 def test_more_links_are_asked_for_only_while_the_source_has_ore_to_spare():
     switch = Selector(INFINITE)
     fixed, changes = improve(FactoryPlan(sixteen("copperOre:scale-7", 4)), switch)

@@ -14,7 +14,7 @@ from Core.Logic.Engine import Engine
 from Core.Logic.Nodes import HUB_INPUT, HUB_OUTPUT, NODE
 from Core.Logic.Selector import Selector
 from Core.Logic.Tick import EPS, UNLIMITED, Made, Wire, Work
-from Core.Logic.Works import coal_work, recipe_work
+from Core.Logic.Works import coal_work, recipe_work, whole_makers
 
 
 @dataclass(frozen=True)
@@ -276,6 +276,11 @@ class InputBudget:
     supply: float | None
     need: float
     users: tuple[tuple[str, float], ...]
+    each: float = 0.0
+
+    @property
+    def more(self) -> int:
+        return 0 if self.supply is None or not self.each else whole_makers(self.supply - self.need, self.each)
 
     @property
     def share(self) -> float:
@@ -454,12 +459,13 @@ class CopySim(Engine[CopyRun]):
             ends = [end for end, items in self.feeds.items() if item in items]
             rates = [self.supply.get(end) for end in ends]
             users = []
+            each = min((work.takes[item] / work.count for works in self.works.values() for work in works if work.takes.get(item)), default=0.0)
             for name, works in self.works.items():
                 need = sum(work.takes.get(item, 0.0) for work in works)
                 if need > EPS:
                     users.append((name, need))
             budgets.append(InputBudget(
-                item, None if None in rates else sum(rates), sum(need for _, need in users), tuple(users),
+                item, None if None in rates else sum(rates), sum(need for _, need in users), tuple(users), each,
             ))
         return budgets
 

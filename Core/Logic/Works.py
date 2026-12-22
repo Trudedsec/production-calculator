@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 
 from Core.Data import COAL_ASH, COAL_PLANT, ingredients_of
 from Core.Logic.Tick import Work
+
+
+# CALC_MATH: Whole buildings an amount keeps going; 2 spare quartz is 0 more silicon buildings, as each takes 3.
+def whole_makers(amount: float, each: float) -> int:
+    return max(0, math.floor(amount / each + 1e-9))
 
 
 # INFO: What a recipe's makers do in a parcel, with the parcel's beacon bonus.

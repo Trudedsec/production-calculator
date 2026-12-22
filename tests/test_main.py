@@ -52,4 +52,4 @@ def test_supported_shows_what_256_quartz_keeps_going(answers, capsys):
     main.supported()
     shown = capsys.readouterr().out
     assert "256 quartz per tick" in shown
-    assert re.search(r"silicon\s+85\.33\s+1", shown)
+    assert re.search(r"silicon\s+85\s+1", shown)

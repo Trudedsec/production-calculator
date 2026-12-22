@@ -78,15 +78,26 @@ def test_producer_table_says_what_each_row_is_for(manager):
 
 def test_quartz_supports_by_hand(engine):
     supported = engine.supported_by("quartz", 256)
-    assert supported["silicon"] == pytest.approx(256 / 3)
-    assert supported["gen1_chip"] == pytest.approx(1 / engine.per_unit_totals("gen1_chip")["quartz"] * 256)
+    assert supported["silicon"] == 85
+    assert supported["gen1_chip"] == 42
     assert "quartz" not in supported and "iron_plates" not in supported
 
 
 @pytest.mark.parametrize("product", ["gen1_chip", "blue_science", "drone"])
-def test_supported_rate_uses_exactly_the_rate(engine, product):
+def test_supported_rate_fits_and_one_more_building_would_not(engine, product):
     made = engine.supported_by("quartz", 256)[product]
-    assert engine.total_requirements(product, made)["quartz"] == pytest.approx(256)
+    each = engine.production_chain.get_recipe(product)["output"]
+    assert made / each == pytest.approx(round(made / each))
+    assert engine.total_requirements(product, made)["quartz"] <= 256 + 1e-6
+    assert engine.total_requirements(product, made + each)["quartz"] > 256
+
+
+def test_what_is_left_counts_only_as_whole_buildings(engine):
+    full = engine.reach("quartz", 512, "silicon", 170)
+    assert (full.most, full.left, full.more) == (170, pytest.approx(2), 0)
+    assert engine.reach("quartz", 512, "silicon", 160).more == 10
+    assert engine.reach("quartz", 2, "silicon", 1).most == pytest.approx(2 / 3)
+    assert engine.supported_by("iron_ore", 512)["iron_plates"] == 256
 
 
 def test_supported_works_from_a_made_item_and_counts_steps(engine):
@@ -111,7 +122,7 @@ def test_supported_table_leaves_the_item_out_of_also_needs(manager):
 
 def test_reach_iron_ore_to_steel_by_hand(engine):
     short = engine.reach("iron_ore", 256, "steel", 32)
-    assert (short.needs, short.most, short.can, short.left) == (pytest.approx(320), pytest.approx(25.6), False, pytest.approx(-64))
+    assert (short.needs, short.most, short.can, short.left) == (pytest.approx(320), 25, False, pytest.approx(-64))
     assert short.between == pytest.approx({"iron_plates": 160}) and short.also == pytest.approx({"coal": 32})
     enough = engine.reach("iron_ore", 320, "steel", 32)
     assert enough.can and enough.left == pytest.approx(0)

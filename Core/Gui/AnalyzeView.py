@@ -11,6 +11,7 @@ from Core.Logic.Factory import Factory
 from Core.Logic.Optimizer import GOALS
 from Core.Logic.Selector import Selector
 from Core.Logic.Tick import UNLIMITED
+from Core.Logic.Works import whole_makers
 
 
 # INFO: The analyzer page: for each parcel in a copy, what it makes now, what to change, and what it makes after.
@@ -95,7 +96,8 @@ class AnalyzeView:
         return {
             "item": budget.item, "supply": None if budget.supply is None else round(budget.supply, 3),
             "need": round(budget.need, 3), "share": round(budget.share, 4), "users": len(budget.users),
-            "each": each, "full": None if budget.supply is None or not each else int(budget.supply // each + 1e-9),
+            "each": each, "full": None if budget.supply is None or not each else whole_makers(budget.supply, each),
+            "more": budget.more, "building": round(budget.each, 3),
             "from": [self._name(end) for end in ends],
             "saved": all(self.plan.outside[end].rate is not None and end not in self.inputs["supply"] for end in ends),
         }
