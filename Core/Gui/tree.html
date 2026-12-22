@@ -287,6 +287,12 @@ function details(item) {
   return `<div class="parts">${parts.join("")}</div>${instead}`;
 }
 
+// CALC_MATH: The most a plan makes per tick; the simulation only gets its own line when it differs.
+function made(p) {
+  const most = fmt(Math.max(p.estimate, p.output), 1), simulated = fmt(p.output, 1);
+  return `<dt>Production</dt><dd>${most}/t</dd>${simulated === most ? "" : `<dt>In the simulation</dt><dd>${simulated}/t</dd>`}`;
+}
+
 function drawPlans() {
   const least = key => Math.min(...DATA.plans.map(p => p[key]));
   const cell = (p, key) => `<dd class="${DATA.plans.length > 1 && p[key] === least(key) ? "least" : ""}">${fmt(p[key], 0)}</dd>`;
@@ -294,8 +300,7 @@ function drawPlans() {
     <button class="plan" data-plan="${index}" aria-pressed="${index === state.plan}">
       <span class="big">${esc(p.goal)}</span>
       <dl><dt>Parcels, all together</dt>${cell(p, "total")}<dt>Power</dt>${cell(p, "power")}<dt>Raw materials per tick</dt>${cell(p, "raw")}
-      <dt>Made per tick, by the math</dt><dd>${fmt(p.estimate, 1)}</dd>
-      <dt>Made per tick, simulated</dt><dd>${fmt(p.output, 1)}</dd></dl>
+      ${made(p)}</dl>
       ${p.works ? "" : `<span class="short">Falls short${p.held_back_by.length ? `: ${esc(p.held_back_by.map(name).join(", "))}` : ""}</span>`}
     </button>`).join("");
   const notes = [...DATA.same, ...plan().notes];
