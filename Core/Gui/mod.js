@@ -18,6 +18,8 @@
 		light: { ground: '#ddd', panel: '#eee', raised: '#e6e6e6', line: '#bbb', ink: '#171717', soft: '#555' },
 	};
 
+	const POWER_NAMES = { coal: 'Coal', solar: 'Solar', nuclear: 'Nuclear', own: 'Already built' };
+
 	let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') };
 	let save = null;
 	let choices = null;
@@ -51,9 +53,29 @@
 	#where { color: var(--soft); }
 	#where b { color: var(--accent); font-weight: 600; transition: color .3s; }
 	header .end { margin-left: auto; display: flex; gap: 6px; }
-	#rate, #have { width: 90px; }
+	#look { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+	#look button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--soft); }
+	#look button:hover { color: var(--ink); }
+	#look [aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+	#ask { gap: 8px 14px; }
+	#ask label { justify-content: flex-start; color: var(--soft); }
+	#ask label > *, #ask .unit { color: var(--ink); }
+	#ask .unit { color: var(--soft); margin-left: -2px; }
+	#rate, #have { width: 80px; text-align: right; }
 	#ask [data-in] { display: none; }
-	#ask[data-look=want] [data-in~=want], #ask[data-look=have] [data-in~=have], #ask[data-look=both] [data-in~=both], #ask[data-look=analyze] [data-in~=analyze] { display: revert; }
+	#ask[data-look=want] [data-in~=want], #ask[data-look=have] [data-in~=have], #ask[data-look=both] [data-in~=both], #ask[data-look=analyze] [data-in~=analyze] { display: flex; }
+	.pick { position: relative; display: inline-block; }
+	.pick > img { position: absolute; left: 6px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); pointer-events: none; }
+	.pick input { width: 210px; padding-left: 32px; }
+	.pick ul { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; width: 300px; max-height: min(60vh, 460px); overflow: auto; margin: 0; padding: 4px;
+		list-style: none; background: var(--raised); border: 1px solid var(--accent); border-radius: 6px; box-shadow: 0 8px 28px #0009; }
+	.pick ul[hidden] { display: none; }
+	.pick li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; cursor: pointer; color: var(--ink); }
+	.pick li img { width: 20px; height: 20px; }
+	.pick li.group { position: sticky; top: -4px; padding: 8px 8px 3px; background: var(--raised); color: var(--soft); font-size: 11px; font-weight: 600; cursor: default; }
+	.pick li[aria-selected=true] { background: var(--line); }
+	.pick li[aria-disabled=true] { opacity: .55; cursor: not-allowed; }
+	.pick li small { margin-left: auto; color: var(--soft); text-align: right; }
 	#note { padding: 6px 10px; min-height: 30px; color: var(--soft); }
 	#note.bad { color: #ff8a7a; }
 	.body { position: relative; flex: 1; display: flex; min-height: 0; }
@@ -81,21 +103,19 @@
 			<button id="close" type="button">Close</button>
 		</span>
 	</header>
+	<div id="look" role="tablist" aria-label="Tools">
+		<button type="button" role="tab" data-look="want" title="Plan the factory for a production rate">Production Planner</button>
+		<button type="button" role="tab" data-look="both" title="Does your supply cover a production rate?">Supply Check</button>
+		<button type="button" role="tab" data-look="have" title="Everything an item can be used for">Item Uses</button>
+		<button type="button" role="tab" data-look="analyze" title="Find what holds back parcels you copied">Factory Analyzer</button>
+	</div>
 	<form id="ask">
-		<select id="look" title="What to work out">
-			<option value="want">I want</option><option value="have">I have</option><option value="both">Can I make</option>
-			<option value="analyze">Analyze my copy</option>
-		</select>
-		<span data-in="both">from</span>
-		<input id="have" data-in="have both" type="number" min="0" step="any" title="Per tick you have">
-		<select id="item" data-in="have both" title="What you have"></select>
-		<span data-in="have">per tick: what can it make?</span>
-		<span data-in="both">per tick:</span>
-		<input id="rate" data-in="want both" type="number" min="0" step="any" title="Per tick">
-		<select id="product" data-in="want both" title="What to make"></select>
-		<span data-in="want">per tick on</span>
-		<span data-in="analyze" id="copied">select parcels in the game and copy them (Ctrl+C), then paste here (Ctrl+V)</span>
-		<select id="power" data-in="want" title="Power"></select>
+		<label data-in="have both">Supply <span class="pick" id="item"></span></label>
+		<span data-in="have both"><input id="have" type="number" min="0" step="any" aria-label="Supply per tick"></span><span class="unit" data-in="have both">/t</span>
+		<label data-in="want both">Product <span class="pick" id="product"></span></label>
+		<span data-in="want both"><input id="rate" type="number" min="0" step="any" aria-label="Production per tick"></span><span class="unit" data-in="want both">/t</span>
+		<label data-in="want">Power <select id="power"></select></label>
+		<span data-in="analyze" id="copied">Select parcels in the game, Ctrl+C, then Ctrl+V here</span>
 		<button id="plan" class="primary" type="submit">Plan</button>
 	</form>
 	<div id="note"></div>
@@ -135,6 +155,110 @@
 		$('note').className = bad ? 'bad' : '';
 	};
 	const fail = (error) => note(error.message, true);
+
+	// INFO: An item picker you can type in: it lists items by group, finds them by any part of the name, and shows what research a locked one needs.
+	function picker(id) {
+		const box = $(id);
+		box.innerHTML = `<img alt="" hidden><input role="combobox" autocomplete="off" spellcheck="false" aria-expanded="false" aria-controls="${id}-list" aria-autocomplete="list" placeholder="Type an item"><ul id="${id}-list" role="listbox" hidden></ul>`;
+		const [image, input, list] = box.children;
+		let items = [];
+		let chosen = null;
+		let at = -1;
+		const rows = () => [...list.querySelectorAll('[role=option]')];
+		const picture = (img, item) => {
+			img.hidden = !item;
+			if (item) img.src = `/assets/${item.icon}`;
+			img.onerror = () => { img.style.visibility = 'hidden'; };
+			img.onload = () => { img.style.visibility = ''; };
+		};
+		const show = (item) => {
+			chosen = item ?? null;
+			input.value = item?.name ?? '';
+			picture(image, item);
+		};
+		const close = () => {
+			list.hidden = true;
+			input.setAttribute('aria-expanded', false);
+			input.removeAttribute('aria-activedescendant');
+		};
+		const mark = (place) => {
+			const options = rows();
+			at = options.length ? (place + options.length) % options.length : -1;
+			options.forEach((option, index) => option.setAttribute('aria-selected', index === at));
+			if (at < 0) return;
+			input.setAttribute('aria-activedescendant', options[at].id);
+			options[at].scrollIntoView({ block: 'nearest' });
+		};
+		const open = (typed = '') => {
+			const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
+			const fits = items.filter((item) => words.every((word) => item.name.toLowerCase().includes(word)));
+			const starts = (item) => words.length && item.name.toLowerCase().startsWith(words[0]);
+			const found = words.length ? [...fits.filter(starts), ...fits.filter((item) => !starts(item))] : fits;
+			let group = null;
+			list.replaceChildren(...found.flatMap((item) => {
+				const row = document.createElement('li');
+				Object.assign(row, { id: `${id}-${item.id}`, role: 'option' });
+				row.dataset.id = item.id;
+				row.setAttribute('aria-disabled', Boolean(item.needs));
+				const img = Object.assign(document.createElement('img'), { alt: '' });
+				picture(img, item);
+				row.append(img, item.name);
+				if (item.needs) row.append(Object.assign(document.createElement('small'), { textContent: item.needs }));
+				if (words.length || item.group === group) return [row];
+				group = item.group;
+				return [Object.assign(document.createElement('li'), { className: 'group', role: 'presentation', textContent: group }), row];
+			}));
+			if (!found.length) list.append(Object.assign(document.createElement('li'), { className: 'group', textContent: 'No item with that name' }));
+			list.hidden = false;
+			input.setAttribute('aria-expanded', true);
+			mark(words.length ? Math.max(0, found.findIndex((item) => !item.needs)) : Math.max(0, found.indexOf(chosen)));
+		};
+		const take = (option) => {
+			const item = items.find((one) => one.id === option?.dataset.id);
+			if (!item || item.needs) return;
+			show(item);
+			close();
+		};
+		input.onfocus = () => input.select();
+		input.onclick = () => list.hidden && open();
+		input.oninput = () => open(input.value);
+		input.onblur = () => {
+			const typed = input.value.trim().toLowerCase();
+			show(items.find((item) => !item.needs && item.name.toLowerCase() === typed) ?? chosen);
+			close();
+		};
+		input.onkeydown = (event) => {
+			const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+			if (step) {
+				event.preventDefault();
+				if (list.hidden) open();
+				else mark(at + step);
+			} else if (event.key === 'Enter' && !list.hidden) {
+				event.preventDefault();
+				take(rows()[at]);
+			} else if (event.key === 'Escape' && !list.hidden) {
+				event.stopPropagation();
+				show(chosen);
+				close();
+			}
+		};
+		list.onmousedown = (event) => {
+			event.preventDefault();
+			take(event.target.closest('[role=option]'));
+		};
+		return {
+			get value() { return chosen?.id ?? ''; },
+			set value(wanted) { show(items.find((item) => item.id === wanted) ?? chosen); },
+			focus: () => input.focus(),
+			fill(all, wanted) {
+				items = all;
+				const ready = all.filter((item) => !item.needs);
+				show(ready.find((item) => item.id === wanted) ?? ready[0]);
+			},
+		};
+	}
+	const product = picker('product');
+	const supplied = picker('item');
 	const gameMode = () => save?.mode || new URL(location.href).searchParams.get('mode') || 'macro';
 	const mode = () => (settings.mode === 'game' ? gameMode() : settings.mode);
 
@@ -225,30 +349,12 @@
 	}
 
 	function fill() {
-		const ready = choices.products.filter((item) => !item.needs);
-		const locked = choices.products.filter((item) => item.needs);
-		const group = (label, items) => {
-			const box = document.createElement('optgroup');
-			box.label = label;
-			box.append(...items.map((item) => {
-				const option = new Option(item.needs ? `${item.name} (${item.needs})` : item.name, item.id, false, item.id === settings.product);
-				option.disabled = Boolean(item.needs);
-				return option;
-			}));
-			return box;
-		};
-		$('product').replaceChildren(group('Ready to build', ready), ...(locked.length ? [group('Needs research first', locked)] : []));
-		if ($('product').selectedOptions[0]?.disabled !== false) $('product').value = ready[0]?.id ?? '';
+		product.fill(choices.products, settings.product);
+		supplied.fill(choices.items.map((item) => ({ ...item, needs: '' })), settings.item);
 		$('rate').value ||= settings.rate;
 		$('have').value ||= settings.have;
-		const kind = (label, raw) => {
-			const box = Object.assign(document.createElement('optgroup'), { label });
-			box.append(...choices.items.filter((item) => item.raw === raw).map((item) => new Option(item.name, item.id, false, item.id === settings.item)));
-			return box;
-		};
-		$('item').replaceChildren(kind('Raw materials', true), kind('Made items', false));
 		look(settings.look);
-		$('power').replaceChildren(...choices.power.map((name) => new Option(name, name, false, name === settings.power)));
+		$('power').replaceChildren(...choices.power.map((name) => new Option(POWER_NAMES[name] ?? name, name, false, name === settings.power)));
 
 		field('mode').replaceChildren(new Option(`Follow the game (${gameMode()})`, 'game'),
 			...choices.modes.map((one) => new Option(one.name, one.id)));
@@ -284,17 +390,17 @@
 		note(settings.sync && !save && mode() !== 'custom' ? 'No save found yet, so every research counts.' : '');
 	}
 
-	// INFO: Switches the form between "I want", "I have", "Can I make" and "Analyze my copy".
+	// INFO: Switches the form between the planner, the supply check, item uses and the analyzer.
 	function look(kind) {
 		settings.look = kind;
-		$('look').value = kind;
+		for (const tab of $('look').children) tab.setAttribute('aria-selected', tab.dataset.look === kind);
 		$('ask').dataset.look = kind;
-		$('plan').textContent = { want: 'Plan', have: 'Show', both: 'Check', analyze: 'Paste' }[kind];
+		$('plan').textContent = { want: 'Plan', have: 'Show uses', both: 'Check supply', analyze: 'Analyze copy' }[kind];
 	}
 
 	async function plan(event) {
 		event?.preventDefault();
-		Object.assign(settings, { product: $('product').value, power: $('power').value, item: $('item').value, have: Number($('have').value) });
+		Object.assign(settings, { product: product.value, power: $('power').value, item: supplied.value, have: Number($('have').value) });
 		keep();
 		$('plan').disabled = true;
 		const asking = {
@@ -302,7 +408,7 @@
 			have: () => `/reach?${query({ item: settings.item, have: $('have').value })}`,
 			both: () => `/reach?${query({ item: settings.item, have: $('have').value, product: settings.product, rate: $('rate').value })}`,
 		}[settings.look];
-		note(settings.look === 'want' ? 'Planning and simulating 3 factories. A big one can take a minute...' : 'Working it out...');
+		note(settings.look === 'want' ? 'Planning and simulating 4 factories. Big ones can take a minute...' : 'Working it out...');
 		try {
 			const page = settings.look === 'analyze' ? await analyze() : await (await ask(asking())).text();
 			const frame = $('panel').querySelector('iframe');
@@ -378,7 +484,7 @@
 			if (links === null || !copied.length || copied.some((parcel) => parcel.HQ || parcel.parcelType === 'source')) return;
 			const lookup = (id) => [...maps].map((map) => get.call(map, id)).find(Boolean);
 			clipboard = snapshot(copied, links, lookup);
-			$('copied').textContent = `${copied.length} parcel${copied.length === 1 ? '' : 's'} copied, paste here (Ctrl+V)`;
+			$('copied').textContent = `${copied.length} parcel${copied.length === 1 ? '' : 's'} copied: Ctrl+V here to analyze`;
 		}, 0);
 	}
 
@@ -429,7 +535,7 @@
 	function toggle(open = !shown()) {
 		host.classList.toggle('shown', open);
 		if (open && !choices) load().catch(fail);
-		if (open) $('product').focus();
+		if (open && choices) $('plan').focus();
 	}
 
 	$('open').onclick = () => toggle(true);
@@ -445,15 +551,17 @@
 		load().catch(fail);
 	};
 	$('ask').onsubmit = plan;
-	$('look').onchange = () => {
-		look($('look').value);
+	$('look').onclick = (event) => {
+		const kind = event.target.closest('[data-look]')?.dataset.look;
+		if (!kind) return;
+		look(kind);
 		keep();
 	};
-	// CODE_INTERACT: Opens the full plan when a product is clicked on the "I have" page.
+	// CODE_INTERACT: Opens the full plan when a product is clicked on the Item Uses page.
 	addEventListener('message', (event) => {
 		if (event.source !== $('panel').querySelector('iframe').contentWindow || event.data?.calculator !== 'plan') return;
 		look('want');
-		$('product').value = event.data.product;
+		product.value = event.data.product;
 		$('rate').value = Math.round(event.data.rate * 1000) / 1000;
 		plan();
 	});

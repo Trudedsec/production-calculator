@@ -7,7 +7,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
 from Core.Data import (
-    EMPIRE, INFINITE, OWN_POWER, POWER_SOURCES, game_folder, mode_from_game, progress, shown_name,
+    EMPIRE, INFINITE, OWN_POWER, POWER_SOURCES, game_folder, icon_file, in_order, item_group,
+    mode_from_game, progress, shown_name,
 )
 from Core.errors import TEMP, CalcError, InvalidInput, log, require_number, require_whole
 from Core.Gui.AnalyzeView import AnalyzeView
@@ -130,18 +131,16 @@ class Bridge(BaseHTTPRequestHandler):
     @classmethod
     def Choices(cls, ask: dict[str, str]) -> dict:
         switch, synced = cls._switch({**ask, "power": "coal", "tiers": ""})
-        made = [item for item in switch.chain.production_chain if item not in switch.supply]
+        items = [
+            {"id": item, "name": shown_name(item), "group": item_group(item), "icon": icon_file(item), "raw": item in switch.supply,
+             "needs": "" if item in switch.supply else next(iter(switch.missing(item).values()), "")}
+            for item in in_order(switch.chain.production_chain)
+        ]
         return {
             "mode": switch.mode.name,
             "modes": [{"id": game_id, "name": name} for game_id, name in GAME_MODES.items()],
-            "products": [
-                {"id": item, "name": shown_name(item), "needs": next(iter(switch.missing(item).values()), "")}
-                for item in made
-            ],
-            "items": [
-                {"id": item, "name": shown_name(item), "raw": item in switch.supply}
-                for item in sorted(switch.chain.production_chain, key=shown_name)
-            ],
+            "products": [item for item in items if not item["raw"]],
+            "items": items,
             "power": [*(name for name in POWER_SOURCES[switch.mode.name] if switch.will(f"{name}_power")), OWN_POWER],
             "switches": [part.name for part in switch.parts.values() if part.kind in SWITCHES and part.can],
             "tiers": {name: tier for name, tier in switch.tiers.items() if name != "supply"},
@@ -156,7 +155,7 @@ class Bridge(BaseHTTPRequestHandler):
         rate = require_number("Amount", ask.get("rate"), above=0)
         return TreeView(cls.factories[key].Projected(ask.get("product", ""), rate)).Page()
 
-    # INFO: The "I have" page: what a rate can feed, or whether it reaches a chosen product rate.
+    # INFO: The Item Uses and Supply Check pages: what a rate can feed, or whether it reaches a chosen product rate.
     @classmethod
     def Reach(cls, ask: dict[str, str]) -> str:
         have = require_number("Rate you have", ask.get("have"), above=0)

@@ -4,7 +4,9 @@ from Core.Data.game import (
     building_names, game_buildings, game_folder, item_names, maker_name, mode_from_game, progress, research_names,
 )
 from Core.Data.modes import EMPIRE, INFINITE, MODES, find_mode
-from Core.Data.names import GAME_FOLDERS, GAME_ICONS, find_icon, game_id, icon_file, shown_name
+from Core.Data.names import (
+    GAME_FOLDERS, GAME_ICONS, ITEM_GROUPS, find_icon, game_id, icon_file, in_order, item_group, shown_name,
+)
 from Core.Data.parcels import (
     BANKED, DRAWING, EXTENDER, EXTENDER_COST, EXTENDER_SLOTS, NO_BUILDINGS, NODE, NODE_ROUTE, PARCELS, ROUND_SHAPES,
     UNLIMITED_ROUTE, WAREHOUSE_CONNECTIONS, ParcelType, route,

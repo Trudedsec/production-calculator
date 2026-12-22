@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from Core.Data import GAME_FOLDERS, RESEARCH, research_names
+from Core.Data import GAME_FOLDERS, ITEM_GROUPS, RESEARCH, research_names
 from Core.errors import InvalidInput, RecipeNotFound
 from Core.Gui.Bridge import BACKUP, INSTALLED, TAG, Bridge, install, remove
 from Core.Gui.Page import fill
@@ -35,7 +35,8 @@ def test_install_twice_then_remove_gives_the_game_back(game):
 def test_choices_use_the_games_own_mode_names(mode, name, power):
     choices = Bridge.Choices({"mode": mode})
     assert choices["mode"] == name and power in choices["power"]
-    assert {"id": "drone", "name": "Drone", "needs": ""} in choices["products"]
+    drone = next(item for item in choices["products"] if item["id"] == "drone")
+    assert (drone["name"], drone["needs"], drone["group"], drone["icon"]) == ("Drone", "", "Parts", "drone-96.png")
     assert "speed_beacon" in choices["switches"] and "iron_ore" not in choices["switches"]
 
 
@@ -97,7 +98,7 @@ def test_the_game_is_looked_for_in_every_steam_library():
 def test_reach_with_only_an_item_lists_what_it_can_make():
     page = Bridge.Reach({"mode": "macro", "item": "quartz", "have": "256"})
     assert '"kind":"supports"' in page and '"product":"silicon","rate":85' in page
-    assert {"id": "quartz", "name": "Quartz", "raw": True} in Bridge.Choices({"mode": "macro"})["items"]
+    assert any(item["id"] == "quartz" and item["raw"] for item in Bridge.Choices({"mode": "macro"})["items"])
 
 
 def test_reach_with_a_product_says_yes_or_no():
@@ -116,6 +117,12 @@ def test_reach_follows_the_research_setting_instead_of_a_toggle():
     everything = Bridge.Reach({"mode": "macro", "item": "iron_ore", "have": "256"})
     assert '"product":"steel"' in synced and '"product":"drone"' not in synced
     assert '"product":"drone"' in everything and '"locked":0' in everything
+
+
+@pytest.mark.parametrize("mode", ["macro", "infinite"])
+def test_items_are_listed_from_raw_materials_up_to_science_with_every_item_in_a_group(mode):
+    groups = [item["group"] for item in Bridge.Choices({"mode": mode})["items"]]
+    assert list(dict.fromkeys(groups)) == list(ITEM_GROUPS) and groups == sorted(groups, key=list(ITEM_GROUPS).index)
 
 
 def test_the_from_picker_knows_the_raw_materials():

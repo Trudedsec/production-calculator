@@ -37,6 +37,42 @@ SPELLED: Dict[str, Tuple[str, str]] = {
 }
 
 
+# INFO: The order items are listed in: from the ground up to science, in groups.
+ITEM_GROUPS: Dict[str, Tuple[str, ...]] = {
+    'Raw materials': (
+        'stone', 'coal', 'iron_ore', 'copper_ore', 'quartz', 'oil_barrel', 'bauxite_ore', 'graphite', 'oxygen',
+        'hafnium_ore', 'titanium_ore', 'cobalt_ore',
+    ),
+    'Smelting': (
+        'bricks', 'iron_plates', 'copper_plates', 'steel', 'silicon', 'aluminum', 'coal_ash', 'hg_copper_ore',
+        'hg_copper_plates', 'graphene', 'hafnium_plate', 'titanium_plate', 'cobalt_plate',
+    ),
+    'Parts': (
+        'gears', 'copper_cables', 'insulated_wire', 'batteries', 'circuit_board', 'relay', 'servo', 'heat_sink',
+        'hg_copper_cables', 'nanowires', 'metal_gate', 'gate_array', 'drone',
+    ),
+    'Chemicals': (
+        'petroleum_barrel', 'plastics', 'sulfur', 'electrolyte', 'phenolic_resin', 'silicon_dioxide', 'germanium',
+        'silicon_germanium', 'germanium_sulfide', 'low_k_dielectric', 'high_k_dielectric', 'ap_material',
+    ),
+    'Chips': ('gen1_chip', 'gen2_chip', 'gen3_chip', 'gen4_chip', 'gen5_chip'),
+    'Rocket': ('fuel_cell', 'light_density_structures', 'rocket_control_units', 'rocket_parts', 'satellite'),
+    'Science': (
+        'red_science', 'green_science', 'blue_science', 'purple_science', 'yellow_science', 'white_science', 'dark_science',
+    ),
+}
+_PLACES = {item: (group, place) for place, (group, item) in enumerate(
+    (group, item) for group, items in ITEM_GROUPS.items() for item in items)}
+
+
+def item_group(item: str) -> str:
+    return _PLACES.get(item, ('Other', 0))[0]
+
+
+def in_order(items: Iterable[str]) -> List[str]:
+    return sorted(items, key=lambda item: (_PLACES.get(item, ('', len(_PLACES)))[1], shown_name(item)))
+
+
 def shown_name(item: str) -> str:
     return SPELLED[item][1] if item in SPELLED else item.replace('_', ' ').title()
 
