@@ -94,3 +94,6 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-21 | The same factory is simulated once | eeeee95 |
 | 2026-12-21 | Analyzer: extra links come from another node, as the game allows one per item between two parcels | 5616fad |
 | 2026-12-21 | Spare input and the most you can make are counted in whole buildings | d8f289e |
+| 2026-12-22 | Links and raw materials show the most they carry, not 0 when a byproduct is full | aed0f20 |
+| 2026-12-22 | Plan cards show one production number | b16ff97 |
+| 2026-12-22 | Panel: tools as tabs with real names, item pickers you can type in | bfdbada |
