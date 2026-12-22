@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from functools import cache, cached_property
 
 import pandas as pd
 
@@ -15,6 +16,7 @@ from Core.Logic.Optimizer import GOALS, RATE_BAND, Optimizer
 from Core.Logic.Plan import Plan
 from Core.Logic.Selector import Selector, Weights
 from Core.Logic.SupEng import SupEng
+from Core.Logic.Tick import Wire
 
 PRODUCT = "drone"
 RATE = 200.0
@@ -40,6 +42,56 @@ class Blueprint:
     def power_busy(self) -> float:
         return min(1.0, self.run.power_used / self.plan.power.makes)
 
+    # CALC_MATH: The most each raw material is taken per tick, by the plan or in the sim.
+    @property
+    def raw(self) -> dict[str, float]:
+        return {
+            item: max(self.run.raw.get(item, 0.0), option.needed if self.works else 0.0)
+            for item, option in self.plan.supply.items()
+        }
+
+    @property
+    def raw_used(self) -> float:
+        return sum(self.raw.values())
+
+    # CALC_MATH: The most each link has to carry, worked back from what the parcels take at the speed they run.
+    # SPECIAL_CASE: The game takes no inputs while a byproduct is full, so the sim alone would show those links at 0.
+    @cached_property
+    def flows(self) -> dict[str, list[float]]:
+        flows = {item: list(carried) for item, carried in self.run.flows.items()}
+        if not self.works:
+            return flows
+        wires: defaultdict[str, list[Wire]] = defaultdict(list)
+        for wire in self.layout.wires:
+            wires[wire.item].append(wire)
+        for item, links in wires.items():
+            planned = self._planned(item, links)
+            ends = [place for place, wire in enumerate(links) if wire.target not in self.layout.nodes]
+            if sum(flows[item][place] for place in ends) < 0.98 * sum(planned[place] for place in ends):
+                flows[item] = planned
+        return flows
+
+    def _planned(self, item: str, links: list[Wire]) -> list[float]:
+        into, out_of = Counter(wire.target for wire in links), defaultdict(list)
+        for wire in links:
+            out_of[wire.source].append(wire)
+
+        @cache
+        def wants(name: str) -> float:
+            if name in self.layout.nodes:
+                return sum(carries(wire) for wire in out_of[name])
+            if name in self.layout.parcels:
+                option = self.layout.parcels[name]
+                return option.inputs.get(item, 0.0) * min(1.0, self.run.steps[option.recipe].uptime)
+            if name in self.layout.power:
+                return self.plan.power.coal * self.layout.power[name] / sum(self.layout.power.values())
+            return self.run.output if item == self.plan.product else 0.0
+
+        def carries(wire: Wire) -> float:
+            return min(wants(wire.target) / into[wire.target], wire.limit)
+
+        return [carries(wire) for wire in links]
+
     def Summary(self) -> dict[str, object]:
         layout, run = self.layout, self.run
         return {
@@ -50,7 +102,7 @@ class Blueprint:
             "All together": layout.total_parcels,
             "Links": len(layout.wires),
             "Power": round(run.power_used),
-            "Raw per tick": round(run.raw_used),
+            "Raw per tick": round(self.raw_used),
             "First one at tick": run.first_output,
             "Warm-up in ticks": None if run.warm_up is None else round(run.warm_up),
             "Works": "yes" if self.works else "no, short of " + ", ".join(run.held_back_by or ["raw materials"]),
@@ -154,7 +206,7 @@ class Factory:
     BEST_AT: Mapping[str, Callable[[Blueprint], float]] = {
         "Fewest parcels": lambda blueprint: blueprint.layout.total_parcels,
         "Least power": lambda blueprint: blueprint.run.power_used,
-        "Least raw": lambda blueprint: blueprint.run.raw_used,
+        "Least raw": lambda blueprint: blueprint.raw_used,
         "Least build cost": lambda blueprint: BuildCost(blueprint).worth,
     }
     STRICTER = (0.3, 0.1)

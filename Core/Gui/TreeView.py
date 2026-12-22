@@ -72,7 +72,7 @@ class TreeView:
             "total": layout.total_parcels,
             "links": len(layout.wires),
             "power": run.power_used,
-            "raw": run.raw_used,
+            "raw": blueprint.raw_used,
             "first_output": run.first_output,
             "notes": blueprint.notes,
             "roots": tree.roots,
@@ -87,7 +87,7 @@ class TreeView:
     # INFO: Each link by item: what it carried in the sim, its two ends, and any problem.
     @staticmethod
     def _network(blueprint: Blueprint) -> dict:
-        layout, flows = blueprint.layout, blueprint.run.flows
+        layout, flows = blueprint.layout, blueprint.flows
         wires: dict[str, list[list]] = {}
         for wire in layout.wires:
             links = wires.setdefault(wire.item, [])

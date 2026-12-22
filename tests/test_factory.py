@@ -102,6 +102,17 @@ def test_the_same_factory_is_simulated_once(monkeypatch):
     assert [note for note in plans["Least build cost"].notes if "of the goal" in note] == list(plans["Least build cost"].remarks)
 
 
+def test_links_show_what_they_must_carry_when_the_game_takes_nothing():
+    built = Factory(Selector("infinite")).Build("petroleum_barrel", 100)
+    wires = [wire for wire in built.layout.wires if wire.item == "oil_barrel"]
+    into = sum(flow for wire, flow in zip(wires, built.flows["oil_barrel"]) if wire.target in built.layout.parcels)
+    assert sum(built.run.flows["oil_barrel"]) == 0
+    step = built.plan.steps["petroleum_barrel"]
+    assert into == pytest.approx(step.option.inputs["oil_barrel"] * step.parcels * min(1, built.run.steps["petroleum_barrel"].uptime))
+    assert all(flow <= wire.limit + 1e-6 for wire, flow in zip(wires, built.flows["oil_barrel"]))
+    assert built.raw["oil_barrel"] == pytest.approx(built.plan.supply["oil_barrel"].needed)
+
+
 def test_too_big_to_simulate():
     with pytest.raises(InvalidInput, match="1,000,000 'drone' per tick takes .* parcels, and more than 5,000"):
         FACTORIES["empire"].Build("drone", 1_000_000)

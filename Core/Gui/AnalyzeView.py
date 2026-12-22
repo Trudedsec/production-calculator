@@ -251,7 +251,7 @@ class AnalyzeView:
         found["ours"] = {
             "output": round(run.output, 2), "parcels": len(blueprint.layout.parcels), "nodes": len(blueprint.layout.nodes),
             "links": len(blueprint.layout.wires), "makers": sum(step.parcels * step.option.buildings for step in plan.steps.values()),
-            "in": round(run.raw_used, 2), "power": round(run.power_used, 1),
+            "in": round(blueprint.raw_used, 2), "power": round(run.power_used, 1),
         }
         found["steps"] = [
             {"item": item, "parcels": step.parcels, "parcel": step.option.parcel, "buildings": step.option.buildings,
