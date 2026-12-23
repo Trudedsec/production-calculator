@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<title>Your copy</title>
+<title>Factory Analyzer</title>
 <!--SHARED-->
 <style>
 main { max-width: 1320px; margin: 0 auto; padding: 20px 20px 64px; }
@@ -40,6 +40,8 @@ button.card:hover { border-color: var(--accent); }
 
 .ask { display: grid; gap: 8px; }
 .ask label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.parcel td:nth-child(5) { min-width: 150px; }
+.ask input[type=number] { width: 100px; }
 input[type=number], select { width: 84px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
 input.edited, select.edited { border-color: var(--accent); }
 button.small { font: inherit; font-size: 13px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; }
@@ -75,11 +77,17 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .map .handle circle { fill: #f4f4f6; stroke: #1b1d27; stroke-width: 3; }
 .map .handle.add path { fill: #111; }
 .map .handle.guess circle { stroke-dasharray: 4 3; opacity: .8; }
+.busy { display: flex; align-items: center; gap: 8px; min-width: 110px; }
+.inputs, .rates { display: grid; align-items: center; gap: 8px 14px; margin: 12px 0; }
+.inputs { grid-template-columns: auto minmax(80px, 1fr) auto auto; }
+.input { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.inputs .who { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.rates { grid-template-columns: auto 1fr auto; max-width: 720px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Your copy</h1>
+  <h1>Factory Analyzer</h1>
   <p class="sub" id="sub"></p>
   <nav class="tabs" id="tabs" role="tablist"></nav>
   <p class="status" id="status" role="status"></p>
@@ -146,17 +154,16 @@ function status(text, bad = false) {
   line.className = `status${bad ? " bad" : ""}`;
 }
 
+// INFO: A parcel's state in the game's own words, with how busy it is and what it waits for.
 function why(state) {
   if (!state || state.share == null) return '<span class="soft">—</span>';
   const [kind, item, carry, need] = state.why || [];
-  const text = kind === "input" ? `${thing(item)} coming in is ${rate(carry)} for ${rate(need)} of need`
-    : kind === "in" ? `${thing(item)} links bring ${rate(carry)} of ${rate(need)}`
-    : kind === "out" ? `${thing(item)} links take ${rate(carry)} of ${rate(need)}`
-    : kind === "blocked" ? `full: nowhere to send ${thing(item)}`
-    : kind === "waits" ? `waits for ${thing(item)} from upstream`
-    : kind === "power" ? "short of power" : "";
+  const text = kind === "input" || kind === "waits" ? `waiting for ${thing(item)}` : kind === "in" ? `waiting for ${thing(item)} links`
+    : kind === "out" ? `output full: ${thing(item)} links` : kind === "blocked" ? `output full: ${thing(item)}`
+    : kind === "power" ? "low power" : state.share >= 0.995 ? "running" : "";
   const made = Object.entries(state.made).map(([item, value]) => `${icon(item)}${rate(value)}`).join(" ");
-  return `<div class="state"><b class="${state.share < 0.995 ? "bad" : "good"}">${percent(state.share)}</b> <span>${made}</span>${text ? `<div>${text}</div>` : ""}</div>`;
+  return `<div class="state"${need ? ` title="${rate(carry)} of ${rate(need)}"` : ""}><span class="busy">${gauge(state.share, 1, { cls: state.share < 0.995 ? "warn" : "good" })}<b>${percent(state.share)}</b></span>
+    <div>${made}</div>${text ? `<div class="soft">${text}${need ? ` · ${rate(carry)} / ${rate(need)}` : ""}</div>` : ""}</div>`;
 }
 
 function changeText(parcel, change) {
@@ -176,11 +183,9 @@ function cutText(change) {
 function changes(parcel) {
   if (parcel.changes.length) return `<ul class="plain change">${parcel.changes.map(change => changeText(parcel, change)).join("")}</ul>`;
   const [kind, item] = parcel.now.why || [];
-  if (kind === "input") return `<span class="soft">Nothing on this parcel: every ${esc(name(item))} coming in is already used, so more links won't bring more.</span>`;
-  if (kind === "waits") return `<span class="soft">Nothing on this parcel: the ${esc(name(item))} it needs runs short upstream.</span>`;
-  if (kind === "power") return '<span class="soft">Nothing on this parcel: it needs more power.</span>';
-  if (kind === "blocked") return `<span class="soft">Nothing on this parcel: what takes its ${esc(name(item))} is full.</span>`;
-  return '<span class="soft">Nothing to change.</span>';
+  const fix = kind === "input" ? `More ${thing(item)} supply` : kind === "waits" ? `More ${thing(item)} upstream` : kind === "power" ? "More power"
+    : kind === "blocked" ? `More use for ${thing(item)}` : "";
+  return fix ? `<span class="soft">${fix}</span>` : '<span class="soft">—</span>';
 }
 
 function edited(parts) {
@@ -211,90 +216,90 @@ function buildings(parcel) {
     <span>× ${esc(building.shown)}</span></div>`).join("") || '<span class="soft">empty</span>';
 }
 
-// CALC_MATH: Explains an input's limit: 512 ore runs 8 of 16 parcels at full speed, or all 16 at 50%.
+// CALC_MATH: An input's supply against its demand: 512 ore runs 8 of 16 parcels at full speed, or all 16 at 50%.
 function budget(input) {
   const from = input.from.map(esc).join(", ");
-  if (input.supply == null) return `<p>${thing(input.item)} from ${from}: we don't know what it gives, so it counts as all ${rate(input.need)} the buildings need. Type it in on the Overview.</p>`;
-  const where = input.saved ? ' <span class="soft">(its rank in your save)</span>' : "";
-  const users = `${plural(input.users, "parcel")} ${input.users === 1 ? "needs" : "need"}`;
-  const need = input.each && input.users > 1 ? `${rate(input.each)} each at full speed (${rate(input.need)} in all)` : `${rate(input.need)} at full speed`;
-  const left = input.supply - input.need;
-  const spare = input.more ? `, with room for ${plural(input.more, "more building")} taking ${rate(input.building)} each`
-    : left > 1e-6 ? `, but no room for another building: ${rate(left)} is left and one takes ${rate(input.building)}` : "";
-  if (input.share >= 0.995) return `<p>${thing(input.item)}: ${from} gives ${rate(input.supply)}${where}. Your ${users} ${need}: <span class="good">enough for all of them${spare}</span>.</p>`;
-  const runs = input.full != null && input.users > 1 ? `it runs ${input.full} of them at full speed, or all ${input.users} at ${percent(input.share)}` : `it runs them at ${percent(input.share)}`;
-  return `<p>${thing(input.item)}: ${from} gives ${rate(input.supply)}${where}. Your ${users} ${need}: <span class="warn">${runs}</span>. More links won't add any: only more ${esc(name(input.item))} will.</p>`;
+  const head = `<span class="who">${thing(input.item)} <span class="soft">${from}${input.saved ? " · from your save" : ""}</span></span>`;
+  if (input.supply == null) return `<div class="input">${head}${gauge(0, 1)}<span class="num">? / ${rate(input.need)}</span><span class="soft">supply not known</span></div>`;
+  const top = Math.max(input.supply, input.need), left = input.supply - input.need, short = input.share < 0.995;
+  const room = input.more ? `room for ${plural(input.more, "more building")}` : left > 1e-6 ? `${rate(left)} left, no room for another building` : "no headroom";
+  const runs = input.full != null && input.users > 1 ? `runs ${input.full} of ${plural(input.users, "parcel")} at 100%, or all at ${percent(input.share)}` : `runs at ${percent(input.share)}`;
+  return `<div class="input" title="Line: supply. Bar: demand">${head}${gauge(input.need, top, { cls: short ? "warn" : "", mark: input.supply })}
+    <span class="num">${rate(input.need)} <span class="soft">demand / </span>${rate(input.supply)} <span class="soft">supply</span></span><span class="${short ? "warn" : "soft"}">${short ? runs : room}</span></div>`;
 }
+const budgets = list => list.length ? `<div class="inputs">${list.map(budget).join("")}</div>` : "";
 
 // INFO: A product's tab: each parcel's buildings and links to edit, output now, the change, and output after.
 function functionTab(fn) {
   const math = fn.math.map(row => {
-    const verdict = row.off > 0.05 ? `<span class="bad">short: ${Math.ceil(row.off - 1e-9)} more ${esc(row.maker)}</span>`
-      : row.off < -0.05 ? `<span class="warn">${Math.floor(-row.off + 1e-9) || "under 1"} ${esc(row.maker)} to spare</span>`
-      : row.used_full ? '<span class="good">balanced with what uses it</span>' : '<span class="soft">all of it leaves the copy</span>';
-    return `<p>${thing(row.item)}: ${rate(row.made_full)} made at full speed, ${rate(row.used_full)} used inside: ${verdict}.</p>`;
+    const whole = Math.floor(-row.off + 1e-9);
+    const verdict = row.off > 0.05 ? `<span class="bad">needs ${Math.ceil(row.off - 1e-9)} more ${esc(row.maker)}</span>`
+      : row.off < -0.05 ? `<span class="soft">${whole ? `${whole} ${esc(row.maker)} spare` : "under 1 building spare"}</span>` : '<span class="good">balanced</span>';
+    if (!row.used_full) return "";
+    const top = Math.max(row.made_full, row.used_full);
+    return `<div class="input" title="Line: production. Bar: consumption"><span class="who">${thing(row.item)}</span>${gauge(row.used_full, top, { cls: row.off > 0.05 ? "bad" : "", mark: row.made_full })}
+      <span class="num">${rate(row.used_full)} <span class="soft">consumption / </span>${rate(row.made_full)} <span class="soft">production</span></span>${verdict}</div>`;
   }).join("");
   return `
     <h2>${fn.items.map(icon).join("")}${esc(title(fn))} <span class="soft">· ${plural(fn.parcels.length, "parcel")}</span></h2>
-    <div class="cards">
-      <div class="card"><div class="soft">Makes now</div><div class="big">${rate(fn.now)}</div></div>
-      <div class="card"><div class="soft">With the changes below</div><div class="big ${gained(fn.now, fn.after) ? "good" : ""}">${rate(fn.after)}</div></div>
-      <div class="card"><div class="soft">Every building at full speed</div><div class="big">${rate(fn.full)}</div></div>
+    <div class="rates">
+      <span>Now</span>${gauge(fn.now, fn.full)}<b class="num">${rate(fn.now)}</b>
+      ${gained(fn.now, fn.after) ? `<span>After changes</span>${gauge(fn.after, fn.full, { cls: "good" })}<b class="num good">${rate(fn.after)}</b>` : ""}
+      <span class="soft">Maximum</span>${gauge(fn.full, fn.full)}<b class="num soft">${rate(fn.full)}</b>
     </div>
-    ${math}${DATA.overview.inputs.filter(input => fn.inputs.includes(input.item)).map(budget).join("")}
+    ${math ? `<div class="inputs">${math}</div>` : ""}${budgets(DATA.overview.inputs.filter(input => fn.inputs.includes(input.item)))}
     <div class="sheet"><table>
-      <thead><tr><th>Parcel</th><th>Buildings</th><th>Links (→ in, ← out)</th><th>Now</th><th>Change to make</th><th>After</th></tr></thead>
+      <thead><tr><th>Parcel</th><th>Buildings</th><th>Links</th><th>Now</th><th>Change</th><th>After</th></tr></thead>
       <tbody>${fn.parcels.map(parcel => `<tr class="parcel">
         <td><strong>${esc(parcel.name)}</strong><br><span class="soft">${esc(parcel.kind)} · slots ${parcel.slots[0]}/${parcel.slots[1]} · links ${parcel.links[0]}/${parcel.links[1]}</span></td>
         <td>${buildings(parcel)}</td>
         <td>${ports(parcel)}</td>
         <td>${why(parcel.now)}</td>
         <td>${changes(parcel)}</td>
-        <td>${why(parcel.after)}</td>
+        <td>${gained(parcel.now.total, parcel.after.total) || parcel.changes.some(change => !change.why_not) ? why(parcel.after) : '<span class="soft">—</span>'}</td>
       </tr>`).join("")}</tbody>
     </table></div>`;
 }
 
 function overview() {
   const o = DATA.overview, r = DATA.rebuild;
-  const lead = o.out.map(([item, now, after]) => `<p class="big">${thing(item)} ${rate(now)} now${gained(now, after)
-    ? ` <span class="good">→ ${rate(after)} with ${plural(o.changes, "change")}</span>` : ""}</p>`).join("")
-    || '<p class="soft">Nothing leaves the copy: none of its links go to a parcel outside it.</p>';
-  const ours = r?.ours ? `<p>Our own rebuild makes ${rate(r.ours.output)} ${esc(name(r.product))} with ${plural(r.ours.parcels, "parcel")} and ${plural(r.ours.nodes, "node")}, against your ${r.after.parcels} and ${r.after.nodes}. <button type="button" class="small" data-tab="rebuild">See it</button></p>` : "";
+  const lead = o.out.map(([item, now, after]) => `<p class="big">${thing(item)} ${rate(now)}${gained(now, after)
+    ? ` <span class="good">→ ${rate(after)} <small>${plural(o.changes, "change")}</small></span>` : ""}</p>`).join("")
+    || '<p class="soft">No output: no link leaves the copy.</p>';
+  const ours = r?.ours ? `<p>Rebuilt: ${plural(r.ours.parcels, "parcel")} instead of ${r.after.parcels} for ${thing(r.product)} ${rate(r.ours.output)} <button type="button" class="small" data-tab="rebuild">Compare</button></p>` : "";
   const rows = (list, word) => list.map(([item, now, after]) => `<tr><td>${thing(item)}</td><td class="num">${rate(now)}</td><td class="num ${gained(now, after) ? "good" : ""}">${rate(after)}</td></tr>`).join("")
     || `<tr><td colspan="3" class="soft">${word}</td></tr>`;
-  const ends = o.ends.map(end => `<label>${esc(end.name)} <span class="soft">(${esc(end.kind)})</span> gives
-    <input type="number" min="0" step="any" placeholder="${end.saved ?? "any"}" value="${inputs.supply?.[end.id] ?? ""}" data-path="${path(["supply", end.id])}" class="${edited(["supply", end.id])}">
-    ${end.items.map(thing).join(", ")} a tick <span class="soft">· takes ${rate(end.now)} now, ${rate(end.after)} after the changes</span></label>`).join("");
+  const ends = o.ends.map(end => `<label>${esc(end.name)} <span class="soft">(${esc(end.kind)})</span> 
+    <input type="number" min="0" step="any" placeholder="${end.saved ?? "unlimited"}" value="${inputs.supply?.[end.id] ?? ""}" data-path="${path(["supply", end.id])}" class="${edited(["supply", end.id])}">
+    /t ${end.items.map(thing).join(", ")} <span class="soft">· used ${rate(end.now)}${gained(end.now, end.after) ? ` → ${rate(end.after)}` : ""}</span></label>`).join("");
   return `
-    <h2>What it makes</h2>${lead}${ours}
+    <h2>Output</h2>${lead}${ours}
     <div class="sheet"><table>
-      <thead><tr><th>Leaves the copy</th><th class="num">Now</th><th class="num">With the changes</th></tr></thead><tbody>${rows(o.out, "Nothing leaves the copy.")}</tbody>
-      <thead><tr><th>Comes in from outside</th><th class="num">Now</th><th class="num">With the changes</th></tr></thead><tbody>${rows(o.in, "Nothing comes in.")}</tbody>
+      <thead><tr><th>Output</th><th class="num">Now</th><th class="num">After changes</th></tr></thead><tbody>${rows(o.out, "None")}</tbody>
+      <thead><tr><th>Input</th><th class="num">Now</th><th class="num">After changes</th></tr></thead><tbody>${rows(o.in, "None")}</tbody>
     </table></div>
 
-    ${o.inputs.length ? `<h2>What the inputs run</h2>${o.inputs.map(budget).join("")}` : ""}
+    ${o.inputs.length ? `<h2>Supply</h2>${budgets(o.inputs)}` : ""}
 
-    <h2>Tell it more <span class="soft">· blank means the rank in your save, or "as much as it needs" when that isn't known</span></h2>
+    <h2>Adjust supply and power</h2>
     <div class="card ask">${ends}
-      <label>Power for the copy <input type="number" min="0" step="any" placeholder="enough" value="${inputs.power ?? ""}" data-path="${path(["power"])}" class="${edited(["power"])}">
-        <span class="soft">· it uses ${num(o.power[0])} now, ${num(o.power[1])} after the changes${o.power[2] < 0.995 ? `, gets ${percent(o.power[2])} of what it asks` : ""}</span></label>
-      <p class="soft">Change buildings, links and lanes in each tab. <button type="button" class="small" data-apply-all="1">Use every change</button> <button type="button" class="small" data-reset="1">Back to the copy</button></p>
+      <label>${icon("power")}Power <input type="number" min="0" step="any" placeholder="unlimited" value="${inputs.power ?? ""}" data-path="${path(["power"])}" class="${edited(["power"])}">
+        <span class="soft">· demand ${num(o.power[0])}${gained(o.power[0], o.power[1]) ? ` → ${num(o.power[1])}` : ""}${o.power[2] < 0.995 ? ` · fulfillment ${percent(o.power[2])}` : ""}</span></label>
+      <p><button type="button" class="small" data-apply-all="1">Apply all changes</button> <button type="button" class="small" data-reset="1">Reset</button></p>
     </div>
 
-    <h2>Each function</h2>
+    <h2>Production</h2>
     <div class="cards">${DATA.functions.map(fn => `<button type="button" class="card" data-tab="f:${esc(fn.key)}">
       <h3>${fn.items.map(icon).join("")}${esc(title(fn))}</h3>
       <div class="soft">${plural(fn.parcels.length, "parcel")} · ${fn.parcels.filter(parcel => parcel.changes.some(change => !change.why_not)).length} to change</div>
       <div>${rate(fn.now)}${gained(fn.now, fn.after) ? ` <span class="good">→ ${rate(fn.after)}</span>` : ""}</div></button>`).join("")}</div>
-    ${o.skipped.length ? `<p class="note bad">Not run, the calculator doesn't know these yet: ${o.skipped.map(([parcel, building]) => `${esc(building)} in ${esc(parcel)}`).join(", ")}.</p>` : ""}
-    <p class="note">Run tick by tick with the game's own rules, and checked against the game's code. "With the changes" makes every change the tabs list, then runs it again.</p>`;
+    ${o.skipped.length ? `<p class="note bad">Not simulated: ${o.skipped.map(([parcel, building]) => `${esc(building)} in ${esc(parcel)}`).join(", ")}</p>` : ""}`;
 }
 
 function nodes() {
   if (!DATA.nodes.length) return '<p class="soft">No nodes in this copy.</p>';
   return `<h2>Nodes</h2><div class="sheet"><table>
-    <thead><tr><th>Node</th><th>From</th><th>To</th><th class="num">Links now</th><th class="num">With the changes</th><th class="num">Carries now</th><th class="num">With the changes</th><th>Change to make</th></tr></thead>
+    <thead><tr><th>Node</th><th>From</th><th>To</th><th class="num">Links</th><th class="num">After</th><th class="num">Flow</th><th class="num">After</th><th>Change</th></tr></thead>
     <tbody>${DATA.nodes.map(node => `<tr><td>${icon(node.item)}<strong>${esc(node.name)}</strong></td>
       <td class="soft">${node.from.map(esc).join(", ")}</td><td class="soft">${node.to.map(esc).join(", ")}</td>
       <td class="num">${node.links[0]}/${node.links[1]}</td><td class="num ${node.after_links > node.links[1] ? "bad" : ""}">${node.after_links}/${node.links[1]}</td>
@@ -304,20 +309,20 @@ function nodes() {
 
 function rebuild() {
   const r = DATA.rebuild;
-  if (!r) return '<p class="soft">Nothing made in the copy leaves it, so there is nothing to rebuild.</p>';
-  if (r.error) return `<h2>Our rebuild</h2><p class="bad">${esc(r.error)}</p>`;
-  const rows = [["Makes a tick", "output", rate], ["Parcels", "parcels", num], ["Nodes", "nodes", num], ["Links", "links", num],
-    ["Buildings that make things", "makers", num], ["Comes in a tick", "in", rate], ["Power", "power", num]];
-  return `<h2>Our rebuild <span class="soft">· the calculator's own plan for ${rate(r.rate)} ${esc(name(r.product))}, with the fewest parcels</span></h2>
-    <div class="sheet"><table><thead><tr><th></th><th class="num">Yours now</th><th class="num">Yours with the changes</th><th class="num">Ours</th></tr></thead>
+  if (!r) return '<p class="soft">No output to rebuild.</p>';
+  if (r.error) return `<h2>Rebuild</h2><p class="bad">${esc(r.error)}</p>`;
+  const rows = [["Output", "output", rate], ["Parcels", "parcels", num], ["Nodes", "nodes", num], ["Links", "links", num],
+    ["Buildings", "makers", num], ["Input", "in", rate], ["Power", "power", num]];
+  return `<h2>Rebuild <span class="soft">· ${thing(r.product)} ${rate(r.rate)} with the fewest parcels</span></h2>
+    <div class="sheet"><table><thead><tr><th></th><th class="num">Now</th><th class="num">After changes</th><th class="num">Rebuild</th></tr></thead>
     <tbody>${rows.map(([label, key, show]) => `<tr><td>${label}</td><td class="num">${show(r.now[key])}</td><td class="num">${show(r.after[key])}</td><td class="num">${show(r.ours[key])}</td></tr>`).join("")}</tbody></table></div>
-    <h2>How ours is built</h2>
-    <div class="sheet"><table><thead><tr><th>Makes</th><th class="num">Parcels</th><th>Each parcel</th><th class="num">Runs at</th></tr></thead>
+    <h2>Rebuild setup</h2>
+    <div class="sheet"><table><thead><tr><th>Item</th><th class="num">Parcels</th><th>Each parcel</th><th>Utilization</th></tr></thead>
     <tbody>${r.steps.map(step => `<tr><td>${thing(step.item)}</td><td class="num">${step.parcels}</td>
       <td>${esc(step.parcel)}: ${step.buildings} buildings${step.beacons ? `, ${step.beacons} ${esc((step.beacon || "").toLowerCase())} beacons` : ""}</td>
-      <td class="num">${percent(step.uptime)}</td></tr>`).join("")}</tbody></table></div>
-    ${r.made_here.length ? `<p class="note">Your copy takes ${r.made_here.map(item => esc(name(item))).join(", ")} from outside; ours makes it from raw materials, so it counts those parcels too.</p>` : ""}
-    <p><button type="button" class="small" data-plan="1">Open our full plan</button></p>`;
+      <td><span class="busy">${gauge(step.uptime, 1)}${percent(step.uptime)}</span></td></tr>`).join("")}</tbody></table></div>
+    ${r.made_here.length ? `<p class="note">The rebuild also makes ${r.made_here.map(item => esc(name(item))).join(", ")}, which your copy takes from outside.</p>` : ""}
+    <p><button type="button" class="small" data-plan="1">Open in Production Planner</button></p>`;
 }
 
 // INFO: Draws the copy like the game's map, with the flow on each link.
@@ -381,7 +386,7 @@ function steer() {
 function tabs() {
   const list = [["overview", "Overview", ""],
     ...DATA.functions.map(fn => [`f:${fn.key}`, `${fn.items.slice(0, 2).map(icon).join("")}${esc(title(fn))}`, gained(fn.now, fn.after) ? "▲" : ""]),
-    ["nodes", "Nodes", ""], ["rebuild", "Our rebuild", ""], ["map", "Map", ""]];
+    ["nodes", "Nodes", ""], ["rebuild", "Rebuild", ""], ["map", "Map", ""]];
   if (!list.some(([id]) => id === tab)) tab = "overview";
   return list.map(([id, label, gain]) => `<button type="button" role="tab" data-tab="${esc(id)}" aria-selected="${id === tab}">${label}${gain ? ` <span class="gain">${gain}</span>` : ""}</button>`).join("");
 }
@@ -390,7 +395,7 @@ function tabs() {
 function render() {
   const focused = document.activeElement?.dataset?.path || document.activeElement?.dataset?.building;
   const parcels = DATA.functions.reduce((sum, fn) => sum + fn.parcels.length, 0);
-  document.getElementById("sub").textContent = `${DATA.save || "Save"} · ${DATA.mode} · ${plural(parcels, "parcel")} and ${plural(DATA.nodes.length, "node")} · ${plural(DATA.functions.length, "function")}`;
+  document.getElementById("sub").textContent = `${DATA.save || "Save"} · ${DATA.mode} · ${plural(parcels, "parcel")} and ${plural(DATA.nodes.length, "node")} · ${plural(DATA.functions.length, "product")}`;
   document.getElementById("tabs").innerHTML = tabs();
   const fn = DATA.functions.find(each => `f:${each.key}` === tab);
   document.getElementById("page").innerHTML = tab === "overview" ? overview() : fn ? functionTab(fn)

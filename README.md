@@ -15,29 +15,32 @@ Made for game version **9.0.1**: Factory Empire, Infinite, and the upcoming Cust
 
 ## What you get
 
-Every plan covers each parcel, maker, beacon, hub and link, for anything from gears to science packs and drones. Each plan card shows what it makes per tick twice: by the math, and in the simulation.
+Every plan covers each parcel, building, beacon, hub and link, for anything from gears to science packs and drones. Each plan card shows the most it makes per tick, with bars that compare its parcels, power, raw materials and build cost with the other plans.
 
-The plans open as one page with four tabs:
+The plans open as one page with five tabs:
 
 | Tab | Shows |
 |---|---|
-| **Tree list** | What each item needs, down to the raw materials, with parcels, power and how busy each one is. Tick off what you've built. |
-| **Items** | Every item once with its total per tick, sortable, and saved as CSV if you like. |
+| **Overview** | What limits the plan, supply against demand, the utilization of every step, and where the power goes. |
+| **Map** | The factory from raw materials to product, with the rate on every link. Click an item to see its parcels, nodes and links, and anything that's wrong. |
+| **Production Line** | What each item needs, down to the raw materials. Tick off what you've built. |
+| **Items** | Every item once, sortable, and saved as CSV if you like. Click one to see what goes in and out, its building slots, and the other setups or Source levels against your demand. |
 | **Build cost** | Everything to build, and the whole bill of materials. |
-| **Network** | A map of the factory with how much goes along each line. Click an item to see every parcel, node and link that moves it, and anything that's wrong. |
 
 The same page runs **inside the game** as a panel. There it reads your save, so it knows your mode and research, and marks the products you can't make yet with the research they need. It follows the game's light or dark theme and the colour of the mode you're playing.
 
-The panel answers four questions:
+The panel has four tools:
 
-| Question | What you give it | What you get |
+| Tool | What you give it | What you get |
 |---|---|---|
-| **I want** | a product and how many per tick | the four plans above |
-| **I have** | an item and how many per tick | everything that rate can keep going, each one a click away from its plan |
-| **Can I make** | what you have and what you want | whether it's enough, and the most it can make |
-| **Analyze my copy** | parcels you copied in the game (Ctrl+C) | what each parcel makes, what holds it back, and what to change |
+| **Production Planner** | a product and how many per tick | the four plans above |
+| **Supply Check** | your supply and the product you want | whether it's enough, and the most it can make |
+| **Item Uses** | an item and how many per tick | everything that supply can keep going, each one a click away from its plan |
+| **Factory Analyzer** | parcels you copied in the game (Ctrl+C) | what each parcel makes, what holds it back, and what to change |
 
-**Analyze my copy** works on your real factory. Select parcels in the game, press **Ctrl+C** (it needs the Blueprint research), then paste in the panel with **Ctrl+V**. It runs your parcels tick by tick with the game's own rules and gives every product its own tab: each parcel with its buildings and links, what it makes now, the change to make, and what it makes after. It reads each Source's rank from your save, so it knows how much ore really comes in. If 512 ore a tick feeds 16 parcels that need 64 each, it tells you that runs 8 of them at full speed, and doesn't ask for links the ore can't fill. Type in other numbers (a Source's rate, power, buildings, links) and it works it out again.
+You can type in the item pickers to find an item by any part of its name.
+
+The **Factory Analyzer** works on your real factory. Select parcels in the game, press **Ctrl+C** (it needs the Blueprint research), then paste in the panel with **Ctrl+V**. It runs your parcels tick by tick with the game's own rules and gives every product its own tab: each parcel with its buildings and links, what it makes now, the change to make, and what it makes after. It reads each Source's rank from your save, so it knows how much ore really comes in. If 512 ore a tick feeds 16 parcels that need 64 each, it tells you that runs 8 of them at full speed, and doesn't ask for links the ore can't fill. Type in other numbers (a Source's rate, power, buildings, links) and it works it out again.
 
 ## Just playing?
 
@@ -60,7 +63,7 @@ python -m venv .venv
 
 This adds the mod to the game and starts the calculator. Keep that window open, start the game from Steam, then click **Calculator** or press **Alt+C**.
 
-**Settings** remembers your mode, whether to use your save's research, the theme, the default amount and spare room, which beacons, parcels and links may be used, and the hotkey and button position.
+**Settings** remembers your mode, whether to use your save's research, the theme, the default rate and headroom, which beacons, parcels and links may be used, and the hotkey and button position.
 
 The panel reads the last autosave, so it can be a few minutes behind. Press **Sync** to read it again.
 

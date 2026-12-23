@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<title>Factory tree</title>
+<title>Production plan</title>
 <!--SHARED-->
 <style>
 main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
@@ -17,12 +17,29 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .plan:only-child { max-width: 400px; }
 .plan[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .plan .big { display: block; font-size: 18px; font-weight: 600; margin-bottom: 6px; }
-.plan dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; color: var(--soft); }
-.plan dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
-.plan dd.least { color: var(--good); font-weight: 600; }
-.plan .short { display: block; margin-top: 6px; color: var(--bad); }
+.plan .makes { display: block; margin-bottom: 10px; font-size: 26px; font-weight: 600; font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.plan .makes small { font-size: 13px; font-weight: 400; color: var(--soft); }
+.compare { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; color: var(--soft); font-size: 13px; }
+.compare .num { color: var(--ink); }
+.compare .least { color: var(--good); font-weight: 600; }
+.plan .short { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--bad); font-weight: 600; }
+.plan .short .icon { width: 20px; height: 20px; }
 
-.tabs { display: flex; gap: 4px; margin: 24px 0 0; border-bottom: 1px solid var(--line); }
+.boards { columns: 440px 2; column-gap: 12px; }
+.board { break-inside: avoid; margin-bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px 14px; }
+.board h2 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; font-size: 15px; }
+.board h2 small { font-weight: 400; font-size: 12.5px; color: var(--soft); }
+.lines { display: grid; grid-template-columns: minmax(130px, auto) minmax(60px, 1fr) auto auto; column-gap: 12px; }
+.line { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; width: 100%; min-height: 34px; border-radius: 4px; }
+button.line:hover { background: var(--raised); }
+.line .icon { width: 22px; height: 22px; }
+.line .who { display: flex; align-items: center; gap: 8px; }
+.limit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 14px 0 12px; }
+.board h2 + .gauge { margin-bottom: 10px; }
+.limit .icon { width: 22px; height: 22px; }
+.limit .bad { color: var(--bad); font-weight: 600; }
+
+.tabs { display: flex; gap: 4px; margin: 24px 0 12px; border-bottom: 1px solid var(--line); }
 .tabs button { padding: 10px 18px; margin-bottom: -1px; color: var(--soft); font-weight: 600; border-bottom: 2px solid transparent; }
 .tabs button:hover { color: var(--ink); }
 .tabs [aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); }
@@ -55,11 +72,11 @@ th, td { padding: 0 12px; }
 .fold { width: 24px; height: 24px; flex: none; display: grid; place-items: center; }
 .fold svg, .sort svg { width: 10px; height: 10px; fill: currentColor; }
 .fold[aria-expanded=true] svg { transform: rotate(90deg); }
-.name { display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; }
+.name { vertical-align: middle; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; }
 .label { display: flex; flex-direction: column; line-height: 1.3; }
 .label small { color: var(--soft); font-size: 12.5px; }
-.tag { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: hsl(var(--h) 75% 34%); }
-:root[data-theme=dark] .tag { color: hsl(var(--h) 70% 64%); }
+.use { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--soft); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.use .gauge { width: 48px; min-width: 48px; height: 5px; flex: none; }
 .from { font-weight: 600; margin-right: 4px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 0; }
 .chip { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -71,21 +88,35 @@ th, td { padding: 0 12px; }
 .sort { color: inherit; font-weight: inherit; }
 .sort:hover, .sort[aria-pressed=true] { color: var(--ink); }
 .busy { display: inline-flex; align-items: center; gap: 8px; }
-.meter { width: 64px; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
-.meter i { display: block; height: 100%; background: var(--meter); border-radius: 3px; }
-
+.busy .gauge { width: 72px; }
 .main > tbody > tr.details > td { height: auto; padding: 16px 20px 20px; background: var(--raised); }
-.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px 32px; }
-.parts h3, .instead h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--soft); }
-.parts ul { list-style: none; margin: 0; padding: 0; }
-.parts li { display: flex; align-items: center; gap: 8px; min-height: 28px; }
-.parts li .num { margin-left: auto; }
-.parts li .icon { width: 20px; height: 20px; }
-.parts p { margin: 0 0 4px; max-width: 60ch; }
-.instead { margin-top: 20px; overflow-x: auto; }
-.instead table { width: auto; min-width: 560px; }
-.instead th, .instead td { height: 30px; padding: 0 20px 0 0; border-bottom: 1px solid var(--line); }
-.instead tr.mine td { font-weight: 600; }
+.flow { display: grid; grid-template-columns: minmax(170px, 1fr) auto auto auto minmax(170px, 1fr); align-items: center; gap: 16px; }
+.flow h3, .setups h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.flow .arrow { color: var(--soft); text-align: center; font-size: 12px; }
+.flow .arrow b { display: block; font-size: 20px; line-height: 1; font-weight: 400; }
+.ends { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; gap: 8px 10px; }
+.ends .who { display: flex; align-items: center; gap: 6px; }
+.ends .icon, .hold .icon { width: 20px; height: 20px; }
+.hold { background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 16px; min-width: 240px; }
+.hold strong { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 16px; }
+.hold ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; }
+.hold .wide { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.setups { margin-top: 20px; }
+.setups p { margin: 8px 0 0; font-size: 13px; color: var(--soft); }
+.levels { display: grid; grid-template-columns: auto minmax(120px, 420px) auto auto 1fr; align-items: center; gap: 10px 16px; }
+.levels > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 26px; }
+.levels .mine { font-weight: 600; }
+.levels .icon { width: 20px; height: 20px; }
+.levels .cost { display: inline-flex; align-items: center; gap: 5px; font-weight: 400; }
+.levels > div:not(.mine) .gauge i { opacity: .45; }
+.cards { display: flex; flex-wrap: wrap; gap: 10px; }
+.card { width: 238px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+.card.mine { border-color: var(--accent); }
+.card strong { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+.card dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 8px 0 0; color: var(--soft); }
+.card dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.card dd.least { color: var(--good); font-weight: 600; }
+@media (max-width: 860px) { .flow { grid-template-columns: 1fr; } .flow .arrow b { transform: rotate(90deg); } }
 .notes { margin: 16px 0 0; padding: 12px 16px; background: var(--accent-soft); border-radius: 8px; }
 .notes p { margin: 0; }
 .help { margin: 14px 0 0; color: var(--soft); max-width: 80ch; }
@@ -129,7 +160,8 @@ button.box:hover { border-color: var(--accent); }
 .box.bad { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
 .box .label { min-width: 0; }
 .box .label > span, .box .label small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.box .tag { margin-left: 6px; }
+.box > .gauge { position: absolute; left: 4px; right: 0; bottom: 0; height: 4px; border-radius: 0; }
+.box > .gauge i { border-radius: 0; }
 .box .label { flex: 1; }
 .box .label > .top { display: flex; gap: 6px; align-items: baseline; }
 .box .label > .top > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -154,21 +186,22 @@ button.box:hover { border-color: var(--accent); }
   <div class="plans" id="plans" role="group" aria-label="Plans"></div>
   <div id="notes"></div>
   <div class="tabs" role="tablist" aria-label="View">
-    <button role="tab" data-view="tree">Tree list</button><button role="tab" data-view="items">Items</button><button role="tab" data-view="cost">Build cost</button><button role="tab" data-view="graph">Network</button>
+    <button role="tab" data-view="overview">Overview</button><button role="tab" data-view="graph">Map</button><button role="tab" data-view="tree">Production Line</button><button role="tab" data-view="items">Items</button><button role="tab" data-view="cost">Build Cost</button>
   </div>
-  <div class="bar">
+  <div class="bar" id="bar">
     <span id="folding"><button class="link" id="open-all">Open all</button> &nbsp; <button class="link" id="close-all">Close all</button></span>
-    <button class="link" id="csv">Save list as CSV</button>
+    <button class="link" id="csv">Save as CSV</button>
     <span class="done" id="done"></span>
   </div>
-  <div class="sheet"><div id="network" hidden></div><table class="main" id="table"><thead id="head"></thead><tbody id="body"></tbody><tfoot id="foot"></tfoot></table></div>
+  <div id="overview"></div>
+  <div class="sheet" id="sheet"><div id="network" hidden></div><table class="main" id="table"><thead id="head"></thead><tbody id="body"></tbody><tfoot id="foot"></tfoot></table></div>
   <p class="help" id="help"></p>
 </main>
 <script>
 const DATA = /*DATA*/null;
 const START_DEPTH = 2;
-const state = { plan: 0, view: "tree", sort: "needed", up: false, folds: new Map(), open: new Set(), focus: null, expanded: new Set(), zoom: null, zoomed: 1 };
-const name = item => item === "out" ? "Leaves the factory" : DATA.names[item] || item;
+const state = { plan: 0, view: "overview", sort: "needed", up: false, folds: new Map(), open: new Set(), focus: null, expanded: new Set(), zoom: null, zoomed: 1 };
+const name = item => item === "out" ? "Output" : item === "others" ? "Others" : DATA.names[item] || item;
 const percent = value => value >= .995 || value === 0 ? `${Math.round(value * 100)}%` : value < .01 ? "<1%" : `${Math.round(value * 100)}%`;
 const icon = image;
 const ARROW = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l5 4-5 4z"/></svg>';
@@ -185,47 +218,48 @@ function setBuilt(item, yes) {
 }
 
 const plural = (count, word) => `${fmt(count)} ${esc(word)}${count === 1 ? "" : "s"}`;
-const kit = (branch, used) => plural(used.makers, branch.kind === "power" ? "generator" : "maker")
-  + (used.beacons ? ` + ${plural(used.beacons, `${used.beacon_type.toLowerCase()} beacon`)}` : "")
-  + (used.extenders ? ` + ${plural(used.extenders, "extender")}` : "");
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+
+// INFO: What fills one parcel's slots, and the parcel and building names the game uses.
+function setup(branch, used) {
+  const [parcel, source] = used.what.split(", ");
+  const parts = [["made", used.makers], ["beacon", used.beacons], ["extender", used.extenders * DATA.extender_slots]];
+  return { parcel, source, parts, slots: DATA.slots[parcel] ?? used.makers, type: `${capital(parcel)} Parcel` };
+}
+const buildingsOf = (item, used) => {
+  const [maker, ...rest] = (Object.entries(plan().inside).find(([where]) => plan().places[where]?.[1] === item)?.[1].parts ?? []).map(([what]) => what);
+  return [maker ?? "Building", used.beacons ? rest.shift() ?? "Beacon" : "", rest.shift() ?? "Connection Extender"];
+};
+const said = text => esc(text.replace(/\b[a-z][a-z0-9]*(_[a-z0-9]+)*\b/g, word => word.includes("_") || word === DATA.product ? name(word) : word));
+const level = used => capital(used.what);
 
 function inside(branch) {
   const used = branch.used;
-  if (!used) return branch.kind === "side" ? "comes on the side" : "you bring it yourself";
-  if (branch.kind === "raw") return esc(used.what);
-  return `${kit(branch, used)} <span class="soft">${esc(used.what)}</span>`;
+  if (!used) return branch.kind === "side" ? "Byproduct" : "Already built";
+  if (branch.kind === "raw") return esc(level(used));
+  const { parts, slots, type } = setup(branch, used);
+  return `${slotBar(parts, slots)} ${esc(type)}`;
 }
 
-function summary(branch, share) {
-  const used = branch.used, said = [];
-  if (!used) said.push(branch.kind === "side" ? "Comes on the side" : "You bring it yourself");
-  else if (branch.kind === "raw") said.push(`${fmt(used.count)}× ${esc(used.what)}`);
-  else {
-    const part = share < 1 - 1e-6;
-    const count = part ? `${fmt(used.count * share)} of ${fmt(used.count)}` : fmt(used.count);
-    const parcels = `parcel${used.count === 1 && !part ? "" : "s"}`;
-    const [parcel, source] = used.what.split(", ");
-    said.push(`${count} ${esc(parcel)} ${parcels}`);
-    said.push(branch.kind === "power" ? `${plural(used.makers, `${source.toLowerCase()} generator`)} each` : `${kit(branch, used)} each`);
-  }
-  if (branch.nodes) said.push(plural(branch.nodes, "node"));
-  return said.join(" · ");
+function summary(branch, part) {
+  const used = branch.used;
+  if (!used) return inside(branch);
+  const count = part < 1 - 1e-6 && branch.kind !== "raw" ? `${fmt(used.count * part)} / ${fmt(used.count)}` : fmt(used.count);
+  return `${branch.kind === "raw" && used.count === 1 ? "" : `${count} × `}${inside(branch)}`;
 }
 
-const SOURCE = { made: "Made", raw: "Brought in", side: "On the side", power: "Power" };
-const tag = value => value === null ? "" :
-  `<em class="tag" style="--h:${Math.round(Math.min(1, value) * 130)}" title="How busy">${percent(value)}</em>`;
-const busy = value => value === null ? "" :
-  `<span class="busy"><span class="meter"><i style="width:${Math.min(100, value * 100)}%"></i></span>${percent(value)}</span>`;
+const SOURCE = { made: "Produced", raw: "Raw material", side: "Byproduct", power: "Power" };
+const busy = value => value === null ? "" : `<span class="busy">${gauge(value, 1)}${percent(value)}</span>`;
+const use = value => value === null ? "" : `<span class="use" title="Utilization">${gauge(value, 1)}${percent(value)}</span>`;
 
-const TREE_COLUMNS = [["needed", "Per tick"], ["energy", "Power"]];
+const TREE_COLUMNS = [["needed", "Rate"], ["energy", "Power"]];
 const ITEM_COLUMNS = [
-  ["needed", "Per tick", branch => branch.needed],
-  ["from", "Comes from", null],
-  ["count", "How many", branch => branch.used?.count ?? 0],
+  ["needed", "Rate", branch => branch.needed],
+  ["from", "Setup", null],
+  ["count", "Count", branch => branch.used?.count ?? 0],
   ["nodes", "Nodes", branch => branch.nodes],
   ["energy", "Power", branch => branch.energy],
-  ["busy", "Busy", branch => branch.busy ?? -1],
+  ["busy", "Utilization", branch => branch.busy ?? -1],
 ];
 
 function rows() {
@@ -251,74 +285,138 @@ function rows() {
 }
 const isUnfolded = path => state.folds.get(path) ?? (state.folds.get("*") ?? path.split(">").length <= START_DEPTH);
 
-function listed(amounts, total) {
-  return `<ul>${Object.entries(amounts).sort((a, b) => b[1] - a[1]).map(([item, amount]) =>
-    `<li>${item === "out" ? icon(DATA.product) : icon(item)}${esc(name(item))}<span class="num">${fmt(amount)}${total ? ` <span class="soft">${percent(amount / total)}</span>` : ""}</span></li>`).join("")}</ul>`;
+const picture = item => item === "power" ? icon("power") : icon(item === "out" ? DATA.product : item);
+
+function ends(amounts, whole) {
+  const most = whole ?? Math.max(...Object.values(amounts));
+  return `<div class="ends">${Object.entries(amounts).sort((a, b) => (a[0] === "others") - (b[0] === "others") || b[1] - a[1]).map(([item, amount]) =>
+    `<span class="who">${picture(item)}${esc(name(item))}</span>${gauge(amount, most, { title: whole ? percent(amount / whole) : "" })}<span class="num">${unit(amount)}</span>`).join("")}</div>`;
 }
 
+// INFO: An item opened up: what goes in, the parcel or Source that gives it, where it goes, and the other ways to set it up.
 function details(item) {
-  const branch = plan().items[item], used = branch.used, parts = [];
-  if (Object.keys(branch.takes).length) parts.push(`<div><h3>Takes per tick</h3>${listed(branch.takes)}</div>`);
-  if (Object.keys(branch.goes_to).length) {
-    const spare = branch.spare > branch.needed * 1e-6 ? `<p class="soft">${fmt(branch.spare)} more than anything uses.</p>` : "";
-    parts.push(`<div><h3>${item === "power" ? "Runs" : "Goes to"}</h3>${listed(branch.goes_to, branch.needed)}${spare}</div>`);
-  }
-  if (Object.keys(branch.on_the_side).length) parts.push(`<div><h3>Comes on the side from</h3>${listed(branch.on_the_side)}</div>`);
-  const build = [];
-  if (Object.keys(branch.links).length) {
-    build.push(`<p>Links on each parcel: ${Object.entries(branch.links).map(([to, count]) => `${count} ${esc(name(to))}`).join(", ")}</p>`);
-  }
-  const route = plan().routes[item];
-  if (route) {
-    const words = text => esc(text.replace(/\b[a-z]\w*\b/g, word => DATA.names[word] || word));
-    build.push(`<p>From ${words(route[0])}</p><p>${route[1] === "straight" ? "Straight, without a node" : `Through ${words(route[1])}`}</p><p>To ${words(route[2])}</p>`);
-  }
-  if (build.length) parts.push(`<div><h3>Links</h3>${build.join("")}</div>`);
-
-  let instead = "";
-  if (used && branch.instead.length) {
-    const raw = branch.kind === "raw";
-    const line = (way, mine) => `<tr class="${mine ? "mine" : ""}"><td>${mine ? "This plan" : "Instead"}</td><td class="num">${fmt(way.count)}</td>` + (raw
-      ? `<td>${esc(way.what)}</td><td class="num">${fmt(way.gives)}</td><td>${Object.entries(way.cost).map(([paid, qty]) => `${fmt(qty)} ${esc(name(paid))}`).join(", ") || "free"}</td>`
-      : `<td>${inside({ ...branch, used: way })}</td><td class="num">${fmt(way.gives)}</td><td class="num">${way.links}</td><td class="num">${fmt(way.energy)}</td>`) + "</tr>";
-    instead = `<div class="instead"><h3>Other ways to ${raw ? "bring it in" : "make it"}</h3><table><thead><tr><th></th><th class="num">How many</th><th>In each one</th><th class="num">Each gives</th>${raw
-      ? "<th>Upgrades cost</th>" : `<th class="num">Links</th><th class="num">Power at full speed</th>`}</tr></thead><tbody>${line(used, true)}${branch.instead.map(way => line(way, false)).join("")}</tbody></table></div>`;
-  }
-  return `<div class="parts">${parts.join("")}</div>${instead}`;
+  const branch = plan().items[item], used = branch.used;
+  const from = Object.keys(branch.takes).length ? branch.takes : branch.on_the_side;
+  const into = Object.keys(from).length
+    ? `<div><h3>${from === branch.takes ? "Consumption" : "Byproduct of"}</h3>${ends(from)}</div><div class="arrow"><b>→</b></div>` : "<div></div><div></div>";
+  const spare = branch.spare > branch.needed * 1e-6 ? `<p class="soft">${unit(branch.spare)} surplus</p>` : "";
+  const out = Object.keys(branch.goes_to).length
+    ? `<div class="arrow"><b>→</b>${branch.nodes ? plural(branch.nodes, "node") : ""}</div><div><h3>${item === "power" ? "Used by" : "Goes to"}</h3>${
+      ends(topped(branch.goes_to), branch.needed)}${spare}</div>` : "<div></div><div></div>";
+  return `<div class="flow">${into}${hold(item, branch)}${out}</div>${!used || !branch.instead.length ? "" : branch.kind === "raw" ? levels(branch) : setups(item, branch)}`;
 }
 
-// CALC_MATH: The most a plan makes per tick; the simulation only gets its own line when it differs.
-function made(p) {
-  const most = fmt(Math.max(p.estimate, p.output), 1), simulated = fmt(p.output, 1);
-  return `<dt>Production</dt><dd>${most}/t</dd>${simulated === most ? "" : `<dt>In the simulation</dt><dd>${simulated}/t</dd>`}`;
+function topped(amounts, most = 7) {
+  const sorted = Object.entries(amounts).sort((a, b) => b[1] - a[1]);
+  if (sorted.length <= most) return Object.fromEntries(sorted);
+  return Object.fromEntries([...sorted.slice(0, most - 1), ["others", sorted.slice(most - 1).reduce((sum, [, amount]) => sum + amount, 0)]]);
 }
 
+function hold(item, branch) {
+  const used = branch.used;
+  if (!used) return `<div class="hold"><strong>${picture(item)}${inside(branch)}</strong><span class="num">${unit(branch.needed)}</span></div>`;
+  if (branch.kind === "raw") {
+    const total = used.count * used.gives;
+    return `<div class="hold"><strong>${picture(item)}${used.count > 1 ? `${used.count} × ` : ""}${esc(level(used))}</strong>
+      ${gauge(branch.needed, total)}<div class="wide"><span>Demand ${unit(branch.needed)}</span><span class="soft">of ${unit(total)}</span></div></div>`;
+  }
+  const { parts, slots, type } = setup(branch, used);
+  const names = buildingsOf(item, used);
+  const counts = [used.makers, used.beacons, used.extenders], free = slots - parts.reduce((sum, [, count]) => sum + count, 0);
+  return `<div class="hold"><strong>${picture(item)}${fmt(used.count)} × ${esc(type)}</strong>${slotGrid(parts, slots)}
+    <ul>${parts.map(([cls], place) => counts[place] ? `<li><span class="swatch ${cls}"></span>${fmt(counts[place])} × ${esc(names[place])}</li>` : "").join("")}${
+      free ? `<li class="soft"><span class="swatch"></span>${free} free</li>` : ""}</ul>
+    ${Object.keys(branch.links).length ? `<div class="wide" title="Links on each parcel">Links ${Object.entries(branch.links).map(([to, count]) => `<span class="chip">${icon(to)}${count}</span>`).join("")}</div>` : ""}
+    ${branch.busy === null ? "" : `<div class="wide">Utilization ${gauge(branch.busy, 1)}${percent(branch.busy)}</div>`}</div>`;
+}
+
+const extra = (gives, needed) => gives / needed - 1;
+const costs = cost => Object.entries(cost).map(([paid, qty]) => `<span class="cost" title="${esc(name(paid))}">${icon(paid)}${fmt(qty)}</span>`).join(" ") || '<span class="soft">free</span>';
+
+// INFO: The Source or hub levels around the one used, as bars against the demand, and why the plan takes this one.
+function levels(branch) {
+  const total = way => way.count * way.gives;
+  const all = [branch.used, ...branch.instead].sort((a, b) => total(a) - total(b));
+  const at = all.indexOf(branch.used), shown = all.slice(Math.max(0, at - 1), at + 2), most = Math.max(...shown.map(total));
+  const below = at > 0 ? all[at - 1] : null;
+  const why = below && extra(total(below), branch.needed) < DATA.headroom - 1e-9
+    ? `${level(below)} leaves ${percent(Math.max(0, extra(total(below), branch.needed)))} headroom. This plan keeps ${percent(DATA.headroom)}.` : "";
+  return `<div class="setups"><h3>Supply against a demand of ${unit(branch.needed)}</h3><div class="levels">${shown.map(way => `<div class="${way === branch.used ? "mine" : ""}">
+    <span>${way.count > 1 ? `${way.count} × ` : ""}${esc(level(way))}</span>${gauge(total(way), most, { mark: branch.needed })}<span class="num">${unit(total(way))}</span>
+    <span class="soft num">+${percent(extra(total(way), branch.needed))} headroom</span><span title="Upgrade cost">${costs(way.cost)}</span></div>`).join("")}</div>${why ? `<p>${esc(why)}</p>` : ""}</div>`;
+}
+
+function setups(item, branch) {
+  const all = [branch.used, ...branch.instead];
+  const least = value => Math.min(...all.map(value));
+  const line = (way, label, value, shown) => `<dt>${label}</dt><dd class="${value(way) <= least(value) + 1e-9 ? "least" : ""}">${shown(value(way))}</dd>`;
+  return `<div class="setups"><h3>Setups for ${unit(branch.needed)}</h3><div class="cards">${all.map(way => {
+    const { parts, slots, type } = setup(branch, way);
+    return `<div class="card ${way === branch.used ? "mine" : ""}"><strong><span>${fmt(way.count)} × ${esc(type)}</span></strong>${slotGrid(parts, slots)}<dl>
+      ${line(way, "Parcels", one => one.count, fmt)}${line(way, "Links each", one => one.links, fmt)}${line(way, "Power", one => one.energy * one.count, value => fmt(value))}
+      <dt>Makes each</dt><dd>${unit(way.gives)}</dd></dl></div>`;
+  }).join("")}</div></div>`;
+}
+
+const short = value => value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const shownPlans = () => DATA.plans.map((p, index) => [p, index]).filter(([p]) => p.twins[0] === p.goal);
+
+// INFO: One card per different plan: what it makes, and bars that compare it with the others.
 function drawPlans() {
-  const least = key => Math.min(...DATA.plans.map(p => p[key]));
-  const cell = (p, key) => `<dd class="${DATA.plans.length > 1 && p[key] === least(key) ? "least" : ""}">${fmt(p[key], 0)}</dd>`;
-  $("plans").innerHTML = DATA.plans.map((p, index) => `
-    <button class="plan" data-plan="${index}" aria-pressed="${index === state.plan}">
-      <span class="big">${esc(p.goal)}</span>
-      <dl><dt>Parcels, all together</dt>${cell(p, "total")}<dt>Power</dt>${cell(p, "power")}<dt>Raw materials per tick</dt>${cell(p, "raw")}
-      ${made(p)}</dl>
-      ${p.works ? "" : `<span class="short">Falls short${p.held_back_by.length ? `: ${esc(p.held_back_by.map(name).join(", "))}` : ""}</span>`}
-    </button>`).join("");
-  const notes = [...DATA.same, ...plan().notes];
-  $("notes").innerHTML = notes.length ? `<div class="notes">${notes.map(note => `<p>${esc(note)}</p>`).join("")}</div>` : "";
+  const all = shownPlans();
+  const line = (p, key, label, shown, title = "") => {
+    const values = all.map(([other]) => other[key]), least = all.length > 1 && p[key] <= Math.min(...values);
+    return `<span title="${title}">${label}</span>${gauge(p[key], Math.max(...values), { cls: least ? "good" : "" })}<span class="num ${least ? "least" : ""}">${shown(p[key])}</span>`;
+  };
+  $("plans").innerHTML = all.map(([p, index]) => {
+    const most = fmt(Math.max(p.estimate, p.output), 1), simulated = fmt(p.output, 1);
+    return `<button class="plan" data-plan="${index}" aria-pressed="${index === state.plan}">
+      <span class="big">${p.twins.map(esc).join(" + ")}</span>
+      <span class="makes">${most}/t${simulated === most ? "" : ` <small>${simulated}/t simulated</small>`}</span>
+      <span class="compare">${line(p, "total", "Parcels + nodes", value => fmt(value, 0))}${line(p, "power", "Power", value => fmt(value, 0))}${line(p, "raw", "Raw", value => unit(value, 0))}${line(p, "cost", "Build cost", short, "Everything to build, counted in raw materials")}</span>
+      ${p.works ? "" : `<span class="short">Short of ${p.held_back_by.map(item => picture(item) + esc(name(item))).join(", ")}</span>`}
+    </button>`;
+  }).join("");
+  const notes = plan().notes;
+  $("notes").innerHTML = notes.length ? `<div class="notes">${notes.map(note => `<p>${said(note)}</p>`).join("")}</div>` : "";
+}
+
+// INFO: The plan at a glance: what limits it, supply against demand, how busy each step is, and where the power goes.
+function drawOverview() {
+  const p = plan(), items = Object.entries(p.items), headroom = p.estimate / DATA.rate - 1;
+  const of = kind => items.filter(([, branch]) => branch.kind === kind);
+  const row = (item, cells) => `<button class="line" data-goto="${esc(item)}"><span class="who">${picture(item)}${esc(name(item))}</span>${cells}</button>`;
+  const raw = of("raw").sort((a, b) => b[1].needed - a[1].needed).map(([item, branch]) => {
+    const total = branch.used.count * branch.used.gives;
+    return row(item, `${gauge(branch.needed, total, { title: `${percent(branch.needed / total)} of the supply is used` })}<span class="num">${unit(branch.needed)} <span class="soft">/ ${unit(total)}</span></span><span class="soft">${branch.used.count > 1 ? `${branch.used.count} × ` : ""}${esc(level(branch.used))}</span>`);
+  });
+  const made = of("made").map(([item, branch]) =>
+    row(item, `${gauge(branch.busy, 1, { title: `${percent(branch.busy)} utilization` })}<span class="num">${percent(branch.busy)}</span><span class="num">${unit(branch.needed)} <span class="soft">· ${plural(branch.used.count, "parcel")}</span></span>`));
+  const power = p.items.power, uses = power ? Object.entries(topped(power.goes_to)) : [];
+  const supply = power?.used ? p.power_makes : 0;
+  $("overview").innerHTML = `
+    <div class="limit">${p.works
+      ? `<strong title="How much more this plan can make before something is full">${headroom > .0005 ? `${percent(headroom)} headroom` : "No headroom"}</strong><span class="soft">Next limit</span>${picture(p.limited_by)}<span>${esc(name(p.limited_by))}</span>`
+      : `<span class="bad">Bottleneck</span>${p.held_back_by.map(item => `${picture(item)}<span>${esc(name(item))}</span>`).join("")}`}</div>
+    <div class="boards">
+      ${raw.length ? `<section class="board"><h2>Supply <small>demand / supply</small></h2><div class="lines">${raw.join("")}</div></section>` : ""}
+      ${uses.length ? `<section class="board"><h2>Power <small>${supply ? `${fmt(power.needed)} / ${fmt(supply)}` : fmt(power.needed)}</small></h2>${supply ? gauge(power.needed, supply, { title: "Power demand of what the plants make" }) : ""}
+        <div class="lines">${uses.map(([item, amount]) => `<div class="line"><span class="who">${item === "others" ? "" : picture(item)}${esc(name(item))}</span>${gauge(amount, Math.max(...uses.map(([, one]) => one)))}<span class="num">${fmt(amount)}</span><span class="num soft">${percent(amount / power.needed)}</span></div>`).join("")}</div></section>` : ""}
+      ${made.length ? `<section class="board"><h2>Production <small>utilization</small></h2><div class="lines">${made.join("")}</div></section>` : ""}
+    </div>`;
 }
 
 const chips = amounts => `<div class="chips">${Object.entries(amounts).sort((a, b) => b[1] - a[1]).map(([item, qty]) =>
   `<span class="chip" title="${esc(name(item))}">${icon(item)}${fmt(qty)}</span>`).join("")}</div>`;
-const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
 function billName(bill) {
-  if (bill.kind === "maker") return `${icon(bill.what)}${esc(name(bill.what))} maker`;
-  if (bill.kind === "supply") return `${icon(bill.what)}${esc(name(bill.what))} <span class="soft">${esc(bill.detail)}</span>`;
+  if (bill.kind === "maker") return `${icon(bill.what)}${esc(buildingsOf(bill.what, {})[0])}`;
+  if (bill.kind === "supply") return `${icon(bill.what)}${esc(name(bill.what))} <span class="soft">${esc(capital(bill.detail))}</span>`;
   return esc(capital(bill.what));
 }
 
 function drawCost() {
   const build = plan().build;
-  $("head").innerHTML = `<tr><th>What to build</th><th class="num">How many</th><th>Each costs</th><th>All of them cost</th></tr>`;
+  $("head").innerHTML = `<tr><th>Build</th><th class="num">Count</th><th>Cost each</th><th>Total cost</th></tr>`;
   $("body").innerHTML = build.bills.map(bill => `<tr>
     <td><span class="name">${billName(bill)}</span></td>
     <td class="num">${fmt(bill.count)}</td>
@@ -326,7 +424,7 @@ function drawCost() {
     <td>${chips(bill.total)}</td></tr>`).join("");
   $("foot").innerHTML = `<tr><td colspan="4"><ul class="totals">${Object.entries(build.total).map(([item, qty]) =>
     `<li>${icon(item)}${esc(name(item))}<span class="num">${fmt(qty)}</span></li>`).join("")}</ul></td></tr>`;
-  $("help").textContent = "Everything this plan needs to build, once: makers, beacons, extenders, power, parcels, nodes and the hub or source upgrades. The list at the bottom is the whole bill.";
+  $("help").textContent = "";
 }
 
 // INFO: Columns follow the longest path from the raw inputs; long lines bend at each column they cross to run through the gaps.
@@ -477,26 +575,24 @@ function itemMap() {
   const p = plan(), items = p.items, bad = troubles(), open = focusable(), edges = [];
   Object.entries(items).forEach(([item, branch]) => {
     Object.entries(branch.takes).forEach(([from, qty]) =>
-      edges.push({ from, to: item, label: fmt(qty), title: `${name(from)} into ${name(item)}: ${fmt(qty)} per tick` }));
+      edges.push({ from, to: item, label: unit(qty), title: `${name(from)} into ${name(item)}: ${unit(qty)}` }));
     Object.entries(branch.on_the_side).forEach(([from, qty]) =>
-      edges.push({ from, to: item, cls: "side", label: fmt(qty), title: `${name(item)} on the side from ${name(from)}: ${fmt(qty)} per tick` }));
+      edges.push({ from, to: item, cls: "side", label: unit(qty), title: `${name(item)}, byproduct of ${name(from)}: ${unit(qty)}` }));
   });
   const nodes = Object.keys(items).map(item => {
     const branch = items[item], count = branch.used?.count, found = bad.items[item] || [];
-    const said = branch.kind === "raw" ? "brought in" : branch.kind === "side" ? "on the side"
-      : branch.kind === "power" ? plural(count ?? 0, "power parcel") : plural(count, "parcel");
+    const said = branch.kind === "raw" ? level(branch.used) : branch.kind === "side" ? "byproduct" : count ? plural(count, "parcel") : "already built";
     const flag = found.length ? `<b class="flag" aria-label="${plural(found.length, "problem")}">!</b>` : "";
-    const html = `${icon(item)}<span class="label"><span>${esc(name(item))}${tag(branch.busy)}</span><small>${fmt(branch.needed)}${branch.kind === "power" ? "" : " per tick"} · ${said}</small></span>${flag}`;
+    const html = `${icon(item)}<span class="label"><span>${esc(name(item))}</span><small>${branch.kind === "power" ? fmt(branch.needed) : unit(branch.needed)} · ${esc(said)}</small></span>${flag}${branch.busy === null ? "" : gauge(branch.busy, 1)}`;
     const cls = [branch.kind, item === DATA.product ? "product" : "", bad.short.has(item) || found.length ? "bad" : ""].join(" ");
-    const title = [branch.kind === "power" ? "Runs every maker." : "", ...found].filter(Boolean).join("\n");
+    const title = [branch.busy === null ? "" : `${percent(branch.busy)} utilization`, ...found].filter(Boolean).join("\n");
     return { id: item, html, cls, title, focus: open.has(item) ? item : undefined };
   });
   const all = Object.values(bad.items).flat();
   return {
-    bar: `<span>Every item once. Click one to see its parcels and nodes.</span>${trouble(all)}
-      <span class="key">${STRIPE("raw")}brought in ${STRIPE("made")}made ${STRIPE("side")}on the side ${STRIPE("power")}power
-      <span>${LINE("")}goes into</span><span>${LINE("side")}on the side</span></span>${zoomBar()}`,
-    body: graph(nodes, edges, [220, 54, 92, 14]),
+    bar: `<span class="soft">Click an item for its parcels, nodes and links</span>${trouble(all)}
+      <span class="key">${[["raw", "raw"], ["made", "produced"], ["side", "byproduct"], ["power", "power"]].filter(([kind]) => Object.values(items).some(branch => branch.kind === kind)).map(([kind, label]) => `<span>${STRIPE(kind)}${label}</span>`).join("")}</span>${zoomBar()}`,
+    body: graph(nodes, edges, [230, 58, 104, 14]),
   };
 }
 
@@ -550,9 +646,9 @@ function itemNet(focus) {
   const edges = [...merged.values()].map(edge => ({
     from: edge.from, to: edge.to,
     cls: [edge.kind, edge.full ? "full" : ""].join(" "),
-    label: fmt(edge.flow) + (edge.count > 1 ? " (" + edge.count + ")" : ""),
-    title: (edge.count === 1 ? "1 link" : edge.count + " links") + " of " + name(edge.item) + ": " + fmt(edge.flow) + " per tick in the simulation"
-      + (Number.isFinite(edge.room) ? ", " + (edge.count === 1 ? "it carries " : "they carry ") + fmt(edge.room) : "") + (edge.full ? ". Full." : ""),
+    label: unit(edge.flow) + (edge.count > 1 ? " · " + edge.count + " links" : ""),
+    title: (edge.count === 1 ? "1 link" : edge.count + " links") + " of " + name(edge.item) + ": " + unit(edge.flow)
+      + (Number.isFinite(edge.room) ? " of " + unit(edge.room) + " capacity" : "") + (edge.full ? ", full" : ""),
   }));
 
   const inside = n => p.inside?.[n];
@@ -561,27 +657,21 @@ function itemNet(focus) {
     "<li><b>" + fmt(count) + "</b> × " + esc(what) + "</li>").join("") + "</ul>" : "";
   const told = n => inside(n) ? inside(n).parts.map(([what, count]) => fmt(count) + " × " + what).join("\n")
     + "\n" + inside(n).slots[0] + " of " + inside(n).slots[1] + " slots in a " + inside(n).parcel + " parcel" : "";
-  const height = n => inside(n) ? 44 + 15 * inside(n).parts.length : 0;
-  const doing = (role, item, one) => ({
-    make: focus === "power" ? (one ? "makes" : "make") + " power" : (one ? "makes " : "make ") + name(focus),
-    take: (one ? "takes " : "take ") + name(focus),
-    in: (one ? "gives " : "give ") + name(item),
-    side: (one ? "takes " : "take ") + name(item) + " on the side",
-  })[role];
+  const height = n => inside(n) ? 30 + 15 * inside(n).parts.length : 0;
   const nodes = shut.map(group => {
     const found = group.members.flatMap(n => bad.places[n] || []);
     const what = group.kind === "power" ? "power parcels" : name(group.of);
     const first = group.members[0];
     return {
       id: "group:" + group.key, expand: group.key, role: group.role, cls: "group " + (found.length ? "bad" : ""),
-      title: [found.join("\n"), inside(first) ? "Each one:\n" + told(first) : ""].filter(Boolean).join("\n\n"), tall: height(first),
+      title: [found.join("\n"), inside(first) ? "Each parcel:\n" + told(first) : "", "Click to show each one"].filter(Boolean).join("\n\n"), tall: height(first),
       html: (group.kind === "power" ? "" : icon(group.of)) + "<span class=\"label\"><span class=\"top\"><span>" + fmt(group.members.length) + " × " + esc(what)
-        + "</span>" + slots(first) + "</span><small>" + esc(doing(group.role, group.item, false)) + " · open</small>" + parts(first) + "</span>",
+        + "</span>" + slots(first) + "</span>" + parts(first) + "</span>",
     };
   });
   const opened = new Set([...groups.values()].filter(group => group.members.length > 1 && state.expanded.has(group.key)).flatMap(group => group.members));
   names.filter(n => !shown.has(n)).forEach(n => {
-    const [kind, of] = places[n], { role, item } = roles.get(n), found = bad.places[n] || [];
+    const [kind, of] = places[n], { role } = roles.get(n), found = bad.places[n] || [];
     const number = n.slice(n.lastIndexOf(" ") + 1);
     const node = { id: n, role, title: found.join("\n"), cls: (found.length ? "bad" : "") + (opened.has(n) ? " opened" : "") };
     if (kind === "node") {
@@ -596,26 +686,25 @@ function itemNet(focus) {
       const what = kind === "power" ? "Power " + number : name(of) + " " + number;
       node.title = [node.title, told(n)].filter(Boolean).join("\n\n");
       node.tall = height(n);
-      node.html = (kind === "power" ? "" : icon(of)) + "<span class=\"label\"><span class=\"top\"><span>" + esc(what) + "</span>" + slots(n) + "</span><small>" + esc(doing(role, item, true)) + "</small>" + parts(n) + "</span>";
+      node.html = (kind === "power" ? "" : icon(of)) + "<span class=\"label\"><span class=\"top\"><span>" + esc(what) + "</span>" + slots(n) + "</span>" + parts(n) + "</span>";
     }
     if (of !== focus && kind !== "exit" && open.has(of)) node.focus = of;
     nodes.push(node);
   });
 
   const count = wanted => names.filter(n => roles.get(n).role === wanted).length;
-  const says = (number, word) => fmt(number) + " " + word + (number === 1 ? "s" : "");
   const found = [...new Set(names.flatMap(n => bad.places[n] || []))];
   const last = new Set(nodes.filter(node => node.role === "take" || node.role === "side").map(node => node.id));
-  const again = state.expanded.size ? "<button class=\"link\" data-shut>Group them again</button>" : "";
+  const again = state.expanded.size ? "<button class=\"link\" data-shut>Group parcels</button>" : "";
   return {
     bar: "<button class=\"link\" data-focus=\"\">← All items</button>"
       + "<span>" + (focus === "power" ? "" : icon(focus)) + " <strong>" + esc(name(focus)) + "</strong></span>"
-      + "<span class=\"soft\">" + says(count("make"), "make") + " it · " + (count("node") ? plural(count("node"), "node") : "no nodes") + " · "
-      + says(count("take"), "take") + " it · " + plural(links.length, "link") + "</span>"
+      + "<span class=\"soft\">" + plural(count("make"), focus in p.items && p.items[focus].kind === "raw" ? "source" : "parcel") + " → " + plural(count("node"), "node") + " → "
+      + plural(count("take"), "consumer") + " · " + plural(links.length, "link") + "</span>"
       + trouble(found) + again
-      + "<span class=\"key\"><span>" + LINE("") + esc(name(focus)) + "</span><span>" + LINE("other") + "what its makers need</span><span>"
-      + LINE("side") + "on the side</span><span>" + LINE("full") + "full link</span></span>" + zoomBar(),
-    body: graph(nodes, edges, [196, 40, 84, 10], last),
+      + "<span class=\"key\"><span>" + LINE("") + esc(name(focus)) + "</span><span>" + LINE("other") + "ingredients</span><span>"
+      + LINE("side") + "byproduct</span><span>" + LINE("full") + "full link</span></span>" + zoomBar(),
+    body: graph(nodes, edges, [230, 40, 132, 12], last),
   };
 }
 
@@ -625,9 +714,7 @@ function drawNetwork() {
   const { bar, body } = state.focus ? itemNet(state.focus) : itemMap();
   $("network").innerHTML = `<div class="net-bar">${bar}</div><div class="viewport" id="viewport"><div class="canvas">${body}</div></div>`;
   zoomTo(state.zoom);
-  $("help").textContent = state.focus
-    ? "Every link of this item, from what brings its makers what they need on the left to what takes it on the right. The numbers are what each link carried in the simulation; (3) means 3 links. Parcels that do the same thing are grouped: click a group to open it, click a parcel of another item to go to it. Ctrl and the wheel zoom, dragging moves around."
-    : "The whole factory as one map, from the raw materials on the left to the product on the right, with how much goes along each line per tick. Point at an item to light up what goes in and out of it. Ctrl and the wheel zoom, dragging moves around.";
+  $("help").textContent = "Ctrl + wheel to zoom, drag to move";
 }
 
 function zoomTo(zoom) {
@@ -686,7 +773,17 @@ addEventListener("mouseup", () => { dragging?.view.classList.remove("dragging");
 addEventListener("resize", () => { if (state.view === "graph" && state.zoom === null) zoomTo(null); });
 
 function draw() {
-  const graphed = state.view === "graph";
+  const graphed = state.view === "graph", glance = state.view === "overview";
+  $("overview").hidden = !glance;
+  $("sheet").hidden = glance;
+  $("bar").hidden = glance || graphed || state.view === "cost";
+  if (glance) {
+    document.querySelectorAll("[data-view]").forEach(button => button.setAttribute("aria-selected", button.dataset.view === state.view));
+    document.querySelector("main").classList.remove("wide");
+    $("help").textContent = "";
+    drawOverview();
+    return;
+  }
   $("table").hidden = graphed;
   document.querySelector("main").classList.toggle("wide", graphed);
   $("network").hidden = !graphed;
@@ -729,10 +826,10 @@ function draw() {
       : `<span class="fold"></span>`;
     const item = list
       ? `<button class="name" data-open="${esc(row.path)}" aria-expanded="${open}">${icon(row.item)}${esc(name(row.item))}</button>`
-      : `<div class="tree">${row.rails.map(rail => `<span class="rail ${rail}"></span>`).join("")}${fold}<button class="name" data-open="${esc(row.path)}" aria-expanded="${open}">${icon(row.item)}<span class="label"><span>${esc(name(row.item))}${tag(branch.busy)}</span><small>${summary(branch, row.share)}</small></span></button></div>`;
+      : `<div class="tree">${row.rails.map(rail => `<span class="rail ${rail}"></span>`).join("")}${fold}<button class="name" data-open="${esc(row.path)}" aria-expanded="${open}">${icon(row.item)}<span class="label"><span>${esc(name(row.item))}${use(branch.busy)}</span><small>${summary(branch, row.share)}</small></span></button></div>`;
     const cells = {
-      needed: `<td class="num">${fmt(row.amount)}</td>`,
-      from: `<td><span class="from">${SOURCE[branch.kind]}</span>${branch.used ? `<span class="soft">${inside(branch)}</span>` : ""}</td>`,
+      needed: `<td class="num">${row.item === "power" ? fmt(row.amount) : unit(row.amount)}</td>`,
+      from: `<td class="soft">${inside(branch)}</td>`,
       count: `<td class="num">${count === undefined ? "" : fmt(count)}</td>`,
       nodes: `<td class="num">${branch.nodes || ""}</td>`,
       energy: `<td class="num">${branch.energy ? fmt(branch.energy * row.share) : ""}</td>`,
@@ -747,16 +844,13 @@ function draw() {
 
   const power = Object.values(p.items).reduce((sum, branch) => sum + branch.energy, 0);
   $("foot").innerHTML = list
-    ? `<tr><td></td><td>Whole factory</td><td></td><td></td><td class="num">${fmt(p.parcels + p.power_parcels)}</td><td class="num">${fmt(p.nodes)}</td><td class="num">${fmt(power)}</td><td></td></tr>`
-    : `<tr><td></td><td>Whole factory <span class="soft">· ${plural(p.parcels + p.power_parcels, "parcel")} · ${plural(p.nodes, "node")}</span></td><td></td><td class="num">${fmt(power)}</td></tr>`;
+    ? `<tr><td></td><td>Total</td><td></td><td></td><td class="num">${fmt(p.parcels + p.power_parcels)}</td><td class="num">${fmt(p.nodes)}</td><td class="num">${fmt(power)}</td><td></td></tr>`
+    : `<tr><td></td><td>Total <span class="soft">· ${plural(p.parcels + p.power_parcels, "parcel")} · ${plural(p.nodes, "node")}</span></td><td></td><td class="num">${fmt(power)}</td></tr>`;
 
   const parcels = Object.entries(p.items).filter(([, branch]) => branch.used && branch.kind !== "raw");
   const sum = entries => entries.reduce((total, [, branch]) => total + branch.used.count, 0);
   $("done").textContent = `${fmt(sum(parcels.filter(([item]) => isBuilt(item))))} of ${fmt(sum(parcels))} parcels built`;
-  $("help").textContent = (list
-    ? "Every item once, with everything the factory makes of it. Click a heading to sort."
-    : "Every item shows up everywhere it is used. “1.5 of 4 workshop parcels” means this branch takes 1.5 of the 4 you build in total. The coloured number is how busy they are.")
-    + " Click an item for its links and the other ways to make it. How busy it is comes from the simulation, for raw materials from the plan.";
+  $("help").textContent = "Click an item for its setup.";
 }
 
 function redraw(selector) {
@@ -793,6 +887,12 @@ document.addEventListener("click", event => {
     drawPlans();
     draw();
     document.querySelector(`[data-plan="${state.plan}"]`).focus();
+  } else if (at("goto")) {
+    state.view = "items";
+    state.open = new Set([at("goto")]);
+    draw();
+    document.querySelector(`[data-open="${CSS.escape(at("goto"))}"]`)?.focus();
+    document.querySelector(".row.open")?.scrollIntoView({ block: "center" });
   } else if (at("view")) {
     state.view = at("view");
     state.open.clear();
@@ -814,9 +914,9 @@ $("open-all").onclick = () => { state.folds = new Map([["*", true]]); draw(); };
 $("close-all").onclick = () => { state.folds = new Map([["*", false]]); draw(); };
 $("csv").onclick = () => {
   const items = plan().items;
-  const lines = [["Item", "Per tick", "Comes from", "How many", "In each one", "Nodes", "Power", "Busy"], ...rows().map(({ item }) => {
+  const lines = [["Item", "Rate", "Type", "Count", "Setup", "Nodes", "Power", "Utilization"], ...rows().map(({ item }) => {
     const branch = items[item];
-    const what = new DOMParser().parseFromString(inside(branch), "text/html").body.textContent;
+    const what = new DOMParser().parseFromString(inside(branch), "text/html").body.textContent.trim();
     return [name(item), branch.needed, SOURCE[branch.kind], branch.used?.count ?? "", what, branch.nodes, branch.energy, branch.busy ?? ""];
   })];
   const text = lines.map(line => line.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\r\n");
@@ -827,9 +927,9 @@ $("csv").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
-$("title").innerHTML = `${icon(DATA.product)}${fmt(DATA.rate)} ${esc(name(DATA.product))} per tick`;
-$("sub").textContent = `${DATA.mode}. ${DATA.plans.length > 1 ? `${DATA.plans.length} ways to build it. Pick one to take it apart.` : "Taken apart, down to the raw materials."}`;
-document.title = `${fmt(DATA.rate)} ${name(DATA.product)} per tick`;
+$("title").innerHTML = `${icon(DATA.product)}${esc(name(DATA.product))} ${unit(DATA.rate)}`;
+$("sub").textContent = DATA.mode;
+document.title = `${name(DATA.product)} ${unit(DATA.rate)}`;
 drawPlans();
 draw();
 </script>

@@ -128,6 +128,23 @@ def test_the_network_says_what_is_inside_each_parcel(drones):
 
 
 @pytest.mark.skipif(not any((folder / "index.html").is_file() for folder in GAME_FOLDERS), reason="the game isn't installed")
+def test_the_page_says_what_limits_a_plan_and_which_plans_are_the_same(drones):
+    data = TreeView(drones).Data()
+    for blueprint, plan in zip(drones.values(), data["plans"]):
+        room = blueprint.plan.room
+        assert plan["limited_by"] == min(room, key=room.get)
+        assert blueprint.plan.rate * room[plan["limited_by"]] == pytest.approx(plan["estimate"])
+        assert plan["twins"] == [goal for goal, other in drones.items() if other is blueprint]
+    assert data["headroom"] == 0.05 and data["slots"] == {"production": 32}
+
+
+def test_a_setups_power_counts_energy_efficiency_like_the_rest_of_the_page(tree):
+    for item, step in tree.plan.steps.items():
+        full = tree.branches[item].used.energy * step.parcels
+        assert full == pytest.approx(step.parcels * step.option.energy * tree.switch.energy_multiplier)
+        assert tree.branches[item].energy <= full + 1e-6
+
+
 def test_buildings_go_by_the_games_own_names():
     assert (maker_name("gears"), maker_name("aluminum"), maker_name("drone")) == ("Gear Press", "Aluminium Smelter", "Drone Factory")
     names = building_names()[0]

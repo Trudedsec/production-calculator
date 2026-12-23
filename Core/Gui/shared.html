@@ -13,8 +13,22 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
 .sheet { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.gauge { position: relative; display: block; flex: 1; min-width: 48px; height: 8px; border-radius: 4px; background: var(--track); }
+.gauge i { display: block; height: 100%; border-radius: 4px; background: var(--meter); }
+.gauge.good i { background: var(--good); }
+.gauge.warn i { background: var(--warn); }
+.gauge.bad i { background: var(--bad); }
+.gauge b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
+.slotgrid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; width: 206px; }
+.slotgrid i { aspect-ratio: 1; border-radius: 2px; background: var(--track); }
+.slotbar { display: inline-flex; gap: 2px; width: 72px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--track); vertical-align: middle; }
+.slotgrid i.made, .slotbar i.made, .swatch.made { background: var(--meter); }
+.slotgrid i.beacon, .slotbar i.beacon, .swatch.beacon { background: var(--warn); }
+.slotgrid i.extender, .slotbar i.extender, .swatch.extender { background: var(--soft); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--track); }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 </style>
 <script>
@@ -24,6 +38,16 @@ const fmt = (value, digits) => {
   digits ??= value >= 1000 ? 0 : value >= 10 ? 1 : 2;
   return value.toLocaleString("en-US", { maximumFractionDigits: digits });
 };
+const unit = (value, digits) => `${fmt(value, digits)}/t`;
+const share = (part, whole) => whole > 0 ? Math.min(100, Math.max(0, part / whole * 100)) : 0;
+// INFO: A bar like the game's Utilization Bar: how much of something is used, with an optional line where the demand is.
+const gauge = (used, of, { cls = "", mark, title = "" } = {}) =>
+  `<span class="gauge ${cls}"${title ? ` title="${esc(title)}"` : ""}><i style="width:${share(used, of)}%"></i>${mark === undefined ? "" : `<b style="left:${share(mark, of)}%"></b>`}</span>`;
+// INFO: A parcel's building slots, one square each: makers, beacons, extenders and what is still free.
+const slotGrid = (parts, total) => `<span class="slotgrid" role="img" aria-label="${parts.reduce((sum, [, count]) => sum + count, 0)} of ${total} slots used">${
+  parts.map(([cls, count]) => `<i class="${cls}"></i>`.repeat(count)).join("")}${"<i></i>".repeat(Math.max(0, total - parts.reduce((sum, [, count]) => sum + count, 0)))}</span>`;
+const slotBar = (parts, total) => `<span class="slotbar" title="${parts.reduce((sum, [, count]) => sum + count, 0)} / ${total} slots">${
+  parts.filter(([, count]) => count).map(([cls, count]) => `<i class="${cls}" style="width:${count / total * 100}%"></i>`).join("")}</span>`;
 const letter = item => `<span class="icon letter" aria-hidden="true">${esc(name(item)[0])}</span>`;
 const image = item => DATA.icons[item] ? `<img class="icon" src="${DATA.icons[item]}" alt="">` : letter(item);
 </script>

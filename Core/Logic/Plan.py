@@ -70,12 +70,20 @@ class Plan:
     def raw(self) -> float:
         return sum(option.needed for option in self.supply.values())
 
+    # CALC_MATH: How many times over each item covers what the plan needs of it.
+    @property
+    def room(self) -> dict[str, float]:
+        room = {item: step.output / step.needed for item, step in self.steps.items() if step.needed > TOLERANCE}
+        return room | {item: option.rate / option.needed for item, option in self.supply.items() if option.needed > TOLERANCE}
+
     # CALC_MATH: The most the plan can make on paper, set by its tightest parcel or raw material.
     @property
     def estimate(self) -> float:
-        shares = [step.output / step.needed for step in self.steps.values() if step.needed > TOLERANCE]
-        shares += [option.rate / option.needed for option in self.supply.values() if option.needed > TOLERANCE]
-        return self.rate * min(shares, default=1.0)
+        return self.rate * min(self.room.values(), default=1.0)
+
+    @property
+    def limited_by(self) -> str:
+        return min(self.room, key=self.room.__getitem__, default=self.product)
 
     # INFO: Whether both plans build the same factory; what they cost and what else could be built don't matter.
     def same_factory(self, other: Plan) -> bool:

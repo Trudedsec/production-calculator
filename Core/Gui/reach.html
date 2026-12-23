@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<title>What it can make</title>
+<title>Supply</title>
 <!--SHARED-->
 <style>
 main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
@@ -33,22 +33,20 @@ tbody tr:last-child td { border-bottom: 0; }
 .chip { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; color: var(--soft); }
 .chip .icon { width: 20px; height: 20px; }
 
-.verdict { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--good); border-radius: 8px; padding: 16px 18px; max-width: 760px; }
+.verdict { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--good); border-radius: 8px; padding: 16px 18px; }
 .verdict.no { border-left-color: var(--bad); }
-.verdict .big { display: block; font-size: 22px; font-weight: 600; color: var(--good); }
+.verdict .big { display: block; margin-bottom: 14px; font-size: 22px; font-weight: 600; color: var(--good); }
 .verdict.no .big { color: var(--bad); }
-.verdict p { margin: 6px 0 0; }
+.pair { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px 14px; }
+.verdict p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 14px 0 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .actions button { border: 1px solid var(--accent); border-radius: 4px; padding: 6px 12px; color: var(--accent); font-weight: 600; }
 .actions button:hover { background: var(--accent); color: var(--panel); }
 .path { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; margin: 0; padding: 0; }
-.path li { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
-.path li + li::before { content: "→"; color: var(--soft); margin: 0 4px 0 -2px; }
+.path li { display: flex; align-items: center; gap: 8px; }
+.path li > div { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.path li + li::before { content: "→"; color: var(--soft); }
 .path small { display: block; color: var(--soft); }
-.list { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; max-width: 760px; }
-.list li { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
-.list li:last-child { border-bottom: 0; }
-.list .num { margin-left: auto; }
 .empty { color: var(--soft); padding: 16px; }
 </style>
 </head>
@@ -58,8 +56,8 @@ tbody tr:last-child td { border-bottom: 0; }
 const DATA = /*DATA*/null;
 const name = item => DATA.names[item] || item;
 const icon = image;
-const chips = also => Object.entries(also).sort((a, b) => b[1] - a[1]).map(([item, qty]) =>
-  `<span class="chip" title="${esc(name(item))}">${icon(item)}${fmt(qty)}</span>`).join("") || '<span class="soft">Nothing else</span>';
+const chips = (also, named) => `<div class="chips">${Object.entries(also).sort((a, b) => b[1] - a[1]).map(([item, qty]) =>
+  `<span class="chip" title="${esc(name(item))}">${icon(item)}${named ? `${esc(name(item))} ${unit(qty)}` : fmt(qty)}</span>`).join("") || '<span class="soft">None</span>'}</div>`;
 const ask = (product, rate) => parent.postMessage({ calculator: "plan", product, rate }, "*");
 const state = { sort: "steps", up: true, steps: "all" };
 
@@ -76,21 +74,21 @@ function supports() {
   const head = (key, label, right) => `<th${right ? ' class="num"' : ""}><button data-sort="${key}"${state.sort === key ? ` aria-sort="${state.up ? "ascending" : "descending"}"` : ""}>${label}${state.sort === key ? (state.up ? " ▲" : " ▼") : ""}</button></th>`;
   const most = Math.max(...DATA.rows.map(row => row.steps), 0);
   $("page").innerHTML = `
-    <h1>${icon(DATA.item)}${fmt(DATA.have)} ${esc(name(DATA.item))} per tick</h1>
-    <p class="sub">${esc(DATA.mode)} · what it can keep going if all of it goes into one product. Each row is on its own, so they don't add up. Click a row to plan it.</p>
+    <h1>${icon(DATA.item)}${esc(name(DATA.item))} ${unit(DATA.have)}</h1>
+    <p class="sub">${esc(DATA.mode)} · each row uses the full supply · click a row to plan it</p>
     <div class="bar">
-      <label>Steps away <select id="steps"><option value="all">All</option>${Array.from({ length: most }, (_, i) =>
+      <label>Steps <select id="steps"><option value="all">All</option>${Array.from({ length: most }, (_, i) =>
         `<option${String(i + 1) === state.steps ? " selected" : ""}>${i + 1}</option>`).join("")}</select></label>
-      <span class="done">${rows.length} of ${DATA.rows.length} products${DATA.locked ? ` · ${DATA.locked} more need research first` : ""}</span>
+      <span class="done">${rows.length} of ${DATA.rows.length} products${DATA.locked ? ` · ${DATA.locked} locked by research` : ""}</span>
     </div>
     <div class="sheet"><table>
-      <thead><tr>${head("product", "Product")}${head("rate", "Per tick", true)}${head("steps", "Steps away", true)}<th>Also needs per tick</th></tr></thead>
+      <thead><tr>${head("product", "Product")}${head("rate", "Maximum", true)}${head("steps", "Steps", true)}<th>Other raw materials /t</th></tr></thead>
       <tbody>${rows.map(row => `
         <tr class="row" tabindex="0" data-product="${esc(row.product)}" data-rate="${row.rate}">
           <td><span class="name">${icon(row.product)}${esc(name(row.product))}</span></td>
-          <td class="num">${fmt(row.rate)}</td>
+          <td class="num">${unit(row.rate)}</td>
           <td class="num">${row.steps}</td>
-          <td><div class="chips">${chips(row.also)}</div></td>
+          <td>${chips(row.also)}</td>
         </tr>`).join("") || `<tr><td colspan="4" class="empty">${DATA.locked ? `Everything made from ${esc(name(DATA.item))} needs research first.` : DATA.rows.length ? "Nothing this many steps away." : `${esc(name(DATA.item))} isn't used to make anything.`}</td></tr>`}</tbody>
     </table></div>`;
   $("steps").onchange = event => { state.steps = event.target.value; supports(); };
@@ -105,28 +103,30 @@ function supports() {
   }
 }
 
-// INFO: Whether the rate you have reaches the rate you want, and what it makes instead.
+// INFO: The supply against what the wanted rate takes, the most it can make, and everything on the way.
 function check() {
   const { item, have, product, want, needs, most, can, left, more } = DATA;
-  const told = can
-    ? `<span class="big">Yes</span><p>${fmt(want)} ${esc(name(product))} takes ${fmt(needs)} ${esc(name(item))} per tick. You have ${fmt(have)}, so ${fmt(left)} is left over${left > 1e-6 ? more ? `, enough for ${fmt(more)} more ${esc(name(product))} building${more === 1 ? "" : "s"}` : `, not enough for another ${esc(name(product))} building` : ""}.</p>`
-    : `<span class="big">No</span><p>${fmt(want)} ${esc(name(product))} takes ${fmt(needs)} ${esc(name(item))} per tick. You have ${fmt(have)}, so you are ${fmt(-left)} short.</p>`;
-  const path = [[item, needs, "you use"], ...Object.entries(DATA.between).map(([one, qty]) => [one, qty, "made"]), [product, want, "out"]];
+  const top = Math.max(have, needs);
+  const spare = left <= 1e-6 ? "No headroom" : more ? `Room for ${fmt(more)} more ${more === 1 ? "building" : "buildings"}` : `${unit(left)} left, not enough for another building`;
+  const box = (one, qty) => `<li><div>${icon(one)}<span>${esc(name(one))}<small>${unit(qty)}</small></span></div></li>`;
   $("page").innerHTML = `
-    <h1>${icon(item)}${fmt(have)} ${esc(name(item))} → ${icon(product)}${fmt(want)} ${esc(name(product))}</h1>
-    <p class="sub">${esc(DATA.mode)} · per tick${DATA.locked ? ` · ${esc(name(product))}: ${esc(DATA.locked)}` : ""}</p>
-    <div class="verdict${can ? "" : " no"}">${told}
-      <p>The most ${fmt(have)} ${esc(name(item))} can keep going in whole buildings is <strong>${fmt(most)} ${esc(name(product))}</strong> per tick.</p>
+    <h1>${icon(item)}${unit(have)} → ${icon(product)}${unit(want)}</h1>
+    <p class="sub">${esc(DATA.mode)}${DATA.locked ? ` · ${esc(DATA.locked)}` : ""}</p>
+    <div class="verdict${can ? "" : " no"}"><span class="big">${can ? "✓ Enough supply" : `✗ Short by ${unit(-left)}`}</span>
+      <div class="pair">
+        <span>Supply</span>${gauge(have, top)}<strong class="num">${unit(have)}</strong>
+        <span>Demand</span>${gauge(needs, top, { cls: can ? "good" : "bad", mark: have })}<strong class="num">${unit(needs)}</strong>
+      </div>
+      <p>Maximum ${icon(product)}<strong>${unit(most)}</strong>${can ? `<span class="soft">· ${spare}</span>` : ""}</p>
       <div class="actions">
-        <button data-rate="${want}">Plan ${fmt(want)} ${esc(name(product))}</button>
-        ${most > want + 1e-9 || !can ? `<button data-rate="${most}">Plan the most: ${fmt(most)}</button>` : ""}
+        <button data-rate="${want}">Plan ${unit(want)}</button>
+        ${most > want + 1e-9 || !can ? `<button data-rate="${most}">Plan maximum, ${unit(most)}</button>` : ""}
       </div>
     </div>
-    <h2>On the way, for ${fmt(want)} per tick</h2>
-    <ol class="path">${path.map(([one, qty, what]) => `<li>${icon(one)}<span>${esc(name(one))}<small>${fmt(qty)} ${what}</small></span></li>`).join("")}</ol>
-    <h2>Raw materials it also needs</h2>
-    <ul class="list">${Object.entries(DATA.also).sort((a, b) => b[1] - a[1]).map(([one, qty]) =>
-      `<li>${icon(one)}${esc(name(one))}<span class="num">${fmt(qty)}</span></li>`).join("") || '<li class="soft">Nothing else</li>'}</ul>`;
+    <h2>Production line</h2>
+    <ol class="path">${[[item, needs], ...Object.entries(DATA.between), [product, want]].map(([one, qty]) => box(one, qty)).join("")}</ol>
+    <h2>Other raw materials</h2>
+    ${chips(DATA.also, true)}`;
   for (const button of document.querySelectorAll("[data-rate]")) button.onclick = () => ask(product, Number(button.dataset.rate));
 }
 

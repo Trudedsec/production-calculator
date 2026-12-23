@@ -54,7 +54,7 @@ class AnalyzeView:
             "overview": overview, "functions": self._functions(), "nodes": self._nodes(),
             "rebuild": self._rebuild(overview), "map": self._map(),
         }
-        known = {item for item in self.items if item}
+        known = {"power", *(item for item in self.items if item)}
         data["names"] = shown_names(known)
         data["icons"] = icons(known)
         return data

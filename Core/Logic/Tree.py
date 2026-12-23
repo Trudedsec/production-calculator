@@ -135,7 +135,7 @@ class FactoryTree:
         def choice(option: ParcelOption, count: int) -> Choice:
             return Choice(
                 option.parcel, count, option.output, option.buildings, option.beacons, option.beacon_type,
-                option.extenders, option.connections, option.energy,
+                option.extenders, option.connections, option.energy * self.switch.energy_multiplier,
             )
 
         return Branch(

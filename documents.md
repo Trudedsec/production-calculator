@@ -71,7 +71,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 6. **FactorySim** (`Logic/FactorySim.py`) runs the whole factory tick by tick, using **Tick** (`Logic/Tick.py`) for what one parcel makes and how links share items. It runs longer until two windows agree, or stops as soon as a window makes what `Plan.estimate` says (within `AT_ESTIMATE`) while no stock is running down (`DRAINING`). Each item's **Network** (`Tick.py`) keeps what every link carried, which the run gives back as `flows`.
 7. **Factory** (`Logic/Factory.py`) does all of the above for the 4 goals and gives more room to whatever ran short. Each result is a **Blueprint**: the plan, its layout and its simulation, shown as tables.
 8. **BuildCost** (`Logic/BuildCost.py`) adds up what a finished Blueprint costs to build from the `Build` tags and the other costs. `raw_worth` values every item by the raw material it takes, so a bill becomes one number: the Least build cost goal prices setups with it, and tries rates within `RATE_BAND` of the goal.
-9. **TreeView** (`Gui/TreeView.py`) turns the plans into one clickable page (`Gui/tree.html`) with the tabs Tree list, Items, Build cost and Network. Network draws one box per item with what goes along each line; clicking one shows every parcel and node that moves it, from the layout's own links, with what each link carried in the simulation (`FactoryRun.flows`), the links that bring its makers what they need, parcels that do the same thing grouped, and what the layout or the simulation found wrong. It zooms and fits the screen.
+9. **TreeView** (`Gui/TreeView.py`) turns the plans into one clickable page (`Gui/tree.html`) with the tabs Overview, Map, Production Line, Items and Build Cost. Overview shows what limits the plan (`Plan.limited_by`), supply against demand, utilization and power. Opening an item shows its inputs, its parcel's slots, where it goes and the other setups or Source levels. The bars and slot drawings are shared by all pages, in `shared.html`. Map draws one box per item with what goes along each line; clicking one shows every parcel and node that moves it, from the layout's own links, with the most each link has to carry (`Blueprint.flows`, which works it out from what the parcels take when a full byproduct makes the game take nothing), the links that bring its makers what they need, parcels that do the same thing grouped, and what the layout or the simulation found wrong. It zooms and fits the screen.
 
 ## Core/Data: the game facts
 
@@ -134,12 +134,13 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
 **`mod.js`, in the game:**
 - A Calculator button, and **Alt+C** to open and close (Esc closes).
 - Reads the save being played from the game's IndexedDB (`gameStatesDB`): the active save or the newest autosave, whichever was written last. It takes the mode and the finished research from it. **Sync** reads the save again.
-- Products are split into *Ready to build* and *Needs research first*.
+- Four tools as tabs: Production Planner, Supply Check, Item Uses and Factory Analyzer.
+- Item pickers you can type in (`picker`), listed in the order of `ITEM_GROUPS` with the game's icons. A locked item shows the research it needs.
 - Settings, kept in the game's localStorage:
   - mode: follow the game, Factory Empire, Infinite or Custom
   - use my save's research
   - theme
-  - default amount and spare room %
+  - default rate and headroom %
   - which beacons, parcels and links may be used
   - hotkey letter
   - button on or off, and its corner

@@ -129,13 +129,13 @@
 					<option value="game">Follow the game</option><option value="dark">Dark</option><option value="light">Light</option>
 				</select></label>
 			</fieldset>
-			<fieldset id="custom"><legend>Custom dials</legend>
+			<fieldset id="custom"><legend>Custom research</legend>
 				<label>Rules from <select name="base"><option value="macro">Factory Empire</option><option value="infinite">Infinite</option></select></label>
 				<span id="tiers"></span>
 			</fieldset>
 			<fieldset><legend>Plans</legend>
-				<label>Default amount <input type="number" name="rate" min="0" step="any"></label>
-				<label>Spare room % <input type="number" name="headroom" min="0" step="1"></label>
+				<label>Default rate <input type="number" name="rate" min="0" step="any"></label>
+				<label title="Extra room every step keeps above its demand">Headroom % <input type="number" name="headroom" min="0" step="1"></label>
 				<span id="switches"></span>
 			</fieldset>
 			<fieldset><legend>Window</legend>

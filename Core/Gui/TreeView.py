@@ -11,7 +11,7 @@ from Core.Data import (
 from Core.errors import TEMP, InvalidInput
 from Core.Gui.Page import fill, icons, shown_names
 from Core.Logic.BuildCost import BuildCost
-from Core.Logic.Factory import Blueprint, Factory
+from Core.Logic.Factory import Blueprint
 from Core.Logic.Tick import UNLIMITED
 from Core.Logic.Tree import FactoryTree
 
@@ -21,11 +21,11 @@ class TreeView:
     def __init__(self, blueprints: Mapping[str, Blueprint]):
         if not blueprints:
             raise InvalidInput("There is no plan to show.")
-        self.same = Factory.Same(blueprints)
         self.trees = {goal: FactoryTree(blueprint) for goal, blueprint in blueprints.items()}
         self.costs = {goal: BuildCost(blueprint) for goal, blueprint in blueprints.items()}
         first = next(iter(self.trees.values()))
         self.product, self.rate, self.mode = first.plan.product, first.plan.rate, first.switch.mode.name
+        self.switch = first.switch
         self.chain = first.switch.chain.production_chain
 
     def Data(self) -> dict:
@@ -37,8 +37,13 @@ class TreeView:
             "mode": self.mode,
             "names": shown_names(items | set(self.chain)),
             "icons": icons(items),
-            "same": self.same,
-            "plans": [self._plan(goal, tree) | {"build": self._build(self.costs[goal])} for goal, tree in self.trees.items()],
+            "headroom": self.switch.headroom,
+            "slots": {name: parcel.slots for name, parcel in self.switch.parcels.items()},
+            "extender_slots": EXTENDER_SLOTS,
+            "plans": [
+                self._plan(goal, tree) | {"build": self._build(self.costs[goal]), "twins": self._twins(tree)}
+                for goal, tree in self.trees.items()
+            ],
         }
 
     def Page(self) -> str:
@@ -51,6 +56,9 @@ class TreeView:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(self.Page(), encoding="utf-8")
         return path
+
+    def _twins(self, tree: FactoryTree) -> list[str]:
+        return [goal for goal, other in self.trees.items() if other.blueprint is tree.blueprint]
 
     @staticmethod
     def _build(cost: BuildCost) -> dict:
@@ -66,6 +74,8 @@ class TreeView:
             "held_back_by": run.held_back_by,
             "output": run.output,
             "estimate": blueprint.plan.estimate,
+            "limited_by": blueprint.plan.limited_by,
+            "power_makes": blueprint.plan.power.makes,
             "parcels": len(layout.parcels),
             "power_parcels": len(layout.power),
             "nodes": len(layout.nodes),
@@ -73,6 +83,7 @@ class TreeView:
             "links": len(layout.wires),
             "power": run.power_used,
             "raw": blueprint.raw_used,
+            "cost": BuildCost(blueprint).worth,
             "first_output": run.first_output,
             "notes": blueprint.notes,
             "roots": tree.roots,

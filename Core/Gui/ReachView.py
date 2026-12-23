@@ -7,7 +7,7 @@ from Core.Logic.RecipeBreakDown import BreakdownEngine
 from Core.Logic.Selector import Selector
 
 
-# INFO: Builds the "I have" page: everything an item rate can feed, or whether it makes enough of one product.
+# INFO: Builds the Item Uses and Supply Check pages: everything an item rate can feed, or whether it makes enough of one product.
 class ReachView:
     def __init__(self, switch: Selector, item: str, have: float, product: str | None = None, want: float | None = None):
         self.switch = switch
