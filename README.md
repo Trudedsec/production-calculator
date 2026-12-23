@@ -22,7 +22,7 @@ The plans open as one page with five tabs:
 | Tab | Shows |
 |---|---|
 | **Overview** | What limits the plan, every parcel to build and how to fill its slots, supply against demand, and where the power goes. |
-| **Map** | The factory from raw materials to product, with the rate on every link. Click an item to see its parcels, nodes and links, and anything that's wrong. |
+| **Map** | The factory drawn like the game draws it, from raw materials to product: parcels, Sources or Hubs, item ports, and links that get thicker the more they carry. Click an item to see its parcels, nodes and links, and anything that's wrong. |
 | **Production Line** | What each item needs, down to the raw materials. Tick off what you've built. |
 | **Items** | Every item once, sortable, and saved as CSV if you like. Click one to see what goes in and out, its building slots, and the other setups or Source levels against your demand. |
 | **Build cost** | Everything to build, and the whole bill of materials. |
