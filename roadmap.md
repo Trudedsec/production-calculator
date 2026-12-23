@@ -101,3 +101,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-22 | Maximum production chart: how much more each plan could make | 8bd02f7 |
 | 2026-12-23 | Most output: the best mix of makers and beacons for the same raw materials | 4324b46 |
 | 2026-12-23 | Overview: the parcels to build and how to fill them, for every plan | bd7625f |
+| 2026-12-23 | Map drawn like the game, with ports, nodes and link counts | f633601 |
