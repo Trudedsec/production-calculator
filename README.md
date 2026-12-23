@@ -15,7 +15,7 @@ Made for game version **9.0.1**: Factory Empire, Infinite, and the upcoming Cust
 
 ## What you get
 
-Every plan covers each parcel, building, beacon, hub and link, for anything from gears to science packs and drones. Each plan card shows the most it makes per tick, with bars that compare its parcels, power, raw materials and build cost with the other plans.
+Every plan covers each parcel, building, beacon, hub and link, for anything from gears to science packs and drones. Each plan card shows the most it makes per tick, with bars that compare its parcels, power, raw materials and build cost with the other plans. Above the cards, one chart shows how much more each plan could make on the same raw supply, and how many parcels that takes.
 
 The plans open as one page with five tabs:
 

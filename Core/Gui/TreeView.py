@@ -75,6 +75,7 @@ class TreeView:
             "output": run.output,
             "estimate": blueprint.plan.estimate,
             "limited_by": blueprint.plan.limited_by,
+            "potential": asdict(blueprint.plan.potential),
             "power_makes": blueprint.plan.power.makes,
             "parcels": len(layout.parcels),
             "power_parcels": len(layout.power),

@@ -138,6 +138,20 @@ def test_the_page_says_what_limits_a_plan_and_which_plans_are_the_same(drones):
     assert data["headroom"] == 0.05 and data["slots"] == {"production": 32}
 
 
+def test_the_potential_uses_the_whole_supply_and_says_which_parcels_it_takes(tree):
+    plan = tree.plan
+    potential = plan.potential
+    more = potential.rate / plan.rate
+    assert potential.rate >= plan.estimate - 1e-9
+    assert all(option.needed * more <= option.rate + 1e-6 for option in plan.supply.values())
+    assert plan.supply[potential.limited_by].needed * more == pytest.approx(plan.supply[potential.limited_by].rate)
+    for item, step in plan.steps.items():
+        assert (step.parcels + potential.parcels.get(item, 0)) * step.option.output >= step.needed * more - 1e-6
+    if plan.power.parcels:
+        built = plan.power.parcels + potential.parcels.get("power", 0)
+        assert built * plan.power.makes / plan.power.parcels >= plan.power.energy * more - 1e-6
+
+
 def test_a_setups_power_counts_energy_efficiency_like_the_rest_of_the_page(tree):
     for item, step in tree.plan.steps.items():
         full = tree.branches[item].used.energy * step.parcels

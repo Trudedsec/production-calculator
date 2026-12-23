@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
+from Core.Data import POWER
 from Core.Logic.Nodes import TOLERANCE, Problem
 from Core.Logic.Options import ParcelOption
 from Core.Logic.SupEng import SupplyOption
@@ -46,6 +48,14 @@ class Power:
     coal_ash: float = 0.0
 
 
+# INFO: How far a plan's raw supply reaches: the rate, the raw material that stops it, and the parcels to add to get there.
+@dataclass(frozen=True)
+class Potential:
+    rate: float
+    limited_by: str
+    parcels: dict[str, int]
+
+
 # INFO: Everything to build for one product.
 @dataclass(frozen=True)
 class Plan:
@@ -84,6 +94,18 @@ class Plan:
     @property
     def limited_by(self) -> str:
         return min(self.room, key=self.room.__getitem__, default=self.product)
+
+    # CALC_MATH: The most the same raw supply could make with more parcels; every step and the power grow with the rate.
+    @property
+    def potential(self) -> Potential:
+        room = {item: room for item, room in self.room.items() if item in self.supply}
+        limit = min(room, key=room.__getitem__, default=self.limited_by)
+        more = max(room.get(limit, 1.0), self.estimate / self.rate)
+        added = {item: step.option.parcels_for(step.needed * more) - step.parcels for item, step in self.steps.items()}
+        if self.power.parcels:
+            each = self.power.makes / self.power.parcels
+            added[POWER] = math.ceil(self.power.energy * more / each - TOLERANCE) - self.power.parcels
+        return Potential(self.rate * more, limit, {item: count for item, count in added.items() if count > 0})
 
     # INFO: Whether both plans build the same factory; what they cost and what else could be built don't matter.
     def same_factory(self, other: Plan) -> bool:
