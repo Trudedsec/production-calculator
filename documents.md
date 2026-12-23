@@ -69,7 +69,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 4. **Plan** (`Logic/Plan.py`) is the result: every step, its parcels, power and raw material. `estimate` is what it can make by the math alone, from its tightest parcels or raw material.
 5. **Layout** (`Logic/Layout.py`) places the parcels and nodes and links them.
 6. **FactorySim** (`Logic/FactorySim.py`) runs the whole factory tick by tick, using **Tick** (`Logic/Tick.py`) for what one parcel makes and how links share items. It runs longer until two windows agree, or stops as soon as a window makes what `Plan.estimate` says (within `AT_ESTIMATE`) while no stock is running down (`DRAINING`). Each item's **Network** (`Tick.py`) keeps what every link carried, which the run gives back as `flows`.
-7. **Factory** (`Logic/Factory.py`) does all of the above for the 4 goals and gives more room to whatever ran short. Each result is a **Blueprint**: the plan, its layout and its simulation, shown as tables.
+7. **Factory** (`Logic/Factory.py`) does all of the above for the 4 goals and gives more room to whatever ran short. Each result is a **Blueprint**: the plan, its layout and its simulation, shown as tables. `Factory.Most` then finds the highest rate the Fewest parcels plan's raw materials allow (`Blueprint.feed`, without coal burned for power) with any mix of makers and beacons, and simulates it. `MOST_WEIGHTS` sets how many extra parcels that may cost.
 8. **BuildCost** (`Logic/BuildCost.py`) adds up what a finished Blueprint costs to build from the `Build` tags and the other costs. `raw_worth` values every item by the raw material it takes, so a bill becomes one number: the Least build cost goal prices setups with it, and tries rates within `RATE_BAND` of the goal.
 9. **TreeView** (`Gui/TreeView.py`) turns the plans into one clickable page (`Gui/tree.html`) with the tabs Overview, Map, Production Line, Items and Build Cost. Overview shows what limits the plan (`Plan.limited_by`), supply against demand, utilization and power. Opening an item shows its inputs, its parcel's slots, where it goes and the other setups or Source levels. The bars and slot drawings are shared by all pages, in `shared.html`. Map draws one box per item with what goes along each line; clicking one shows every parcel and node that moves it, from the layout's own links, with the most each link has to carry (`Blueprint.flows`, which works it out from what the parcels take when a full byproduct makes the game take nothing), the links that bring its makers what they need, parcels that do the same thing grouped, and what the layout or the simulation found wrong. It zooms and fits the screen.
 
@@ -151,7 +151,7 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
 | Address | Answer |
 |---|---|
 | `/choices?mode=&research=` | Modes, products (with what research each still needs), power, switches, tiers, how much research was synced |
-| `/plan?mode=&product=&rate=&power=&off=&headroom=&research=` | The tree page with the 4 plans |
+| `/plan?mode=&product=&rate=&power=&off=&headroom=&research=` | The tree page with the 4 plans and Most output |
 | Custom adds `base=macro\|infinite&tiers=beacon:2,...` | Every research, with a dial for each tier |
 
 **Custom** is the game's third mode, still "Coming soon" in 9.0.1. Until it has rules of its own, the calculator plans it on Factory Empire or Infinite rules and lets you set each tier.

@@ -20,19 +20,20 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .plan .makes { display: block; margin-bottom: 10px; font-size: 26px; font-weight: 600; font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
 .plan .makes small { font-size: 13px; font-weight: 400; color: var(--soft); }
 #most { margin-bottom: 12px; }
-#most h2 .key { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 400; }
-#most .lines { grid-template-columns: auto minmax(120px, 1fr) auto auto auto; column-gap: 16px; }
+#most .lines { grid-template-columns: auto minmax(120px, 1fr) auto auto auto auto; column-gap: 16px; }
 #most .line { min-height: 38px; }
-#most [aria-pressed=true] .who:first-child { font-weight: 600; }
-#most [aria-pressed=true] .who:first-child::before { background: var(--accent); }
-#most .who:first-child::before { content: ""; width: 3px; height: 20px; border-radius: 2px; }
+#most .gauge { height: 12px; }
+#most [aria-pressed=true] .who { font-weight: 600; }
+#most [aria-pressed=true] .who::before { background: var(--accent); }
+#most .who::before { content: ""; width: 3px; height: 20px; border-radius: 2px; }
 #most .now { font-size: 17px; font-weight: 600; }
 #most .more { color: var(--good); font-weight: 600; }
-#most .reach { position: relative; display: block; height: 12px; border-radius: 4px; background: var(--track); }
-#most .reach i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--meter); }
-#most .reach i.could { background: var(--good); opacity: .55; }
-#most .reach b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
-#most .swatch.could { background: var(--good); opacity: .55; }
+#most p { margin: 4px 0 0; }
+.fills { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 2px 24px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.fills button { display: flex; align-items: center; gap: 8px; min-height: 30px; border-radius: 4px; }
+.fills button:hover { background: var(--raised); }
+.fills b { font-weight: 600; white-space: nowrap; }
+.fills .icon { width: 22px; height: 22px; }
 .compare { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; color: var(--soft); font-size: 13px; }
 .compare .num { color: var(--ink); }
 .compare .least { color: var(--good); font-weight: 600; }
@@ -215,6 +216,7 @@ button.box:hover { border-color: var(--accent); }
 <script>
 const DATA = /*DATA*/null;
 const START_DEPTH = 2;
+const MOST = "Most output";
 const state = { plan: 0, view: "overview", sort: "needed", up: false, folds: new Map(), open: new Set(), focus: null, expanded: new Set(), zoom: null, zoomed: 1 };
 const name = item => item === "out" ? "Output" : item === "others" ? "Others" : DATA.names[item] || item;
 const percent = value => value >= .995 || value === 0 ? `${Math.round(value * 100)}%` : value < .01 ? "<1%" : `${Math.round(value * 100)}%`;
@@ -374,24 +376,40 @@ function setups(item, branch) {
 }
 
 const short = value => value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const shownPlans = () => DATA.plans.map((p, index) => [p, index]).filter(([p]) => p.twins[0] === p.goal);
+const shownPlans = () => DATA.plans.map((p, index) => [p, index]).filter(([p]) => p.twins[0] === p.goal && p.goal !== MOST);
 
 const makes = p => Math.max(p.estimate, p.output);
 
-// INFO: Above the plans: the most each makes now, how much more its raw supply could make, and the parcels that would take.
+// INFO: What a parcel of an item holds in a plan, by the game's building names.
+const filled = (p, item) => (Object.entries(p.inside).find(([where]) => p.places[where]?.[1] === item)?.[1].parts ?? []).map(([what, count]) => `${count} × ${esc(what)}`).join(" + ");
+
+// INFO: Why a plan has no beacons: not researched, switched off, or not worth their slots at this goal.
+function noBeacons(p) {
+  const { tier, bonus, why } = DATA.beacons;
+  if (why) return `Beacons: ${esc(why)}`;
+  const gives = Object.entries(bonus).map(([kind, each]) => `+${fmt(each * 100)}% ${kind === "Speed" ? "speed" : "output"}`).join(" or ");
+  return `Tier ${tier} beacons (${gives} each) aren't worth a maker's slot ${p.goal === MOST ? "here" : "for this goal"}`;
+}
+
+// INFO: Above the plans: the most the same raw materials can make, next to the plan that takes them, and how its parcels are filled.
 function drawMost() {
-  const all = shownPlans(), most = Math.max(DATA.rate, ...all.map(([p]) => Math.max(makes(p), p.potential.rate)));
-  $("most").innerHTML = `<h2>Maximum production <small class="key"><span><i class="swatch made"></i>now</span><span><i class="swatch could"></i>with more parcels, same supply</span><span>| target ${unit(DATA.rate)}</span></small></h2>
-    <div class="lines">${all.map(([p, index]) => {
-      const now = makes(p), more = p.works ? p.potential.rate - now : 0, some = more > now * .001;
-      const parcels = Object.entries(p.potential.parcels), count = parcels.reduce((sum, [, added]) => sum + added, 0);
-      const list = parcels.map(([item, added]) => `${added} × ${name(item)}`).join("\n");
-      return `<button class="line" data-plan="${index}" aria-pressed="${index === state.plan}"><span class="who">${p.twins.map(esc).join(" + ")}</span>
-        <span class="reach">${some ? `<i class="could" style="width:${share(p.potential.rate, most)}%"></i>` : ""}<i style="width:${share(now, most)}%"></i><b style="left:${share(DATA.rate, most)}%"></b></span>
-        <span class="num now">${unit(now, 1)}</span>
-        <span class="num ${some ? "more" : "soft"}">${some ? `+${unit(more, 1)}` : p.works ? "supply is full" : "short of target"}</span>
-        <span class="who soft"${some ? ` title="${esc(list)}"` : ""}>${some ? `+${plural(count, "parcel")}, then ` : ""}${p.works ? `${picture(p.potential.limited_by)}${esc(name(p.potential.limited_by))} runs out` : ""}</span></button>`;
-    }).join("")}</div>`;
+  const index = DATA.plans.findIndex(p => p.goal === MOST), best = DATA.plans[index], base = DATA.plans[0];
+  $("most").hidden = !best;
+  if (!best) return;
+  const other = best.twins[0] === MOST, top = Math.max(makes(best), makes(base));
+  const row = (p, place, label) => `<button class="line" data-plan="${place}" aria-pressed="${place === state.plan}"><span class="who">${label}</span>
+    ${gauge(makes(p), top, { cls: p === best ? "good" : "" })}<span class="num now">${unit(makes(p), 1)}</span>
+    <span class="num more">${p === best ? `+${percent(makes(best) / makes(base) - 1)}` : ""}</span>
+    <span class="num soft">${plural(p.parcels + p.power_parcels, "parcel")}</span><span class="num soft">${fmt(p.power, 0)} power</span></button>`;
+  const steps = Object.entries(best.items).filter(([, branch]) => branch.kind === "made" && branch.used).sort((a, b) => b[1].used.count - a[1].used.count);
+  $("most").innerHTML = `<h2>${MOST} <small>${other ? `same raw materials${best.items.coal?.goes_to?.power > (base.items.coal?.goes_to?.power ?? 0) ? ", plus coal for the extra power" : ""}` : ""}</small></h2>${other
+    ? `<div class="lines">${row(base, 0, base.goal)}${row(best, index, MOST)}</div>
+      <div class="fills">${steps.slice(0, 6).map(([item, branch]) => {
+        const { parts, slots } = setup(branch, branch.used);
+        return `<button data-plan="${index}" data-goto="${esc(item)}">${picture(item)}<b>${fmt(branch.used.count)} × ${esc(name(item))}</b>${slotBar(parts, slots)}<span class="soft">${filled(best, item)}</span></button>`;
+      }).join("")}${steps.length > 6 ? `<span class="soft">and ${steps.length - 6} more in Items</span>` : ""}</div>`
+    : `<p>${base.works ? `<b>${unit(makes(base), 1)}.</b> No other mix of makers and beacons tried makes more from these raw materials.` : "The plan has to reach its target first."}</p>`}${
+    best.beacons || !base.works ? "" : `<p class="soft">${noBeacons(best)}</p>`}`;
 }
 
 // INFO: One card per different plan: what it makes, and bars that compare it with the others.
@@ -417,7 +435,7 @@ function drawPlans() {
 
 // INFO: The plan at a glance: what limits it, supply against demand, how busy each step is, and where the power goes.
 function drawOverview() {
-  const p = plan(), items = Object.entries(p.items), headroom = p.estimate / DATA.rate - 1;
+  const p = plan(), items = Object.entries(p.items), headroom = p.estimate / p.rate - 1;
   const of = kind => items.filter(([, branch]) => branch.kind === kind);
   const row = (item, cells) => `<button class="line" data-goto="${esc(item)}"><span class="who">${picture(item)}${esc(name(item))}</span>${cells}</button>`;
   const raw = of("raw").sort((a, b) => b[1].needed - a[1].needed).map(([item, branch]) => {
@@ -431,7 +449,7 @@ function drawOverview() {
   $("overview").innerHTML = `
     <div class="limit">${p.works
       ? `<strong title="How much more this plan can make before something is full">${headroom > .0005 ? `${percent(headroom)} headroom` : "No headroom"}</strong><span class="soft">Next limit</span>${picture(p.limited_by)}<span>${esc(name(p.limited_by))}</span>`
-      : `<span class="bad">Bottleneck</span>${p.held_back_by.map(item => `${picture(item)}<span>${esc(name(item))}</span>`).join("")}`}</div>
+      : `<span class="bad">Bottleneck</span>${p.held_back_by.map(item => `${picture(item)}<span>${esc(name(item))}</span>`).join("")}`}${p.beacons ? "" : `<span class="soft">· ${noBeacons(p)}</span>`}</div>
     <div class="boards">
       ${raw.length ? `<section class="board"><h2>Supply <small>demand / supply</small></h2><div class="lines">${raw.join("")}</div></section>` : ""}
       ${uses.length ? `<section class="board"><h2>Power <small>${supply ? `${fmt(power.needed)} / ${fmt(supply)}` : fmt(power.needed)}</small></h2>${supply ? gauge(power.needed, supply, { title: "Power demand of what the plants make" }) : ""}
@@ -916,13 +934,15 @@ document.addEventListener("click", event => {
     const how = at("zoom");
     state.zoom = how === "fit" ? null : how === "1" ? 1 : state.zoomed * (how === "in" ? 1.25 : 0.8);
     zoomTo(state.zoom);
-  } else if (at("plan") !== undefined) {
+  } else if (at("plan") !== undefined && !at("goto")) {
     const from = event.target.closest("#most") ? "#most" : "#plans";
     state.plan = Number(at("plan"));
     drawPlans();
     draw();
     document.querySelector(`${from} [data-plan="${state.plan}"]`).focus();
   } else if (at("goto")) {
+    if (at("plan") !== undefined) state.plan = Number(at("plan"));
+    drawPlans();
     state.view = "items";
     state.open = new Set([at("goto")]);
     draw();

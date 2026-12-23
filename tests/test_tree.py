@@ -11,7 +11,8 @@ from Core.Data import (
 )
 from Core.errors import InvalidInput
 from Core.Gui.TreeView import TreeView
-from Core.Logic.Factory import Factory
+from Core.Logic.Factory import MOST_OUTPUT, Factory
+from Core.Logic.Optimizer import GOALS
 from Core.Logic.Selector import Selector
 from Core.Logic.Tree import MADE, ON_THE_SIDE, OUT, RAW, FactoryTree
 
@@ -138,18 +139,43 @@ def test_the_page_says_what_limits_a_plan_and_which_plans_are_the_same(drones):
     assert data["headroom"] == 0.05 and data["slots"] == {"production": 32}
 
 
-def test_the_potential_uses_the_whole_supply_and_says_which_parcels_it_takes(tree):
-    plan = tree.plan
-    potential = plan.potential
-    more = potential.rate / plan.rate
-    assert potential.rate >= plan.estimate - 1e-9
-    assert all(option.needed * more <= option.rate + 1e-6 for option in plan.supply.values())
-    assert plan.supply[potential.limited_by].needed * more == pytest.approx(plan.supply[potential.limited_by].rate)
-    for item, step in plan.steps.items():
-        assert (step.parcels + potential.parcels.get(item, 0)) * step.option.output >= step.needed * more - 1e-6
-    if plan.power.parcels:
-        built = plan.power.parcels + potential.parcels.get("power", 0)
-        assert built * plan.power.makes / plan.power.parcels >= plan.power.energy * more - 1e-6
+MOST_CASES = {
+    "tier 1 without foundry": (INFINITE, "coal", {"beacon": 1, "patch_cable": 0, "energy_efficiency": 5}, ("foundry",), "gears", 1024),
+    "every research": (INFINITE, "solar", {}, (), "drone", 200),
+    "empire": (EMPIRE, "coal", {}, (), "drone", 200),
+    "many parcels": (EMPIRE, "coal", {}, (), "yellow_science", 200),
+    "byproduct": (INFINITE, "coal", {}, (), "petroleum_barrel", 100),
+}
+
+
+@pytest.fixture(scope="module", params=MOST_CASES.values(), ids=MOST_CASES)
+def most(request):
+    mode, power, tiers, off, product, rate = request.param
+    factory = Factory(Selector(mode, power=power, tiers=tiers, off=off))
+    base = factory.Build(product, rate, GOALS["Fewest parcels"])
+    return base, factory.Most(base)
+
+
+def test_most_output_makes_more_from_the_same_raw_materials(most):
+    base, best = most
+    assert best.works and best.run.output > base.run.output * 1.1
+    assert sum(option.beacons for option in best.layout.parcels.values()) > 0
+    for item, taken in best.feed.items():
+        assert taken <= base.feed.get(item, 0.0) / 0.995 + 1e-6, item
+
+
+def test_most_output_is_the_same_plan_when_nothing_beats_it():
+    factory = Factory(Selector(INFINITE, off=("speed_beacon", "productivity_beacon")))
+    base = factory.Build("gears", 1024, GOALS["Fewest parcels"])
+    assert factory.Most(base) is base
+    page = TreeView({"Fewest parcels": base, MOST_OUTPUT: base}).Data()
+    assert page["plans"][1]["twins"] == ["Fewest parcels", MOST_OUTPUT] and page["beacons"]["why"] == "switched off"
+
+
+def test_the_page_says_why_there_are_no_beacons():
+    factory = Factory(Selector(INFINITE, research=["Assembly Parcel"]))
+    page = TreeView({"Fewest parcels": factory.Build("gears", 10)}).Data()
+    assert page["beacons"] == {"tier": 0, "bonus": {}, "why": "needs Beacon Tech"} and page["plans"][0]["beacons"] == 0
 
 
 def test_a_setups_power_counts_energy_efficiency_like_the_rest_of_the_page(tree):

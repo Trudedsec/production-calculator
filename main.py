@@ -4,7 +4,7 @@ import webbrowser
 from Core.Data import MODES, OWN_POWER, POWER_SOURCES, Production_Chain
 from Core.errors import CalcError, lookup, require_number, run
 from Core.Gui.TreeView import TreeView
-from Core.Logic.Factory import PRODUCT, RATE, Blueprint, Factory
+from Core.Logic.Factory import MOST_OUTPUT, PRODUCT, RATE, Blueprint, Factory
 from Core.Logic.Optimizer import GOALS
 from Core.Logic.RecipeBreakDown import BreakdownManager
 from Core.Logic.Selector import Selector
@@ -64,6 +64,8 @@ def main():
     print(f"\nPlanning and simulating {len(GOALS)} factories for {amount:,.10g} {product} per tick...")
     plans = factory.Projected(product, amount, done=lambda goal, plan: print(
         f"  {goal}: {plan.layout.total_parcels} parcels, {plan.run.output:.1f} per tick"))
+    plans[MOST_OUTPUT] = factory.Most(plans["Fewest parcels"])
+    print(f"  {MOST_OUTPUT} from the same raw materials: {plans[MOST_OUTPUT].run.output:.1f} per tick")
     print(f"\n{factory.Compare(plans).to_string()}")
     for note in factory.Same(plans):
         print(f"\nNote: {note}")

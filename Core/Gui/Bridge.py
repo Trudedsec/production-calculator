@@ -15,7 +15,7 @@ from Core.Gui.AnalyzeView import AnalyzeView
 from Core.Gui.ReachView import ReachView
 from Core.Gui.TreeView import TreeView
 from Core.Logic.Analyzer import FactoryPlan
-from Core.Logic.Factory import Factory
+from Core.Logic.Factory import MOST_OUTPUT, Factory
 from Core.Logic.Selector import Selector
 
 PORT = 8765
@@ -153,7 +153,9 @@ class Bridge(BaseHTTPRequestHandler):
         if key not in cls.factories:
             cls.factories[key] = Factory(cls._switch(ask)[0])
         rate = require_number("Amount", ask.get("rate"), above=0)
-        return TreeView(cls.factories[key].Projected(ask.get("product", ""), rate)).Page()
+        factory = cls.factories[key]
+        plans = factory.Projected(ask.get("product", ""), rate)
+        return TreeView({**plans, MOST_OUTPUT: factory.Most(plans["Fewest parcels"])}).Page()
 
     # INFO: The Item Uses and Supply Check pages: what a rate can feed, or whether it reaches a chosen product rate.
     @classmethod

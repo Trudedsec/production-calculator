@@ -7,6 +7,7 @@ from functools import cache, cached_property
 
 import pandas as pd
 
+from Core.Data import COAL
 from Core.errors import InvalidInput, lookup
 from Core.Logic.FactorySim import FactoryRun, FactorySim
 from Core.Logic.Layout import Layout
@@ -18,6 +19,7 @@ from Core.Logic.Selector import Selector, Weights
 from Core.Logic.SupEng import SupEng
 from Core.Logic.Tick import Wire
 
+MOST_OUTPUT = "Most output"
 PRODUCT = "drone"
 RATE = 200.0
 
@@ -53,6 +55,13 @@ class Blueprint:
     @property
     def raw_used(self) -> float:
         return sum(self.raw.values())
+
+    # CALC_MATH: The raw materials that go into the product; coal burned for power is left out.
+    @property
+    def feed(self) -> dict[str, float]:
+        power, taken = self.plan.power, self.raw
+        burnt = power.coal * max(1.0, self.run.power_used / power.energy) if power.energy else 0.0
+        return {item: max(0.0, amount - (burnt if item == COAL else 0.0)) for item, amount in taken.items()}
 
     # CALC_MATH: The most each link has to carry, worked back from what the parcels take at the speed they run.
     # SPECIAL_CASE: The game takes no inputs while a byproduct is full, so the sim alone would show those links at 0.
@@ -210,6 +219,11 @@ class Factory:
         "Least build cost": lambda blueprint: BuildCost(blueprint).worth,
     }
     STRICTER = (0.3, 0.1)
+    # EFFICIENCY_TUNING: How little a parcel counts against raw material when output comes first; lower fits more beacons and costs far more parcels.
+    MOST_WEIGHTS = (Weights(parcels=0.1, energy=0, raw_material=1), Weights(parcels=0.07, energy=0, raw_material=1))
+    MOST_PLANS = 6
+    MOST_RUNS = 6
+    WORTH_IT = 1.01
 
     def __init__(self, switch: Selector | None = None):
         self.switch = switch or Selector()
@@ -238,6 +252,43 @@ class Factory:
             if winner is not plans[goal]:
                 done(goal, winner)
         return winners
+
+    # INFO: The most of a product from the raw materials a plan already takes, with any mix of makers and beacons.
+    def Most(self, base: Blueprint, supply_limits: Mapping[str, float] | None = None) -> Blueprint:
+        plan, budget = base.plan, base.feed
+        if not base.works:
+            return base
+
+        def room(takes: Mapping[str, float]) -> float:
+            return min((budget.get(item, 0.0) / amount for item, amount in takes.items() if amount > TOLERANCE), default=1.0)
+
+        found: list[tuple[float, float, Weights]] = []
+        for weights in self.MOST_WEIGHTS:
+            rate = plan.rate
+            for _ in range(self.MOST_PLANS):
+                tried = self.optimizer.plan(plan.product, rate, supply_limits, weights)
+                takes = {item: option.needed - (tried.power.coal if item == COAL else 0.0) for item, option in tried.supply.items()}
+                more = room(takes)
+                if tried.parcels <= self.BIGGEST and tried.is_valid() and more >= 1 - TOLERANCE:
+                    found.append((rate, tried.estimate, weights))
+                if not more or 1 <= more < 1.001:
+                    break
+                rate *= more
+        if not found:
+            return base
+
+        rate, _, weights = max(found, key=lambda one: one[1])
+        best = base
+        for run in range(1, self.MOST_RUNS + 1):
+            if rate <= plan.rate:
+                break
+            tried = self.Build(plan.product, rate, weights, supply_limits)
+            more = room(tried.feed)
+            if tried.works and more >= 0.995:
+                best = tried
+                break
+            rate *= min(more, 1 - run ** 2 / 100)
+        return best if best.run.output > base.run.output * self.WORTH_IT else base
 
     # SPECIAL_CASE: Only a goal with a band may win with a plan that makes less than asked.
     def _winner(self, goal: str, plans: Mapping[str, Blueprint], rate: float) -> Blueprint:

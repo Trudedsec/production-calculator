@@ -40,11 +40,19 @@ class TreeView:
             "headroom": self.switch.headroom,
             "slots": {name: parcel.slots for name, parcel in self.switch.parcels.items()},
             "extender_slots": EXTENDER_SLOTS,
+            "beacons": self._beacons(),
             "plans": [
                 self._plan(goal, tree) | {"build": self._build(self.costs[goal]), "twins": self._twins(tree)}
                 for goal, tree in self.trees.items()
             ],
         }
+
+    # INFO: Which beacons the plans could use, or why there are none.
+    def _beacons(self) -> dict:
+        switch = self.switch
+        parts = [switch.part(name) for name in ("speed_beacon", "productivity_beacon")]
+        why = "" if switch.beacons else next((part.why for part in parts if part.why), "switched off")
+        return {"tier": switch.tiers["beacon"], "bonus": switch.beacons, "why": why}
 
     def Page(self) -> str:
         return fill("tree.html", self.Data())
@@ -75,7 +83,8 @@ class TreeView:
             "output": run.output,
             "estimate": blueprint.plan.estimate,
             "limited_by": blueprint.plan.limited_by,
-            "potential": asdict(blueprint.plan.potential),
+            "rate": blueprint.plan.rate,
+            "beacons": sum(option.beacons for option in layout.parcels.values()),
             "power_makes": blueprint.plan.power.makes,
             "parcels": len(layout.parcels),
             "power_parcels": len(layout.power),
