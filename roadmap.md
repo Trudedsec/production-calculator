@@ -98,3 +98,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-22 | Plan cards show one production number | b16ff97 |
 | 2026-12-22 | Panel: tools as tabs with real names, item pickers you can type in | bfdbada |
 | 2026-12-22 | Pages show bars and building slots instead of sentences, in game terms | c2c6a02 |
+| 2026-12-22 | Maximum production chart: how much more each plan could make | 8bd02f7 |
