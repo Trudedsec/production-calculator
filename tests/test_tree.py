@@ -135,7 +135,7 @@ def test_the_page_says_what_limits_a_plan_and_which_plans_are_the_same(drones):
         room = blueprint.plan.room
         assert plan["limited_by"] == min(room, key=room.get)
         assert blueprint.plan.rate * room[plan["limited_by"]] == pytest.approx(plan["estimate"])
-        assert plan["twins"] == [goal for goal, other in drones.items() if other is blueprint]
+        assert plan["twins"] == [goal for goal, other in drones.items() if other.layout is blueprint.layout]
     assert data["headroom"] == 0.05 and data["slots"] == {"production": 32}
 
 

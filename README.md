@@ -15,13 +15,13 @@ Made for game version **9.0.1**: Factory Empire, Infinite, and the upcoming Cust
 
 ## What you get
 
-Every plan covers each parcel, building, beacon, hub and link, for anything from gears to science packs and drones. Each plan card shows the most it makes per tick, with bars that compare its parcels, power, raw materials and build cost with the other plans. Above the cards, **Most output** shows how much more the raw materials of the Fewest parcels plan can make with the best mix of makers and beacons, what that costs in parcels and power, and how to fill each parcel. It's a full plan with its own map. It stops adding beacons once they cost far more parcels than they give.
+Every plan covers each parcel, building, beacon, hub and link, for anything from gears to science packs and drones. Each plan card shows the most it makes per tick, with bars that compare its parcels, power, raw materials and build cost with the other plans. Above the cards, **Most output** shows how much more the raw materials of the Fewest parcels plan can make with the best mix of makers and beacons and what that costs in parcels and power. It's a full plan with its own parcels to build and its own map. It stops adding beacons once they cost far more parcels than they give.
 
 The plans open as one page with five tabs:
 
 | Tab | Shows |
 |---|---|
-| **Overview** | What limits the plan, supply against demand, the utilization of every step, and where the power goes. |
+| **Overview** | What limits the plan, every parcel to build and how to fill its slots, supply against demand, and where the power goes. |
 | **Map** | The factory from raw materials to product, with the rate on every link. Click an item to see its parcels, nodes and links, and anything that's wrong. |
 | **Production Line** | What each item needs, down to the raw materials. Tick off what you've built. |
 | **Items** | Every item once, sortable, and saved as CSV if you like. Click one to see what goes in and out, its building slots, and the other setups or Source levels against your demand. |

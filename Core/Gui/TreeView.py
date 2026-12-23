@@ -66,7 +66,7 @@ class TreeView:
         return path
 
     def _twins(self, tree: FactoryTree) -> list[str]:
-        return [goal for goal, other in self.trees.items() if other.blueprint is tree.blueprint]
+        return [goal for goal, other in self.trees.items() if other.blueprint.layout is tree.blueprint.layout]
 
     @staticmethod
     def _build(cost: BuildCost) -> dict:
