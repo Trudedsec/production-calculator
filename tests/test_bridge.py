@@ -6,8 +6,9 @@ import pytest
 
 from Core.Data import GAME_FOLDERS, ITEM_GROUPS, RESEARCH, research_names
 from Core.errors import InvalidInput, RecipeNotFound
-from Core.Gui.Bridge import BACKUP, INSTALLED, TAG, Bridge, install, remove
+from Core.Gui.Bridge import BACKUP, INSTALLED, STEPS, TAG, Bridge, install, remove
 from Core.Gui.Page import fill
+from Core.Logic.Factory import Factory
 
 PAGE = "<html><body>\n\t\t<div>game</div>\n\t</body>\n</html>\n"
 
@@ -66,6 +67,28 @@ def test_plan_is_the_tree_page():
     assert page.startswith("<!DOCTYPE html>") and '"product":"gears"' in page
     with pytest.raises(RecipeNotFound, match="Did you mean 'gears'"):
         Bridge.Plan({"mode": "macro", "product": "gear", "rate": "10"})
+
+
+def test_the_panel_can_follow_a_plan_and_stop_it(monkeypatch):
+    seen = []
+    projected = Factory.Projected
+
+    def watched(self, product, rate, limits=None, done=lambda goal, blueprint: None):
+        def step(goal, blueprint):
+            done(goal, blueprint)
+            seen.append(Bridge.Progress("one")["done"])
+        return projected(self, product, rate, limits, step)
+
+    monkeypatch.setattr(Factory, "Projected", watched)
+    ask = {"mode": "macro", "product": "gears", "rate": "10", "job": "one"}
+    Bridge.Plan(ask)
+    assert seen[:4] == [list(STEPS[:count]) for count in range(1, 5)]
+    assert Bridge.Progress("one") == {"steps": STEPS, "done": []}
+
+    monkeypatch.setattr(Factory, "Projected", lambda self, *_, done: (Bridge.Progress("one", stop=True), done("Fewest parcels")))
+    with pytest.raises(InvalidInput, match="Stopped"):
+        Bridge.Plan(ask)
+    assert not Bridge.stopped and not Bridge.jobs
 
 
 def test_steams_launch_option_starts_the_game_with_the_calculator(monkeypatch, game):

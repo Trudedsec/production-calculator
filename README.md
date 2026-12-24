@@ -38,7 +38,7 @@ The panel has four tools:
 | **Item Uses** | an item and how many per tick | everything that supply can keep going, each one a click away from its plan |
 | **Factory Analyzer** | parcels you copied in the game (Ctrl+C) | what each parcel makes, what holds it back, and what to change |
 
-You can type in the item pickers to find an item by any part of its name.
+You can type in the item pickers to find an item by any part of its name, and halve or double a rate with **÷2** and **×2**. Each tool keeps its last result while you switch between them, and starts with your recent ones to open again. While a plan is being worked out you see which steps are done, and you can stop it.
 
 The **Factory Analyzer** works on your real factory. Select parcels in the game, press **Ctrl+C** (it needs the Blueprint research), then paste in the panel with **Ctrl+V**. It runs your parcels tick by tick with the game's own rules and gives every product its own tab: each parcel with its buildings and links, what it makes now, the change to make, and what it makes after. It reads each Source's rank from your save, so it knows how much ore really comes in. If 512 ore a tick feeds 16 parcels that need 64 each, it tells you that runs 8 of them at full speed, and doesn't ask for links the ore can't fill. Type in other numbers (a Source's rate, power, buildings, links) and it works it out again.
 

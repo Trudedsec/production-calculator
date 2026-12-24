@@ -16,6 +16,7 @@ from Core.Gui.ReachView import ReachView
 from Core.Gui.TreeView import TreeView
 from Core.Logic.Analyzer import FactoryPlan
 from Core.Logic.Factory import MOST_OUTPUT, Factory
+from Core.Logic.Optimizer import GOALS
 from Core.Logic.Selector import Selector
 
 PORT = 8765
@@ -25,6 +26,8 @@ TAG = f'<script src="/{INSTALLED}"></script>'
 BACKUP = "index.html.before-mod"
 SWITCHES = ("beacon", "parcel", "link")
 GAME_MODES = {"macro": EMPIRE, "infinite": INFINITE, "custom": "Custom"}
+COMPARE = "Compare plans"
+STEPS = (*GOALS, COMPARE, MOST_OUTPUT)
 LARGEST_PLAN = 32 * 1024 * 1024
 LAST_PLAN = TEMP / "last_plan.json"
 
@@ -55,6 +58,8 @@ def remove(game: Path | None = None) -> Path:
 # INFO: The local server the in-game panel talks to.
 class Bridge(BaseHTTPRequestHandler):
     factories: dict[tuple, Factory] = {}
+    jobs: dict[str, list[str]] = {}
+    stopped: set[str] = set()
 
     def do_OPTIONS(self):
         self._reply(204, b"", "text/plain")
@@ -67,6 +72,8 @@ class Bridge(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps(self.Choices(ask)).encode(), "application/json")
             elif url.path == "/plan":
                 self._reply(200, self.Plan(ask).encode(), "text/html; charset=utf-8")
+            elif url.path in ("/progress", "/stop"):
+                self._reply(200, json.dumps(self.Progress(ask.get("job", ""), url.path == "/stop")).encode(), "application/json")
             elif url.path == "/reach":
                 self._reply(200, self.Reach(ask).encode(), "text/html; charset=utf-8")
             else:
@@ -142,6 +149,7 @@ class Bridge(BaseHTTPRequestHandler):
             "products": [item for item in items if not item["raw"]],
             "items": items,
             "power": [*(name for name in POWER_SOURCES[switch.mode.name] if switch.will(f"{name}_power")), OWN_POWER],
+            "kinds": {part.name: part.kind for part in switch.parts.values() if part.kind in SWITCHES},
             "switches": [part.name for part in switch.parts.values() if part.kind in SWITCHES and part.can],
             "tiers": {name: tier for name, tier in switch.tiers.items() if name != "supply"},
             "synced": synced,
@@ -149,13 +157,36 @@ class Bridge(BaseHTTPRequestHandler):
 
     @classmethod
     def Plan(cls, ask: dict[str, str]) -> str:
-        key = tuple(sorted((name, value) for name, value in ask.items() if name not in ("product", "rate")))
+        key = tuple(sorted((name, value) for name, value in ask.items() if name not in ("product", "rate", "job")))
         if key not in cls.factories:
             cls.factories[key] = Factory(cls._switch(ask)[0])
         rate = require_number("Amount", ask.get("rate"), above=0)
-        factory = cls.factories[key]
-        plans = factory.Projected(ask.get("product", ""), rate)
-        return TreeView({**plans, MOST_OUTPUT: factory.Most(plans["Fewest parcels"])}).Page()
+        factory, job = cls.factories[key], ask.get("job", "")
+        done = cls.jobs[job] = []
+
+        def step(name: str, *_: object) -> None:
+            if job in cls.stopped:
+                raise InvalidInput("Stopped.")
+            if name not in done:
+                done.append(name)
+
+        try:
+            plans = factory.Projected(ask.get("product", ""), rate, done=step)
+            step(COMPARE)
+            most = factory.Most(plans["Fewest parcels"])
+            step(MOST_OUTPUT)
+            return TreeView({**plans, MOST_OUTPUT: most}).Page()
+        finally:
+            cls.jobs.pop(job, None)
+            cls.stopped.discard(job)
+
+    # CODE_INTERACT: How far a plan is for the panel's progress list; a stopped plan ends at its next step, and the next plan starts on a fresh Factory.
+    @classmethod
+    def Progress(cls, job: str, stop: bool = False) -> dict:
+        if stop and job in cls.jobs:
+            cls.stopped.add(job)
+            cls.factories.clear()
+        return {"steps": STEPS, "done": list(cls.jobs.get(job, []))}
 
     # INFO: The Item Uses and Supply Check pages: what a rate can feed, or whether it reaches a chosen product rate.
     @classmethod
@@ -201,8 +232,12 @@ class Bridge(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "*")
         self.send_header("Access-Control-Allow-Private-Network", "true")
         self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
-        self.end_headers()
-        self.wfile.write(body)
+        # SPECIAL_CASE: A stopped plan or a closed game no longer waits for its answer.
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            log.info("The game stopped waiting for %s", urlparse(self.path).path)
 
     def log_message(self, format, *args):
         log.info("game asked %s", self.path)

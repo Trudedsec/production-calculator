@@ -5,7 +5,7 @@
 	const DEFAULTS = {
 		sync: true, mode: 'game', base: 'macro', tiers: {}, rate: 200, power: 'coal', headroom: 5,
 		off: [], hotkey: 'C', corner: 'right', button: true, theme: 'game', product: 'drone',
-		look: 'want', item: 'quartz', have: 256,
+		look: 'want', item: 'quartz', have: 256, recent: { want: [], have: [], both: [] },
 	};
 	// CODE_INTERACT: Mode colours, copied from the game's mode picker.
 	const ACCENT = {
@@ -18,11 +18,19 @@
 		light: { ground: '#ddd', panel: '#eee', raised: '#e6e6e6', line: '#bbb', ink: '#171717', soft: '#555' },
 	};
 
+	// INFO: The four tools: the button, what it answers, and how to use it.
+	const TOOLS = {
+		want: { button: 'Plan', title: 'Production Planner', about: 'Pick a product and a rate. You get the parcels to build, with a map of every link.' },
+		both: { button: 'Check supply', title: 'Supply Check', about: 'Enter your supply and the product you want. You see whether it is enough, and the most it can make.' },
+		have: { button: 'Show uses', title: 'Item Uses', about: 'Enter an item and its rate. You see everything that supply can keep running.' },
+		analyze: { button: 'Analyze copy', title: 'Factory Analyzer', about: 'Find what holds back the parcels you already built.' },
+	};
 	const POWER_NAMES = { coal: 'Coal', solar: 'Solar', nuclear: 'Nuclear', own: 'Already built' };
 
 	let settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') };
 	let save = null;
 	let choices = null;
+	let job = null;
 	const keep = () => localStorage.setItem(STORE, JSON.stringify(settings));
 
 	const host = document.createElement('div');
@@ -33,6 +41,7 @@
 	:host { all: initial; --accent: #e0a860; --ground: #171717; --raised: #222; --line: #333; --ink: #e8e8e8; --soft: #a3a3a3;
 		font: 13px "Segoe UI", system-ui, sans-serif; color: var(--ink); }
 	* { box-sizing: border-box; }
+	input[type=checkbox] { accent-color: var(--accent); }
 	button, select, input { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
 	button { cursor: pointer; transition: border-color .15s, background .15s; }
 	button:hover, select:hover, input:hover { border-color: var(--accent); }
@@ -76,11 +85,42 @@
 	.pick li[aria-selected=true] { background: var(--line); }
 	.pick li[aria-disabled=true] { opacity: .55; cursor: not-allowed; }
 	.pick li small { margin-left: auto; color: var(--soft); text-align: right; }
-	#note { padding: 6px 10px; min-height: 30px; color: var(--soft); }
+	.step { display: inline-flex; }
+	.step button { padding: 4px 7px; color: var(--soft); }
+	.step button:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
+	.step button:last-child { border-radius: 0 4px 4px 0; }
+	button:disabled { opacity: .5; cursor: default; }
+	#note { padding: 7px 12px; color: var(--soft); border-bottom: 1px solid var(--line); }
+	#note:empty { display: none; }
 	#note.bad { color: #ff8a7a; }
 	.body { position: relative; flex: 1; display: flex; min-height: 0; }
-	iframe { flex: 1; width: 100%; border: 0; opacity: 0; transition: opacity .25s; }
-	iframe.ready { opacity: 1; }
+	iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; visibility: hidden; transition: opacity .25s; }
+	iframe.ready.on { opacity: 1; visibility: visible; }
+	#start, #busy { position: absolute; inset: 0; overflow: auto; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: var(--ground); }
+	#start[hidden], #busy[hidden] { display: none; }
+	#start h3, #busy h3 { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; font-size: 22px; font-weight: 600; }
+	#busy h3 img { width: 32px; height: 32px; }
+	#start p { margin: 0; max-width: 560px; color: var(--soft); font-size: 14px; text-wrap: balance; line-height: 1.5; }
+	#start ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: n; }
+	#start li { counter-increment: n; width: 190px; padding: 14px 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; line-height: 1.45; }
+	#start li::before { content: counter(n); display: block; margin-bottom: 4px; color: var(--accent); font-size: 18px; font-weight: 600; }
+	#start li.done { border-color: var(--accent); }
+	#start small { color: var(--soft); font-size: 12px; margin-bottom: -6px; }
+	.recent { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 640px; }
+	.recent button { display: flex; align-items: center; gap: 7px; padding: 6px 12px 6px 8px; border-radius: 6px; }
+	.recent img { width: 22px; height: 22px; }
+	.recent span { color: var(--soft); }
+	#steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; width: 260px; text-align: left; font-size: 14px; color: var(--soft); }
+	#steps:empty { display: none; }
+	#steps li::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border: 2px solid var(--line); border-radius: 50%; vertical-align: -1px; }
+	#steps li.done { color: var(--ink); }
+	#steps li.done::before { background: var(--accent); border-color: var(--accent); }
+	#steps li.now { color: var(--ink); font-weight: 600; }
+	#steps li.now::before { border-color: var(--accent) var(--line) var(--line); animation: turn .9s linear infinite; }
+	#bar { width: 260px; height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+	#bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .3s; }
+	#time { color: var(--soft); font-variant-numeric: tabular-nums; }
+	@keyframes turn { to { transform: rotate(360deg); } }
 	#settings { display: block; position: absolute; inset: 0 0 0 auto; width: min(360px, 100%); overflow: auto; padding: 12px 14px;
 		background: var(--raised); border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .2s ease; }
 	#settings.shown { transform: none; }
@@ -90,7 +130,9 @@
 	label.box { justify-content: flex-start; }
 	label input[type=number] { width: 80px; }
 	#custom[hidden] { display: none; }
-	@media (prefers-reduced-motion: reduce) { *, #panel, :host(.shown) #panel { transition: none !important; } }
+	#switches, #tiers { display: grid; gap: 6px; }
+	#switches b { margin-top: 4px; color: var(--soft); font-size: 12px; font-weight: 600; }
+	@media (prefers-reduced-motion: reduce) { *, #panel, :host(.shown) #panel { transition: none !important; } #steps li.now::before { animation: none; } }
 </style>
 <button id="open" title="Production Calculator">Calculator</button>
 <div id="panel" role="dialog" aria-label="Production Calculator">
@@ -111,16 +153,18 @@
 	</div>
 	<form id="ask">
 		<label data-in="have both">Supply <span class="pick" id="item"></span></label>
-		<span data-in="have both"><input id="have" type="number" min="0" step="any" aria-label="Supply per tick"></span><span class="unit" data-in="have both">/t</span>
+		<span data-in="have both"><input id="have" type="number" min="0" step="any" aria-label="Supply per tick"></span><span class="unit" data-in="have both">/t</span><span class="step" data-in="have both"><button type="button" data-times="0.5" data-for="have" title="Half the rate">÷2</button><button type="button" data-times="2" data-for="have" title="Double the rate">×2</button></span>
 		<label data-in="want both">Product <span class="pick" id="product"></span></label>
-		<span data-in="want both"><input id="rate" type="number" min="0" step="any" aria-label="Production per tick"></span><span class="unit" data-in="want both">/t</span>
+		<span data-in="want both"><input id="rate" type="number" min="0" step="any" aria-label="Production per tick"></span><span class="unit" data-in="want both">/t</span><span class="step" data-in="want both"><button type="button" data-times="0.5" data-for="rate" title="Half the rate">÷2</button><button type="button" data-times="2" data-for="rate" title="Double the rate">×2</button></span>
 		<label data-in="want">Power <select id="power"></select></label>
 		<span data-in="analyze" id="copied">Select parcels in the game, Ctrl+C, then Ctrl+V here</span>
 		<button id="plan" class="primary" type="submit">Plan</button>
 	</form>
-	<div id="note"></div>
+	<div id="note" role="status"></div>
 	<div class="body">
-		<iframe title="Plans"></iframe>
+		<iframe data-look="want" title="Plans"></iframe><iframe data-look="both" title="Supply Check"></iframe><iframe data-look="have" title="Item Uses"></iframe><iframe data-look="analyze" title="Factory Analyzer"></iframe>
+		<div id="start"></div>
+		<div id="busy" hidden><h3></h3><div id="bar"><i></i></div><ul id="steps"></ul><span id="time"></span><button id="stop" type="button">Stop</button></div>
 		<form id="settings">
 			<fieldset><legend>Game</legend>
 				<label class="box"><input type="checkbox" name="sync">Use the research in my save</label>
@@ -155,6 +199,13 @@
 		$('note').className = bad ? 'bad' : '';
 	};
 	const fail = (error) => note(error.message, true);
+	const frames = Object.fromEntries([...root.querySelectorAll('iframe')].map((frame) => [frame.dataset.look, frame]));
+	const words = (name) => name.replaceAll('_', ' ').replace(/\b[a-z]/g, (first) => first.toUpperCase());
+	const make = (tag, props = {}, ...inside) => {
+		const made = Object.assign(document.createElement(tag), props);
+		made.append(...inside);
+		return made;
+	};
 
 	// INFO: An item picker you can type in: it lists items by group, finds them by any part of the name, and shows what research a locked one needs.
 	function picker(id) {
@@ -304,11 +355,10 @@
 	function dress() {
 		const theme = settings.theme === 'game' ? (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') : settings.theme;
 		const colours = { ...GROUND[theme], accent: ACCENT[mode()]?.[theme] ?? ACCENT.macro[theme] };
-		const page = $('panel').querySelector('iframe').contentDocument?.documentElement;
-		page?.setAttribute('data-theme', theme);
+		const pages = Object.values(frames).map((frame) => frame.contentDocument?.documentElement).filter(Boolean);
+		for (const page of pages) page.setAttribute('data-theme', theme);
 		for (const [name, value] of Object.entries(colours)) {
-			host.style.setProperty(`--${name}`, value);
-			page?.style.setProperty(`--${name}`, value);
+			for (const { style } of [host, ...pages]) style.setProperty(`--${name}`, value);
 		}
 		$('open').hidden = !settings.button;
 		$('open').classList.toggle('left', settings.corner === 'left');
@@ -327,10 +377,10 @@
 		return new URLSearchParams(ask);
 	}
 
-	async function ask(path) {
+	async function ask(path, signal) {
 		let reply;
 		try {
-			reply = await fetch(SERVER + path);
+			reply = await fetch(SERVER + path, { signal });
 		} catch {
 			throw new Error('The calculator is not running. Start it with: .venv\\Scripts\\python.exe mod.py');
 		}
@@ -356,7 +406,7 @@
 		look(settings.look);
 		$('power').replaceChildren(...choices.power.map((name) => new Option(POWER_NAMES[name] ?? name, name, false, name === settings.power)));
 
-		field('mode').replaceChildren(new Option(`Follow the game (${gameMode()})`, 'game'),
+		field('mode').replaceChildren(new Option(`Follow the game (${choices.modes.find((one) => one.id === gameMode())?.name ?? gameMode()})`, 'game'),
 			...choices.modes.map((one) => new Option(one.name, one.id)));
 		for (const name of ['sync', 'button']) field(name).checked = settings[name];
 		field('sync').disabled = mode() === 'custom';
@@ -364,18 +414,16 @@
 		$('custom').hidden = mode() !== 'custom';
 		$('tiers').replaceChildren(...Object.entries(choices.tiers).filter(([, top]) => top > 0).map(([name, top]) => {
 			const label = document.createElement('label');
-			label.textContent = name.replaceAll('_', ' ');
+			label.textContent = words(name);
 			const dial = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: top, step: 1, name: `tier:${name}` });
 			dial.value = Math.min(settings.tiers[name] ?? top, top);
 			label.append(dial);
 			return label;
 		}));
-		$('switches').replaceChildren(...choices.switches.map((name) => {
-			const label = document.createElement('label');
-			label.className = 'box';
-			const box = Object.assign(document.createElement('input'), { type: 'checkbox', name: `use:${name}`, checked: !settings.off.includes(name) });
-			label.append(box, name.replaceAll('_', ' '));
-			return label;
+		$('switches').replaceChildren(...['beacon', 'parcel', 'link'].flatMap((kind) => {
+			const names = choices.switches.filter((name) => choices.kinds[name] === kind);
+			return names.length ? [make('b', { textContent: `${words(kind)}s` }), ...names.map((name) => make('label', { className: 'box' },
+				make('input', { type: 'checkbox', name: `use:${name}`, checked: !settings.off.includes(name) }), kind === 'parcel' ? `${words(name)} Parcel` : words(name)))] : [];
 		}));
 		where();
 		dress();
@@ -395,35 +443,121 @@
 		settings.look = kind;
 		for (const tab of $('look').children) tab.setAttribute('aria-selected', tab.dataset.look === kind);
 		$('ask').dataset.look = kind;
-		$('plan').textContent = { want: 'Plan', have: 'Show uses', both: 'Check supply', analyze: 'Analyze copy' }[kind];
+		$('plan').textContent = TOOLS[kind].button;
+		show();
+	}
+
+	// INFO: Shows the chosen tool's own result, its progress, or its start screen.
+	function show() {
+		const kind = settings.look, ready = frames[kind].classList.contains('ready');
+		for (const [name, frame] of Object.entries(frames)) frame.classList.toggle('on', name === kind);
+		$('busy').hidden = job?.look !== kind;
+		$('start').hidden = ready || job?.look === kind;
+		if (!$('start').hidden) start(kind);
+	}
+
+	// INFO: What a tool does, how to begin, and the last things asked from it.
+	function start(kind) {
+		const parts = [make('h3', { textContent: TOOLS[kind].title }), make('p', { textContent: TOOLS[kind].about })];
+		if (kind === 'analyze') {
+			parts.push(make('ol', {}, ...['Select parcels in the game', clipboard ? `Copied ${counted(clipboard.parcels.length)}` : 'Press Ctrl+C (needs Blueprint research)', 'Press Ctrl+V here']
+				.map((textContent, place) => make('li', { textContent, className: clipboard && place < 2 ? 'done' : '' }))));
+		}
+		const known = new Map((choices?.items ?? []).map((item) => [item.id, item]));
+		const recent = (settings.recent[kind] ?? []).filter((one) => [one.item, one.product].every((id) => !id || known.has(id)));
+		const thing = (id, rate) => [make('img', { alt: '', src: `/assets/${known.get(id).icon}` }), `${known.get(id).name} ${Number(rate).toLocaleString('en-US')}/t`];
+		if (recent.length) {
+			parts.push(make('small', { textContent: 'Recent' }), make('div', { className: 'recent' }, ...recent.map((one) => make('button', { type: 'button', onclick: () => again(kind, one) },
+				...(one.item ? thing(one.item, one.have) : []), ...(one.item && one.product ? [make('span', { textContent: '→' })] : []), ...(one.product ? thing(one.product, one.rate) : [])))));
+		}
+		$('start').replaceChildren(...parts);
+	}
+	const counted = (count) => `${count} parcel${count === 1 ? '' : 's'}`;
+
+	function again(kind, one) {
+		if (job) return;
+		if (one.item) supplied.value = one.item;
+		if (one.product) product.value = one.product;
+		if (one.have) $('have').value = one.have;
+		if (one.rate) $('rate').value = one.rate;
+		if (one.power && [...$('power').options].some((option) => option.value === one.power)) $('power').value = one.power;
+		look(kind);
+		plan();
+	}
+
+	function remember(kind) {
+		if (kind === 'analyze') return;
+		const one = {
+			want: { product: settings.product, rate: $('rate').value, power: settings.power },
+			have: { item: settings.item, have: $('have').value },
+			both: { item: settings.item, have: $('have').value, product: settings.product, rate: $('rate').value },
+		}[kind];
+		const others = (settings.recent[kind] ?? []).filter((old) => JSON.stringify(old) !== JSON.stringify(one));
+		settings.recent = { ...settings.recent, [kind]: [one, ...others].slice(0, 6) };
+		keep();
+	}
+
+	// CODE_INTERACT: Asks the calculator which steps of the plan are done until the answer is in.
+	async function follow(mine) {
+		const began = Date.now();
+		$('busy').querySelector('h3').replaceChildren(...mine.title);
+		$('steps').replaceChildren();
+		$('bar').hidden = $('stop').hidden = mine.look !== 'want';
+		$('bar').firstChild.style.width = '0';
+		while (job === mine) {
+			$('time').textContent = `${Math.round((Date.now() - began) / 1000)} s`;
+			if (mine.look === 'want') {
+				const { steps, done } = await fetch(`${SERVER}/progress?job=${mine.id}`).then((reply) => reply.json()).catch(() => ({ steps: [], done: [] }));
+				if (job !== mine) return;
+				const now = steps.find((name) => !done.includes(name));
+				$('bar').firstChild.style.width = `${steps.length ? done.length / steps.length * 100 : 0}%`;
+				$('steps').replaceChildren(...steps.map((name) => make('li', { textContent: name, className: done.includes(name) ? 'done' : name === now ? 'now' : '' })));
+			}
+			await new Promise((resolve) => setTimeout(resolve, 300));
+		}
 	}
 
 	async function plan(event) {
 		event?.preventDefault();
 		Object.assign(settings, { product: product.value, power: $('power').value, item: supplied.value, have: Number($('have').value) });
 		keep();
-		$('plan').disabled = true;
+		if (job) return;
+		const kind = settings.look, id = `${Date.now()}${Math.random()}`, stop = new AbortController();
 		const asking = {
-			want: () => `/plan?${query({ product: settings.product, rate: $('rate').value, power: settings.power })}`,
+			want: () => `/plan?${query({ product: settings.product, rate: $('rate').value, power: settings.power, job: id })}`,
 			have: () => `/reach?${query({ item: settings.item, have: $('have').value })}`,
 			both: () => `/reach?${query({ item: settings.item, have: $('have').value, product: settings.product, rate: $('rate').value })}`,
-		}[settings.look];
-		note(settings.look === 'want' ? 'Planning and simulating 4 factories. Big ones can take a minute...' : 'Working it out...');
+		}[kind];
+		const shownItem = choices?.items.find((item) => item.id === (kind === 'have' ? settings.item : settings.product));
+		const title = kind === 'analyze' || !shownItem ? [TOOLS[kind].title]
+			: [make('img', { alt: '', src: `/assets/${shownItem.icon}` }), `${shownItem.name} ${Number($(kind === 'have' ? 'have' : 'rate').value).toLocaleString('en-US')}/t`];
+		const mine = job = { look: kind, id, stop, title };
+		$('plan').disabled = true;
+		note('');
+		show();
+		follow(mine);
 		try {
-			const page = settings.look === 'analyze' ? await analyze() : await (await ask(asking())).text();
-			const frame = $('panel').querySelector('iframe');
-			frame.classList.remove('ready');
+			const page = kind === 'analyze' ? await analyze() : await (await ask(asking(), stop.signal)).text();
+			if (job !== mine) return;
+			const frame = frames[kind];
 			frame.onload = () => {
 				dress();
 				frame.classList.add('ready');
+				show();
 			};
 			frame.srcdoc = page;
-			note('');
+			remember(kind);
 		} catch (error) {
-			fail(error);
+			if (job === mine) fail(error);
 		} finally {
-			$('plan').disabled = false;
+			if (job === mine) finish();
 		}
+	}
+
+	function finish() {
+		job = null;
+		$('plan').disabled = false;
+		show();
 	}
 
 	// CODE_INTERACT: Sends the copied parcels to the calculator, with each linked Source's rank from the save.
@@ -484,7 +618,8 @@
 			if (links === null || !copied.length || copied.some((parcel) => parcel.HQ || parcel.parcelType === 'source')) return;
 			const lookup = (id) => [...maps].map((map) => get.call(map, id)).find(Boolean);
 			clipboard = snapshot(copied, links, lookup);
-			$('copied').textContent = `${copied.length} parcel${copied.length === 1 ? '' : 's'} copied: Ctrl+V here to analyze`;
+			$('copied').textContent = `${counted(copied.length)} copied: Ctrl+V here to analyze`;
+			show();
 		}, 0);
 	}
 
@@ -529,6 +664,7 @@
 		keep();
 		if (['mode', 'base', 'sync'].includes(kind)) load(kind === 'sync').catch(fail);
 		else dress();
+		if (['tier', 'use', 'headroom'].includes(kind) && Object.values(frames).some((frame) => frame.classList.contains('ready'))) note('Settings changed. Plan again to use them.');
 	}
 
 	const shown = () => host.classList.contains('shown');
@@ -546,11 +682,22 @@
 		$('gear').setAttribute('aria-expanded', open);
 	};
 	$('reset').onclick = () => {
-		settings = { ...DEFAULTS };
+		settings = { ...DEFAULTS, recent: settings.recent };
 		keep();
 		load().catch(fail);
 	};
 	$('ask').onsubmit = plan;
+	$('ask').addEventListener('click', (event) => {
+		const { times, for: box } = event.target.dataset;
+		if (times) $(box).value = Math.round($(box).value * times * 1000) / 1000;
+	});
+	$('stop').onclick = () => {
+		if (!job) return;
+		fetch(`${SERVER}/stop?job=${job.id}`).catch(() => {});
+		job.stop.abort();
+		finish();
+		note('Stopped.');
+	};
 	$('look').onclick = (event) => {
 		const kind = event.target.closest('[data-look]')?.dataset.look;
 		if (!kind) return;
@@ -559,7 +706,7 @@
 	};
 	// CODE_INTERACT: Opens the full plan when a product is clicked on the Item Uses page.
 	addEventListener('message', (event) => {
-		if (event.source !== $('panel').querySelector('iframe').contentWindow || event.data?.calculator !== 'plan') return;
+		if (job || !Object.values(frames).some((frame) => event.source === frame.contentWindow) || event.data?.calculator !== 'plan') return;
 		look('want');
 		product.value = event.data.product;
 		$('rate').value = Math.round(event.data.rate * 1000) / 1000;

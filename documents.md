@@ -134,7 +134,8 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
 **`mod.js`, in the game:**
 - A Calculator button, and **Alt+C** to open and close (Esc closes).
 - Reads the save being played from the game's IndexedDB (`gameStatesDB`): the active save or the newest autosave, whichever was written last. It takes the mode and the finished research from it. **Sync** reads the save again.
-- Four tools as tabs: Production Planner, Supply Check, Item Uses and Factory Analyzer.
+- Four tools as tabs: Production Planner, Supply Check, Item Uses and Factory Analyzer (`TOOLS`). Each keeps its own result, and starts with what it does and the last 6 things asked from it (`start`).
+- While a plan is worked out, `follow` shows which steps are done, and Stop ends it at the next step.
 - Item pickers you can type in (`picker`), listed in the order of `ITEM_GROUPS` with the game's icons. A locked item shows the research it needs.
 - Settings, kept in the game's localStorage:
   - mode: follow the game, Factory Empire, Infinite or Custom
@@ -151,7 +152,9 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
 | Address | Answer |
 |---|---|
 | `/choices?mode=&research=` | Modes, products (with what research each still needs), power, switches, tiers, how much research was synced |
-| `/plan?mode=&product=&rate=&power=&off=&headroom=&research=` | The tree page with the 4 plans and Most output |
+| `/plan?mode=&product=&rate=&power=&off=&headroom=&research=` | The tree page with the 4 plans and Most output. `job=` names it for the two below |
+| `/progress?job=` | The plan's steps, and the ones that are done |
+| `/stop?job=` | The same, and ends the plan at its next step |
 | Custom adds `base=macro\|infinite&tiers=beacon:2,...` | Every research, with a dial for each tier |
 
 **Custom** is the game's third mode, still "Coming soon" in 9.0.1. Until it has rules of its own, the calculator plans it on Factory Empire or Infinite rules and lets you set each tier.
