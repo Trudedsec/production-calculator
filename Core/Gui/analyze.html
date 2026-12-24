@@ -19,12 +19,36 @@ p { margin: 6px 0; }
 .pic { display: inline-block; background: center / contain no-repeat; }
 .letter { display: inline-grid; place-items: center; border-radius: 4px; background: var(--raised); color: var(--soft); font-size: 11px; font-weight: 600; }
 
-.tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0; background: var(--ground); border-bottom: 1px solid var(--line); }
-.tabs button { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 5px 12px; font-size: 14px; cursor: pointer; }
-.tabs button[aria-selected=true] { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-bottom: 14px; background: var(--ground); border-bottom: 1px solid var(--line); }
+.tabs button { display: inline-flex; align-items: center; gap: 4px; margin-bottom: -1px; padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--soft); font-size: 15px; font-weight: 600; cursor: pointer; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); }
 .tabs .gain { color: var(--good); font-size: 12px; }
-.status { min-height: 22px; font-size: 13px; color: var(--soft); }
+.status { margin: 0 0 0 auto; padding: 0 4px; font-size: 13px; color: var(--soft); }
 .status.bad { color: var(--bad); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.board { margin-bottom: 12px; padding: 12px 16px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.board h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 16px; }
+.board h2 button.small { margin-left: auto; font-family: "Segoe UI", system-ui, sans-serif; font-weight: 400; }
+.makes { display: grid; grid-template-columns: auto auto minmax(100px, 1fr) auto auto; align-items: center; gap: 8px 14px; }
+.makes .row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.makes .gauge { height: 12px; }
+.makes .now { font-size: 18px; font-weight: 600; }
+.holds { display: grid; grid-template-columns: auto minmax(70px, 160px) auto minmax(180px, 1fr) auto; column-gap: 14px; }
+.hold { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 46px; padding: 6px 0; border-top: 1px solid var(--line); }
+.hold:first-child { border-top: 0; }
+.hold > button.who { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.hold > button.who:hover { text-decoration: underline; }
+.hold .fix { display: block; color: var(--soft); font-size: 13.5px; }
+.group { cursor: default; }
+.group strong { font-size: 15px; }
+.group .slotbar { display: flex; width: 100%; max-width: 150px; margin: 6px 0 4px; }
+.link { padding: 2px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
+.link:hover { text-decoration: underline; }
+tr.one td:first-child { padding-left: 28px; }
+.best { color: var(--good); font-weight: 600; }
+@media (max-width: 760px) { .holds { grid-template-columns: minmax(0, 1fr) auto; } .hold > .gauge { display: none; } .hold > .what { grid-column: 1 / -1; } }
 
 table { border-collapse: collapse; width: 100%; }
 th { font-size: 13px; font-weight: 600; color: var(--soft); text-align: left; white-space: nowrap; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); }
@@ -38,7 +62,7 @@ button.card { text-align: left; color: inherit; font: inherit; cursor: pointer; 
 button.card:hover { border-color: var(--accent); }
 .card h3 { margin: 0 0 4px; font-size: 15px; }
 
-.ask { display: grid; gap: 8px; }
+.ask { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .ask label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .parcel td:nth-child(5) { min-width: 150px; }
 .ask input[type=number] { width: 100px; }
@@ -51,11 +75,12 @@ button.small.go { border-color: var(--good); color: var(--good); margin-left: 4p
 .port { display: flex; align-items: center; gap: 6px; white-space: nowrap; margin-bottom: 4px; }
 .port input { width: 52px; }
 .port select { width: 76px; }
-.port .way { width: 16px; color: var(--soft); }
+.port .way { width: 24px; color: var(--soft); }
 .built { display: flex; align-items: center; gap: 6px; white-space: nowrap; margin-bottom: 4px; }
 .built input { width: 60px; }
 .state b { font-size: 16px; }
-.state div { font-size: 13px; color: var(--soft); white-space: nowrap; }
+.state div { font-size: 13px; color: var(--soft); }
+.state .busy { max-width: 190px; }
 .change { font-size: 14px; }
 .change li { margin-bottom: 4px; }
 ul.plain { list-style: none; margin: 0; padding: 0; }
@@ -63,18 +88,22 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .map { height: 74vh; background: #0b0d16; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .map svg { width: 100%; height: 100%; cursor: grab; user-select: none; touch-action: none; }
 .map svg:active { cursor: grabbing; }
-.map .link path { fill: none; stroke: #3d3fa8; stroke-width: 4; }
+.map .link path { fill: none; stroke: #5557c4; }
 .map .link rect { fill: #2a1a9c; }
 .map .link text { fill: #d8dcff; font: 600 15px "Segoe UI", sans-serif; text-anchor: middle; }
-.map .link.full path { stroke: #c2410c; }
+.map .link.full path { stroke: #d9691f; }
 .map .link.full rect { fill: #9a3412; }
-.map .parcel rect, .map .parcel > circle { fill: #b8674a; stroke: #0b0d16; stroke-width: 2; }
+.map .parcel rect, .map .parcel > circle { fill: #9c5238; stroke: #0b0d16; stroke-width: 2; }
 .map .parcel.node > circle, .map .parcel.notch rect { fill: #4b4f5c; }
 .map .parcel.outside rect, .map .parcel.outside > circle { fill: #2a2d38; stroke: #6b7080; stroke-dasharray: 8 6; }
 .map .label { fill: #fff3ec; font: 600 15px "Segoe UI", sans-serif; text-anchor: middle; }
 .map .share { fill: #9be3b8; font: 700 18px "Segoe UI", sans-serif; text-anchor: middle; }
-.map .share.slow { fill: #ffd2c9; }
-.map .handle circle { fill: #f4f4f6; stroke: #1b1d27; stroke-width: 3; }
+.map .share.slow { fill: #ffc36b; }
+.map .parcel.slow > rect:first-of-type { stroke: #f0a53a; stroke-width: 3; }
+.map .parcel rect.track { fill: #00000059; stroke: none; }
+.map .parcel rect.used { fill: #9be3b8; stroke: none; }
+.map .parcel.slow rect.used { fill: #f0a53a; }
+.map .handle circle { fill: #d3d7e2; stroke: #1b1d27; stroke-width: 3; }
 .map .handle.add path { fill: #111; }
 .map .handle.guess circle { stroke-dasharray: 4 3; opacity: .8; }
 .busy { display: flex; align-items: center; gap: 8px; min-width: 110px; }
@@ -89,8 +118,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 <main>
   <h1>Factory Analyzer</h1>
   <p class="sub" id="sub"></p>
-  <nav class="tabs" id="tabs" role="tablist"></nav>
-  <p class="status" id="status" role="status"></p>
+  <nav class="tabs"><span id="tabs" role="tablist" style="display: contents"></span><span class="status" id="status" role="status"></span></nav>
   <section id="page"></section>
 </main>
 <style id="pictures"></style>
@@ -119,6 +147,29 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const title = fn => fn.items.length ? fn.items.map(name).join(" + ") : "Other parcels";
 const gained = (now, after) => after > now * 1.005 + 1e-9;
 const path = parts => esc(JSON.stringify(parts));
+const works = change => !change.why_not;
+let shown = new Set();
+
+// INFO: Splits parcel names into a name and a number, so sixteen in a row read as "Copper Plates 0–15".
+function range(names) {
+  const cutUp = names.map(each => each.match(/^(.*?)[-\s]?(\d+)$/)), head = cutUp[0]?.[1];
+  if (names.length < 3 || cutUp.some(each => !each || each[1] !== head)) return names.length > 3 ? `${names.slice(0, 2).join(", ")} + ${names.length - 2} more` : names.join(", ");
+  const numbers = cutUp.map(each => Number(each[2])).sort((a, b) => a - b), last = numbers.at(-1);
+  return last - numbers[0] === numbers.length - 1 ? `${head} ${numbers[0]}–${last}` : names.length > 4 ? `${head} ${numbers.slice(0, 3).join(", ")} + ${numbers.length - 3} more` : `${head} ${numbers.join(", ")}`;
+}
+
+function gather(list, sign) {
+  const groups = new Map();
+  for (const each of list) {
+    const key = JSON.stringify(sign(each));
+    groups.set(key, [...(groups.get(key) ?? []), each]);
+  }
+  return [...groups.values()];
+}
+const plan = change => [change.item, change.way, Math.sign(change.links), change.lanes, change.why_not];
+const reason = parcel => [parcel.now.why?.slice(0, 2), Math.round((parcel.now.share ?? 1) * 100), parcel.changes.map(plan)];
+const same = parcel => [parcel.kind, parcel.slots, parcel.links, parcel.buildings, reason(parcel), Math.round((parcel.after.share ?? 1) * 100),
+  parcel.ports.map(port => [port.way, port.item, port.links, port.lanes, port.carry, port.need])];
 
 // INFO: Sends the copy and typed inputs back for a rerun whenever an input changes.
 function set(parts, value) {
@@ -155,24 +206,29 @@ function status(text, bad = false) {
 }
 
 // INFO: A parcel's state in the game's own words, with how busy it is and what it waits for.
-function why(state) {
-  if (!state || state.share == null) return '<span class="soft">—</span>';
-  const [kind, item, carry, need] = state.why || [];
-  const text = kind === "input" || kind === "waits" ? `waiting for ${thing(item)}` : kind === "in" ? `waiting for ${thing(item)} links`
+function waits(state) {
+  const [kind, item] = state.why || [];
+  return kind === "input" || kind === "waits" ? `waiting for ${thing(item)}` : kind === "in" ? `waiting for ${thing(item)} links`
     : kind === "out" ? `output full: ${thing(item)} links` : kind === "blocked" ? `output full: ${thing(item)}`
-    : kind === "power" ? "low power" : state.share >= 0.995 ? "running" : "";
-  const made = Object.entries(state.made).map(([item, value]) => `${icon(item)}${rate(value)}`).join(" ");
-  return `<div class="state"${need ? ` title="${rate(carry)} of ${rate(need)}"` : ""}><span class="busy">${gauge(state.share, 1, { cls: state.share < 0.995 ? "warn" : "good" })}<b>${percent(state.share)}</b></span>
-    <div>${made}</div>${text ? `<div class="soft">${text}${need ? ` · ${rate(carry)} / ${rate(need)}` : ""}</div>` : ""}</div>`;
+    : kind === "power" ? "low power" : state.share >= 0.995 ? "running" : "held back by another parcel";
 }
 
-function changeText(parcel, change) {
+function why(state) {
+  if (!state || state.share == null) return '<span class="soft">—</span>';
+  const [, , carry, need] = state.why || [], text = waits(state);
+  const made = Object.entries(state.made).map(([item, value]) => `${icon(item)}${rate(value)}`).join(" ");
+  return `<div class="state"${need ? ` title="${rate(carry)} of ${rate(need)}"` : ""}><span class="busy">${gauge(state.share, 1, { cls: state.share < 0.995 ? "warn" : "good" })}<b>${percent(state.share)}</b></span>
+    <div>${made}</div>${text ? `<div class="soft">${text}</div>` : ""}</div>`;
+}
+
+// INFO: What to change on a group of equal parcels, with one button that does it on all of them.
+function changeText(parcels, place) {
+  const change = parcels[0].changes[place], all = parcels.length > 1 ? " on all" : "";
   if (change.why_not) return `<li class="warn">${thing(change.item)}: can't, ${esc(change.why_not)}.</li>`;
-  const apply = `<button type="button" class="small go" data-apply="${path([parcel.id, change.way, change.item, change.add, change.lanes])}">Use it</button>`;
-  if (change.links) {
-    return `<li>Add a ${thing(change.item)} link ${change.way === "in" ? "from" : "to"} ${esc(change.other)}${apply}</li>`;
-  }
-  return `<li>Use a ${change.lanes}-lane patch cable on its ${thing(change.item)} link${apply}</li>`;
+  const use = `<button type="button" class="small go" data-apply="${path(parcels.map(parcel => [parcel.id, change.way, change.item, parcel.changes[place].add, change.lanes]))}">Use it${all}</button>`;
+  const others = range([...new Set(parcels.map(parcel => parcel.changes[place].other))]);
+  return change.links ? `<li>Add a ${thing(change.item)} link ${change.way === "in" ? "from" : "to"} ${esc(others)}${use}</li>`
+    : `<li>Use a ${change.lanes}-lane patch cable on ${parcels.length > 1 ? "each" : "its"} ${thing(change.item)} link${use}</li>`;
 }
 
 function cutText(change) {
@@ -180,40 +236,60 @@ function cutText(change) {
   return `<li>Take out the ${thing(change.item)} link to ${esc(change.other)}<button type="button" class="small go" data-cut="${path(change.cut)}">Use it</button></li>`;
 }
 
-function changes(parcel) {
-  if (parcel.changes.length) return `<ul class="plain change">${parcel.changes.map(change => changeText(parcel, change)).join("")}</ul>`;
-  const [kind, item] = parcel.now.why || [];
+function changes(parcels) {
+  if (parcels[0].changes.length) return `<ul class="plain change">${parcels[0].changes.map((_, place) => changeText(parcels, place)).join("")}</ul>`;
+  const [kind, item] = parcels[0].now.why || [];
   const fix = kind === "input" ? `More ${thing(item)} supply` : kind === "waits" ? `More ${thing(item)} upstream` : kind === "power" ? "More power"
-    : kind === "blocked" ? `More use for ${thing(item)}` : "";
+    : kind === "blocked" ? `More use for ${thing(item)}`
+    : kind === "in" ? `Link in more ${thing(item)}` : kind === "out" ? `Link out more ${thing(item)}` : "";
   return fix ? `<span class="soft">${fix}</span>` : '<span class="soft">—</span>';
 }
 
 function edited(parts) {
   let place = inputs;
   for (const key of parts) place = place?.[key];
-  return place !== undefined ? " edited" : "";
+  return place != null ? " edited" : "";
 }
 
-function ports(parcel) {
-  return parcel.ports.map(port => {
-    const key = `${port.way}:${port.item}`;
+// INFO: The links and buildings of equal parcels; typing a number sets it on every one of them.
+function ports(parcels) {
+  return parcels[0].ports.map((port, place) => {
+    const key = `${port.way}:${port.item}`, each = kind => parcels.map(parcel => [kind, parcel.id, key]);
     const lanes = DATA.lanes > 1 && port.links
-      ? `<select data-path="${path(["lanes", parcel.id, key])}" class="${edited(["lanes", parcel.id, key])}" title="Patch cable lanes">${
+      ? `<select data-path="${path(each("lanes"))}" class="${edited(each("lanes")[0])}" title="Patch cable lanes">${
         Array.from({ length: DATA.lanes }, (_, lane) => `<option value="${lane + 1}"${lane + 1 === port.lanes ? " selected" : ""}>${lane + 1} lane${lane ? "s" : ""}</option>`).join("")}</select>` : "";
     const enough = port.carry == null || port.carry >= port.need - 1e-9;
-    const carry = port.carry == null ? "no limit" : `carry ${rate(port.carry)}`;
-    const others = port.other.length ? ` ${port.way === "in" ? "from" : "to"} ${port.other.join(", ")}` : "";
-    const most = `. Up to ${port.most} here: the game allows one link to each node.`;
-    return `<div class="port" title="${esc(name(port.item) + others + most)}"><span class="way">${port.way === "in" ? "→" : "←"}</span>${icon(port.item)}
-      <input type="number" min="0" max="${port.most}" step="1" value="${port.links}" data-path="${path(["links", parcel.id, key])}" class="${edited(["links", parcel.id, key])}" aria-label="${esc(name(port.item))} links ${port.way}">
-      ${lanes}<span class="${enough ? "soft" : "bad"}">${carry}${port.need ? ` of ${rate(port.need)}` : ""}</span></div>`;
+    const carry = port.carry == null ? "no limit" : port.need ? `${rate(port.need)} of ${rate(port.carry)}` : `up to ${rate(port.carry)}`;
+    const others = [...new Set(parcels.flatMap(parcel => parcel.ports[place].other))], most = Math.min(...parcels.map(parcel => parcel.ports[place].most));
+    const tip = `${name(port.item)}${others.length ? ` ${port.way === "in" ? "from" : "to"} ${others.join(", ")}` : ""}. Up to ${most} here: the game allows one link to each node.`;
+    return `<div class="port" title="${esc(tip)}"><span class="way">${port.way === "in" ? "in" : "out"}</span>${icon(port.item)}
+      <input type="number" min="0" max="${most}" step="1" value="${port.links}" data-path="${path(each("links"))}" class="${edited(each("links")[0])}" aria-label="${esc(name(port.item))} links ${port.way}">
+      ${lanes}<span class="${enough ? "soft" : "bad"}">${enough ? carry : `needs ${rate(port.need)}, carries ${rate(port.carry)}`}</span></div>`;
   }).join("");
 }
 
-function buildings(parcel) {
-  return parcel.buildings.map((building, place) => `<div class="built">${icon(building.item)}
-    <input type="number" min="0" step="1" value="${building.count}" data-building="${path([parcel.id, place])}" class="${edited(["buildings", parcel.id])}" aria-label="${esc(building.shown)}">
+function buildings(parcels) {
+  return parcels[0].buildings.map((building, place) => `<div class="built">${icon(building.item)}
+    <input type="number" min="0" step="1" value="${building.count}" data-building="${path([parcels.map(parcel => parcel.id), place])}" class="${edited(["buildings", parcels[0].id])}" aria-label="${esc(building.shown)}">
     <span>× ${esc(building.shown)}</span></div>`).join("") || '<span class="soft">empty</span>';
+}
+
+function slots(parcel) {
+  const beacons = parcel.buildings.filter(({ id }) => /beacon/i.test(id)), extenders = parcel.buildings.filter(({ id }) => id === "connectionExtender");
+  const count = list => list.reduce((sum, each) => sum + each.count, 0);
+  const makers = count(parcel.buildings) - count(beacons) - count(extenders);
+  return slotBar([["made", makers], ["beacon", count(beacons)], ["extender", parcel.slots[0] - makers - count(beacons)]], parcel.slots[1]);
+}
+
+function parcelRow(parcels, cls = "") {
+  const [parcel] = parcels, many = parcels.length > 1, names = parcels.map(each => each.name);
+  const better = gained(parcel.now.total, parcel.after.total) || parcel.changes.some(works), key = parcel.id;
+  return `<tr class="parcel ${cls}">
+    <td class="group"><strong title="${esc(names.join(", "))}">${many ? `${parcels.length} × ` : ""}${esc(range(names))}</strong>${slots(parcel)}
+      <span class="soft">${esc(parcel.kind.charAt(0).toUpperCase() + parcel.kind.slice(1))} · ${parcel.slots[0]}/${parcel.slots[1]} slots · ${parcel.links[0]}/${parcel.links[1]} links</span>
+      ${many ? `<br><button type="button" class="link" data-each="${esc(key)}">${shown.has(key) ? "Hide each parcel" : "Show each parcel"}</button>` : ""}</td>
+    <td>${buildings(parcels)}</td><td>${ports(parcels)}</td><td>${why(parcel.now)}</td><td>${changes(parcels)}</td>
+    <td>${better ? why(parcel.after) : '<span class="soft">—</span>'}</td></tr>${many && shown.has(key) ? parcels.map(each => parcelRow([each], "one")).join("") : ""}`;
 }
 
 // CALC_MATH: An input's supply against its demand: 512 ore runs 8 of 16 parcels at full speed, or all 16 at 50%.
@@ -241,59 +317,56 @@ function functionTab(fn) {
       <span class="num">${rate(row.used_full)} <span class="soft">consumption / </span>${rate(row.made_full)} <span class="soft">production</span></span>${verdict}</div>`;
   }).join("");
   return `
-    <h2>${fn.items.map(icon).join("")}${esc(title(fn))} <span class="soft">· ${plural(fn.parcels.length, "parcel")}</span></h2>
+    <section class="board"><h2>${fn.items.map(icon).join("")}${esc(title(fn))} <span class="soft">· ${plural(fn.parcels.length, "parcel")}</span></h2>
     <div class="rates">
       <span>Now</span>${gauge(fn.now, fn.full)}<b class="num">${rate(fn.now)}</b>
       ${gained(fn.now, fn.after) ? `<span>After changes</span>${gauge(fn.after, fn.full, { cls: "good" })}<b class="num good">${rate(fn.after)}</b>` : ""}
       <span class="soft">Maximum</span>${gauge(fn.full, fn.full)}<b class="num soft">${rate(fn.full)}</b>
     </div>
-    ${math ? `<div class="inputs">${math}</div>` : ""}${budgets(DATA.overview.inputs.filter(input => fn.inputs.includes(input.item)))}
+    ${math ? `<div class="inputs">${math}</div>` : ""}${budgets(DATA.overview.inputs.filter(input => fn.inputs.includes(input.item)))}</section>
     <div class="sheet"><table>
-      <thead><tr><th>Parcel</th><th>Buildings</th><th>Links</th><th>Now</th><th>Change</th><th>After</th></tr></thead>
-      <tbody>${fn.parcels.map(parcel => `<tr class="parcel">
-        <td><strong>${esc(parcel.name)}</strong><br><span class="soft">${esc(parcel.kind)} · slots ${parcel.slots[0]}/${parcel.slots[1]} · links ${parcel.links[0]}/${parcel.links[1]}</span></td>
-        <td>${buildings(parcel)}</td>
-        <td>${ports(parcel)}</td>
-        <td>${why(parcel.now)}</td>
-        <td>${changes(parcel)}</td>
-        <td>${gained(parcel.now.total, parcel.after.total) || parcel.changes.some(change => !change.why_not) ? why(parcel.after) : '<span class="soft">—</span>'}</td>
-      </tr>`).join("")}</tbody>
+      <thead><tr><th>Parcels</th><th>Buildings</th><th>Links</th><th>Now, each</th><th>Change</th><th>After, each</th></tr></thead>
+      <tbody>${gather(fn.parcels, same).map(parcels => parcelRow(parcels)).join("")}</tbody>
     </table></div>`;
+}
+
+// INFO: What holds the copy back, the biggest loss first, with the change that helps.
+function holding() {
+  const groups = DATA.functions.flatMap(fn => gather(fn.parcels.filter(parcel => parcel.now.share != null && (parcel.now.share < 0.995 || parcel.changes.some(works))), reason)
+    .map(parcels => ({ fn, parcels, lost: parcels.reduce((sum, parcel) => sum + parcel.full - parcel.now.total, 0) })));
+  if (!groups.length) return '<p class="good">Nothing: every parcel runs at full speed.</p>';
+  return `<div class="holds">${groups.sort((a, b) => b.lost - a.lost).map(({ fn, parcels }) => {
+    const [parcel] = parcels, { share } = parcel.now, [kind, item, carry, need] = parcel.now.why || [], supply = DATA.overview.inputs.find(input => input.item === item);
+    const numbers = !need ? "" : kind === "input" ? ` · ${rate(need)} demand, ${rate(carry)} supply${supply?.full != null && supply.users > 1 ? `, enough for ${supply.full} of ${supply.users} parcels` : ""}` : ` · needs ${rate(need)}, carries ${rate(carry)}`;
+    const text = waits(parcel.now), fix = changes(parcels);
+    return `<div class="hold"><button type="button" class="who" data-tab="f:${esc(fn.key)}">${fn.items.map(icon).join("")}${parcels.length} × ${esc(title(fn))}</button>
+      ${gauge(share, 1, { cls: share < 0.995 ? "warn" : "good" })}<b class="num">${percent(share)}</b>
+      <span class="what">${text.charAt(0).toUpperCase() + text.slice(1)}<span class="soft">${numbers}</span></span><span class="fix">${fix}</span></div>`;
+  }).join("")}</div>`;
 }
 
 function overview() {
   const o = DATA.overview, r = DATA.rebuild;
-  const lead = o.out.map(([item, now, after]) => `<p class="big">${thing(item)} ${rate(now)}${gained(now, after)
-    ? ` <span class="good">→ ${rate(after)} <small>${plural(o.changes, "change")}</small></span>` : ""}</p>`).join("")
-    || '<p class="soft">No output: no link leaves the copy.</p>';
+  const full = item => DATA.functions.filter(fn => fn.items.length === 1 && fn.items[0] === item).reduce((sum, fn) => sum + fn.full, 0);
+  const lead = o.out.map(([item, now, after]) => {
+    const top = Math.max(full(item), now, after), more = gained(now, after);
+    const row = (head, value, cls, tail) => `<div class="row">${head}${gauge(value, top, { cls, title: `${rate(top)} at full speed` })}<b class="num now ${cls}">${rate(value)}</b><span class="soft">${tail}</span></div>`;
+    return row(`<b>${thing(item)}</b><span class="soft">Now</span>`, now, "", `${percent(now / top)} of full speed`)
+      + (more ? row("<span></span><span class=\"soft\">After changes</span>", after, "good", `+${percent(after / now - 1)} with ${plural(o.changes, "change")}`) : "");
+  }).join("");
   const ours = r?.ours ? `<p>Rebuilt: ${plural(r.ours.parcels, "parcel")} instead of ${r.after.parcels} for ${thing(r.product)} ${rate(r.ours.output)} <button type="button" class="small" data-tab="rebuild">Compare</button></p>` : "";
-  const rows = (list, word) => list.map(([item, now, after]) => `<tr><td>${thing(item)}</td><td class="num">${rate(now)}</td><td class="num ${gained(now, after) ? "good" : ""}">${rate(after)}</td></tr>`).join("")
-    || `<tr><td colspan="3" class="soft">${word}</td></tr>`;
   const ends = o.ends.map(end => `<label>${esc(end.name)} <span class="soft">(${esc(end.kind)})</span> 
-    <input type="number" min="0" step="any" placeholder="${end.saved ?? "unlimited"}" value="${inputs.supply?.[end.id] ?? ""}" data-path="${path(["supply", end.id])}" class="${edited(["supply", end.id])}">
+    <input type="number" min="0" step="any" placeholder="${end.saved ?? "unlimited"}" value="${inputs.supply?.[end.id] ?? ""}" data-path="${path([["supply", end.id]])}" class="${edited(["supply", end.id])}">
     /t ${end.items.map(thing).join(", ")} <span class="soft">· used ${rate(end.now)}${gained(end.now, end.after) ? ` → ${rate(end.after)}` : ""}</span></label>`).join("");
   return `
-    <h2>Output</h2>${lead}${ours}
-    <div class="sheet"><table>
-      <thead><tr><th>Output</th><th class="num">Now</th><th class="num">After changes</th></tr></thead><tbody>${rows(o.out, "None")}</tbody>
-      <thead><tr><th>Input</th><th class="num">Now</th><th class="num">After changes</th></tr></thead><tbody>${rows(o.in, "None")}</tbody>
-    </table></div>
-
-    ${o.inputs.length ? `<h2>Supply</h2>${budgets(o.inputs)}` : ""}
-
-    <h2>Adjust supply and power</h2>
-    <div class="card ask">${ends}
-      <label>${icon("power")}Power <input type="number" min="0" step="any" placeholder="unlimited" value="${inputs.power ?? ""}" data-path="${path(["power"])}" class="${edited(["power"])}">
+    <section class="board"><h2>Output</h2>${lead ? `<div class="makes">${lead}</div>` : '<p class="soft">No output: no link leaves the copy.</p>'}${ours}</section>
+    <section class="board"><h2>What's holding it back ${o.changes ? `<button type="button" class="small go" data-apply-all="1">Use all ${plural(o.changes, "change")}</button>` : ""}</h2>${holding()}
+      ${o.skipped.length ? `<p class="note bad">Not simulated: ${o.skipped.map(([parcel, building]) => `${esc(building)} in ${esc(parcel)}`).join(", ")}</p>` : ""}</section>
+    <section class="board"><h2>Supply and power <button type="button" class="small" data-reset="1">Reset what I typed</button></h2>${budgets(o.inputs)}
+    <div class="ask">${ends}
+      <label>${icon("power")}Power <input type="number" min="0" step="any" placeholder="unlimited" value="${inputs.power ?? ""}" data-path="${path([["power"]])}" class="${edited(["power"])}">
         <span class="soft">· demand ${num(o.power[0])}${gained(o.power[0], o.power[1]) ? ` → ${num(o.power[1])}` : ""}${o.power[2] < 0.995 ? ` · fulfillment ${percent(o.power[2])}` : ""}</span></label>
-      <p><button type="button" class="small" data-apply-all="1">Apply all changes</button> <button type="button" class="small" data-reset="1">Reset</button></p>
-    </div>
-
-    <h2>Production</h2>
-    <div class="cards">${DATA.functions.map(fn => `<button type="button" class="card" data-tab="f:${esc(fn.key)}">
-      <h3>${fn.items.map(icon).join("")}${esc(title(fn))}</h3>
-      <div class="soft">${plural(fn.parcels.length, "parcel")} · ${fn.parcels.filter(parcel => parcel.changes.some(change => !change.why_not)).length} to change</div>
-      <div>${rate(fn.now)}${gained(fn.now, fn.after) ? ` <span class="good">→ ${rate(fn.after)}</span>` : ""}</div></button>`).join("")}</div>
-    ${o.skipped.length ? `<p class="note bad">Not simulated: ${o.skipped.map(([parcel, building]) => `${esc(building)} in ${esc(parcel)}`).join(", ")}</p>` : ""}`;
+    </div></section>`;
 }
 
 function nodes() {
@@ -301,7 +374,7 @@ function nodes() {
   return `<h2>Nodes</h2><div class="sheet"><table>
     <thead><tr><th>Node</th><th>From</th><th>To</th><th class="num">Links</th><th class="num">After</th><th class="num">Flow</th><th class="num">After</th><th>Change</th></tr></thead>
     <tbody>${DATA.nodes.map(node => `<tr><td>${icon(node.item)}<strong>${esc(node.name)}</strong></td>
-      <td class="soft">${node.from.map(esc).join(", ")}</td><td class="soft">${node.to.map(esc).join(", ")}</td>
+      <td class="soft" title="${esc(node.from.join(", "))}">${esc(range(node.from))}</td><td class="soft" title="${esc(node.to.join(", "))}">${esc(range(node.to))}</td>
       <td class="num">${node.links[0]}/${node.links[1]}</td><td class="num ${node.after_links > node.links[1] ? "bad" : ""}">${node.after_links}/${node.links[1]}</td>
       <td class="num">${rate(node.now)}</td><td class="num ${gained(node.now, node.after) ? "good" : ""}">${rate(node.after)}</td>
       <td>${node.changes.length ? `<ul class="plain change">${node.changes.map(cutText).join("")}</ul>` : '<span class="soft">—</span>'}</td></tr>`).join("")}</tbody></table></div>`;
@@ -314,12 +387,15 @@ function rebuild() {
   const rows = [["Output", "output", rate], ["Parcels", "parcels", num], ["Nodes", "nodes", num], ["Links", "links", num],
     ["Buildings", "makers", num], ["Input", "in", rate], ["Power", "power", num]];
   return `<h2>Rebuild <span class="soft">· ${thing(r.product)} ${rate(r.rate)} with the fewest parcels</span></h2>
-    <div class="sheet"><table><thead><tr><th></th><th class="num">Now</th><th class="num">After changes</th><th class="num">Rebuild</th></tr></thead>
-    <tbody>${rows.map(([label, key, show]) => `<tr><td>${label}</td><td class="num">${show(r.now[key])}</td><td class="num">${show(r.after[key])}</td><td class="num">${show(r.ours[key])}</td></tr>`).join("")}</tbody></table></div>
+    <div class="sheet"><table><thead><tr><th></th><th>Now</th><th>After changes</th><th>Rebuild</th></tr></thead>
+    <tbody>${rows.map(([label, key, show]) => `<tr><td>${label}</td>${[r.now, r.after, r.ours].map(one => {
+      const all = [r.now[key], r.after[key], r.ours[key]], best = key === "output" ? one[key] >= Math.max(...all) : one[key] <= Math.min(...all);
+      return `<td><span class="busy">${gauge(one[key], Math.max(...all), { cls: best ? "good" : "" })}<span class="num ${best ? "best" : ""}">${show(one[key])}</span></span></td>`;
+    }).join("")}</tr>`).join("")}</tbody></table></div>
     <h2>Rebuild setup</h2>
     <div class="sheet"><table><thead><tr><th>Item</th><th class="num">Parcels</th><th>Each parcel</th><th>Utilization</th></tr></thead>
     <tbody>${r.steps.map(step => `<tr><td>${thing(step.item)}</td><td class="num">${step.parcels}</td>
-      <td>${esc(step.parcel)}: ${step.buildings} buildings${step.beacons ? `, ${step.beacons} ${esc((step.beacon || "").toLowerCase())} beacons` : ""}</td>
+      <td>${esc(step.parcel.charAt(0).toUpperCase() + step.parcel.slice(1))} Parcel: ${step.buildings} buildings${step.beacons ? `, ${step.beacons} ${esc(step.beacon || "")} Beacons` : ""}</td>
       <td><span class="busy">${gauge(step.uptime, 1)}${percent(step.uptime)}</span></td></tr>`).join("")}</tbody></table></div>
     ${r.made_here.length ? `<p class="note">The rebuild also makes ${r.made_here.map(item => esc(name(item))).join(", ")}, which your copy takes from outside.</p>` : ""}
     <p><button type="button" class="small" data-plan="1">Open in Production Planner</button></p>`;
@@ -338,11 +414,12 @@ function map() {
     const bend = Math.max(40, Math.abs(x2 - x1) / 2);
     return `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`;
   };
+  const busiest = Math.max(...m.links.map(line => line.flow), 1e-9);
   const lines = m.links.map(line => {
     const full = line.limit && line.flow >= line.limit * 0.995;
     const [x1, y1] = line.from, [x2, y2] = line.to, text = rate(line.flow), w = 14 + text.length * 8.5;
     const tip = `${name(line.item)}: ${rate(line.flow)}${line.limit ? ` of ${rate(line.limit)}` : ", no limit"}${line.lanes > 1 ? ` (${line.lanes} lanes)` : ""}`;
-    return `<g class="link${full ? " full" : ""}"><title>${esc(tip)}</title><path d="${curve(line)}"/>
+    return `<g class="link${full ? " full" : ""}"><title>${esc(tip)}</title><path style="stroke-width:${3 + 5 * Math.sqrt(line.flow / busiest)}" d="${curve(line)}"/>
       <rect x="${(x1 + x2) / 2 - w / 2}" y="${(y1 + y2) / 2 - 12}" width="${w}" height="24" rx="3"/><text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 + 5}">${esc(text)}</text></g>`;
   }).join("");
   const handle = h => `<g class="handle${h.item ? "" : " add"}${h.guess ? " guess" : ""}"><circle cx="${h.x}" cy="${h.y}" r="17"/>${h.item ? art(h.item, h.x, h.y, 20) : `<path d="M${h.x - 4},${h.y - 6} L${h.x + 6},${h.y} L${h.x - 4},${h.y + 6} Z"/>`}</g>`;
@@ -350,10 +427,11 @@ function map() {
     const tip = `<title>${esc(box.name)} (${esc(box.kind)})${box.outside ? ", outside the copy" : ""}${box.share != null ? `: runs at ${percent(box.share)}` : ""}</title>`;
     if (box.shape === "node") return `<g class="parcel node${box.outside ? " outside" : ""}">${tip}<circle cx="${box.x}" cy="${box.y}" r="${box.r}"/>${art(box.item, box.x, box.y, 30)}${box.handles.map(handle).join("")}</g>`;
     const share = box.share != null ? `<text class="share${box.share < 0.995 ? " slow" : ""}" x="${box.x + box.w / 2}" y="${box.y + box.h / 2 + 40}">${percent(box.share)}</text>` : "";
-    return `<g class="parcel ${box.shape}${box.outside ? " outside" : ""}">${tip}<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${box.shape === "notch" ? 48 : 10}"/>
-      <text class="label" x="${box.x + box.w / 2}" y="${box.y + 24}">${esc(box.name)}</text>${art(box.item, box.x + box.w / 2, box.y + box.h / 2, 40)}${share}${box.handles.map(handle).join("")}</g>`;
+    const bar = box.share != null ? `<rect class="track" x="${box.x + 14}" y="${box.y + box.h - 14}" width="${box.w - 28}" height="6" rx="3"/><rect class="used" x="${box.x + 14}" y="${box.y + box.h - 14}" width="${(box.w - 28) * Math.min(1, box.share)}" height="6" rx="3"/>` : "";
+    return `<g class="parcel ${box.shape}${box.outside ? " outside" : ""}${box.share != null && box.share < 0.995 ? " slow" : ""}">${tip}<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${box.shape === "notch" ? 48 : 10}"/>
+      <text class="label" x="${box.x + box.w / 2}" y="${box.y + 24}">${esc(box.name)}</text>${art(box.item, box.x + box.w / 2, box.y + box.h / 2, 40)}${share}${bar}${box.handles.map(handle).join("")}</g>`;
   }).join("");
-  return `<h2>Map <span class="soft">· as the game draws it, with what each link carries now. Scroll to zoom, drag to move.</span> <button type="button" class="small" id="fit">Fit</button></h2>
+  return `<h2>Map <span class="soft">· orange parcels are below full speed, orange links are full. Scroll to zoom, drag to move</span> <button type="button" class="small" id="fit">Fit</button></h2>
     <div class="map"><svg id="map" viewBox="${left} ${top} ${width} ${height}" data-fit="${left} ${top} ${width} ${height}"><defs>${symbols}</defs>${lines}${boxes}</svg></div>`;
 }
 
@@ -395,7 +473,7 @@ function tabs() {
 function render() {
   const focused = document.activeElement?.dataset?.path || document.activeElement?.dataset?.building;
   const parcels = DATA.functions.reduce((sum, fn) => sum + fn.parcels.length, 0);
-  document.getElementById("sub").textContent = `${DATA.save || "Save"} · ${DATA.mode} · ${plural(parcels, "parcel")} and ${plural(DATA.nodes.length, "node")} · ${plural(DATA.functions.length, "product")}`;
+  document.getElementById("sub").textContent = `${DATA.save || "Save"} · ${{ macro: "Factory Empire", infinite: "Infinite" }[DATA.mode] ?? DATA.mode} · ${plural(parcels, "parcel")} and ${plural(DATA.nodes.length, "node")} · ${plural(DATA.functions.length, "product")}`;
   document.getElementById("tabs").innerHTML = tabs();
   const fn = DATA.functions.find(each => `f:${each.key}` === tab);
   document.getElementById("page").innerHTML = tab === "overview" ? overview() : fn ? functionTab(fn)
@@ -423,11 +501,16 @@ document.addEventListener("click", event => {
   const target = event.target.closest("button");
   if (!target) return;
   if (target.dataset.tab) { tab = target.dataset.tab; render(); scrollTo({ top: 0 }); }
-  if (target.dataset.apply) apply(...JSON.parse(target.dataset.apply));
+  if (target.dataset.each) {
+    shown.has(target.dataset.each) ? shown.delete(target.dataset.each) : shown.add(target.dataset.each);
+    render();
+    [...document.querySelectorAll("[data-each]")].find(button => button.dataset.each === target.dataset.each)?.focus();
+  }
+  if (target.dataset.apply) JSON.parse(target.dataset.apply).forEach(change => apply(...change));
   if (target.dataset.cut) set(["cut"], [...(inputs.cut || []), JSON.parse(target.dataset.cut)]);
   if (target.dataset.applyAll) {
     for (const parcel of DATA.functions.flatMap(fn => fn.parcels)) {
-      for (const change of parcel.changes.filter(change => !change.why_not)) apply(parcel.id, change.way, change.item, change.add, change.lanes);
+      for (const change of parcel.changes.filter(works)) apply(parcel.id, change.way, change.item, change.add, change.lanes);
     }
     const cuts = DATA.nodes.flatMap(node => node.changes.filter(change => change.cut).map(change => change.cut));
     if (cuts.length) set(["cut"], [...(inputs.cut || []), ...cuts]);
@@ -440,11 +523,11 @@ document.addEventListener("input", event => {
   const field = event.target;
   if (field.dataset.path) {
     const parts = JSON.parse(field.dataset.path), value = field.value === "" ? "" : Number(field.value);
-    if (value === "" || Number.isFinite(value)) set(parts, value);
+    if (value === "" || Number.isFinite(value)) parts.forEach(each => set(each, value));
   } else if (field.dataset.building) {
-    const [id, place] = JSON.parse(field.dataset.building), parcel = parcelById(id), count = Number(field.value);
-    if (parcel && field.value !== "" && Number.isInteger(count) && count >= 0) {
-      set(["buildings", id], parcel.buildings.map((building, spot) => [building.id, spot === place ? count : building.count]));
+    const [ids, place] = JSON.parse(field.dataset.building), count = Number(field.value);
+    if (field.value !== "" && Number.isInteger(count) && count >= 0) {
+      ids.map(parcelById).filter(Boolean).forEach(parcel => set(["buildings", parcel.id], parcel.buildings.map((building, spot) => [building.id, spot === place ? count : building.count])));
     }
   }
 });
