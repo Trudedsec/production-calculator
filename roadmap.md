@@ -104,3 +104,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-23 | Map drawn like the game, with ports, nodes and link counts | f633601 |
 | 2026-12-23 | Panel: start screens, recent plans, progress and Stop | a6938d4 |
 | 2026-12-23 | Analyzer: what holds the copy back first, and one row for equal parcels | 240b50b |
+| 2026-12-23 | Panel: errors use the game's names and leave when you switch tools | 4b5a5d7 |
