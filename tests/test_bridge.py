@@ -130,8 +130,10 @@ def test_reach_with_a_product_says_yes_or_no():
 
 
 def test_reach_says_when_a_product_is_not_made_from_the_item():
-    with pytest.raises(InvalidInput, match="'silicon' isn't made from 'iron_ore'"):
+    with pytest.raises(InvalidInput, match="^Silicon isn't made from Iron Ore"):
         Bridge.Reach({"mode": "macro", "item": "iron_ore", "have": "256", "product": "silicon", "rate": "1"})
+    with pytest.raises(InvalidInput, match="Iron Plates is both the supply and the product"):
+        Bridge.Reach({"mode": "macro", "item": "iron_plates", "have": "512", "product": "iron_plates", "rate": "200"})
 
 
 @pytest.mark.skipif(not any((folder / "index.html").is_file() for folder in GAME_FOLDERS), reason="the game isn't installed")

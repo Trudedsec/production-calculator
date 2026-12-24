@@ -10,7 +10,7 @@ from typing import Dict, List
 
 import pandas as pd
 
-from Core.Data import EXTRACTED_RESOURCES, Production_Chain, ingredients_of
+from Core.Data import EXTRACTED_RESOURCES, Production_Chain, ingredients_of, shown_name
 from Core.errors import TEMP, CycleError, InvalidInput, require_number
 from Core.Logic.Works import whole_makers
 
@@ -119,8 +119,10 @@ class BreakdownEngine:
         have = require_number("Rate you have", have, above=0)
         totals = self.total_requirements(product, want)
         self.production_chain.get_recipe(item)
-        if product == item or totals.get(item, 0) <= 0:
-            raise InvalidInput(f"'{product}' isn't made from '{item}'.")
+        if product == item:
+            raise InvalidInput(f"{shown_name(item)} is both the supply and the product. Pick another product.")
+        if totals.get(item, 0) <= 0:
+            raise InvalidInput(f"{shown_name(product)} isn't made from {shown_name(item)}.")
         between = {
             name: qty for name, qty in totals.items()
             if name not in (item, product) and self.per_unit_totals(name).get(item, 0) > 0

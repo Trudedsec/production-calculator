@@ -440,6 +440,7 @@
 
 	// INFO: Switches the form between the planner, the supply check, item uses and the analyzer.
 	function look(kind) {
+		if (kind !== settings.look && $('note').className === 'bad') note('');
 		settings.look = kind;
 		for (const tab of $('look').children) tab.setAttribute('aria-selected', tab.dataset.look === kind);
 		$('ask').dataset.look = kind;
