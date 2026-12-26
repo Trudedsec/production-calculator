@@ -106,4 +106,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-23 | Analyzer: what holds the copy back first, and one row for equal parcels | 240b50b |
 | 2026-12-23 | Panel: errors use the game's names and leave when you switch tools | 4b5a5d7 |
 | 2026-12-26 | Panel: closing it gives the map back its mouse and keyboard | 48855b1 |
-| 2026-12-26 | Updates itself while the game runs | PENDING |
+| 2026-12-26 | Updates itself while the game runs | ca0f57c |
