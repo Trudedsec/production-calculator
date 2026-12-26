@@ -95,7 +95,7 @@
 	#note.bad { color: #ff8a7a; }
 	.body { position: relative; flex: 1; display: flex; min-height: 0; }
 	iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; visibility: hidden; transition: opacity .25s; }
-	iframe.ready.on { opacity: 1; visibility: visible; }
+	iframe.ready.on { opacity: 1; visibility: inherit; }
 	#start, #busy { position: absolute; inset: 0; overflow: auto; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: var(--ground); }
 	#start[hidden], #busy[hidden] { display: none; }
 	#start h3, #busy h3 { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; font-size: 22px; font-weight: 600; }
@@ -673,6 +673,10 @@
 		host.classList.toggle('shown', open);
 		if (open && !choices) load().catch(fail);
 		if (open && choices) $('plan').focus();
+		if (!open) {
+			root.activeElement?.blur();
+			window.focus();
+		}
 	}
 
 	$('open').onclick = () => toggle(true);
