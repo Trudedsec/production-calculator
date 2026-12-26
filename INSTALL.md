@@ -7,7 +7,7 @@ The calculator opens as a panel inside the game. Pick a product and how many you
 
 ## 1. Put the calculator somewhere it can stay
 
-1. Download **Production-Calculator-v1.5.zip** from the release page and open it.
+1. Download **Production-Calculator-v1.6.zip** from the release page and open it.
 2. Make a folder you won't delete, for example **Documents\Production Calculator**.
 3. Move **Production Calculator.exe** into it. Steam will start it from there every time.
 4. Double-click it once. Windows may say "Windows protected your PC", because the calculator isn't from a known publisher. Click **More info**, then **Run anyway**.
@@ -51,7 +51,11 @@ The panel reads your save, so it already knows your mode and your research. Prod
 
 ## Updating
 
-Download the new version and put its **Production Calculator.exe** in place of the old one, in the same folder. The Launch Options stay as they are.
+From version 1.6 on, the calculator updates itself while the game runs. It looks for a new version when the game starts and once an hour. If you haven't used the panel yet, it installs by itself in a few seconds. If you have, an **Update** button waits at the top of the panel, so you don't lose what you have open. Your settings and recent plans stay, and the game doesn't restart.
+
+If a new version doesn't start, the old one goes on. To choose for yourself when to update, turn off **Install new versions by itself** in the panel's **Settings**.
+
+**From 1.5 or older**, update by hand one last time: quit the game, download the new version and put its **Production Calculator.exe** in place of the old one, in the same folder. The Launch Options stay as they are.
 
 
 ## Removing it
