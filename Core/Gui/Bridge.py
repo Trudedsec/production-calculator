@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -14,6 +17,7 @@ from Core.errors import TEMP, CalcError, InvalidInput, log, require_number, requ
 from Core.Gui.AnalyzeView import AnalyzeView
 from Core.Gui.ReachView import ReachView
 from Core.Gui.TreeView import TreeView
+from Core.Gui.Updater import VERSION, Updater
 from Core.Logic.Analyzer import FactoryPlan
 from Core.Logic.Factory import MOST_OUTPUT, Factory
 from Core.Logic.Optimizer import GOALS
@@ -60,6 +64,8 @@ class Bridge(BaseHTTPRequestHandler):
     factories: dict[tuple, Factory] = {}
     jobs: dict[str, list[str]] = {}
     stopped: set[str] = set()
+    updater = Updater()
+    updating = False
 
     def do_OPTIONS(self):
         self._reply(204, b"", "text/plain")
@@ -74,6 +80,10 @@ class Bridge(BaseHTTPRequestHandler):
                 self._reply(200, self.Plan(ask).encode(), "text/html; charset=utf-8")
             elif url.path in ("/progress", "/stop"):
                 self._reply(200, json.dumps(self.Progress(ask.get("job", ""), url.path == "/stop")).encode(), "application/json")
+            elif url.path == "/version":
+                self._reply(200, json.dumps({"version": VERSION}).encode(), "application/json")
+            elif url.path == "/update":
+                self._reply(200, json.dumps(self.updater.News()).encode(), "application/json")
             elif url.path == "/reach":
                 self._reply(200, self.Reach(ask).encode(), "text/html; charset=utf-8")
             else:
@@ -84,6 +94,9 @@ class Bridge(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             url = urlparse(self.path)
+            if url.path in ("/update/download", "/update/install"):
+                self.Update(url.path == "/update/install")
+                return
             if url.path not in ("/analyze", "/analyze/data"):
                 self._reply(404, b'{"error": "Nothing here."}', "application/json")
                 return
@@ -98,6 +111,16 @@ class Bridge(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps(self.Rerun(body, ask)).encode(), "application/json")
         except CalcError as error:
             self._reply(400, json.dumps({"error": str(error)}).encode(), "application/json")
+
+    # CODE_INTERACT: Downloads the new version, or stops this server so the new version can take over; web pages may not ask for it.
+    def Update(self, install: bool) -> None:
+        if self.headers.get("Origin", "").startswith("http"):
+            raise InvalidInput("Only the game can update the calculator.")
+        self.updater.Download()
+        self._reply(200, b"{}", "application/json")
+        if install:
+            Bridge.updating = True
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
 
     # CODE_INTERACT: Analyzes a pasted copy in its own mode with the panel's research, and saves it as the last plan.
     @classmethod
@@ -243,12 +266,26 @@ class Bridge(BaseHTTPRequestHandler):
         log.info("game asked %s", self.path)
 
 
+# INFO: Answers the game until it closes; after an update it waits for the new version, or goes on itself if that didn't start.
 def serve(port: int = PORT) -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", port), Bridge)
     log.info("The calculator is listening for the game on port %s. Ctrl+C stops it.", port)
     try:
-        server.serve_forever()
+        while True:
+            Bridge.updating = False
+            with ThreadingHTTPServer(("127.0.0.1", port), Bridge) as server:
+                server.serve_forever()
+            if not Bridge.updating:
+                return
+            newer = Bridge.updater.HandOver(port)
+            if newer:
+                newer.wait()
+                return
+            install()
     except KeyboardInterrupt:
         pass
-    finally:
-        server.server_close()
+
+
+# CODE_INTERACT: The version that started this one holds its input open, so this one stops when that one or the game does.
+def follow_parent() -> None:
+    sys.stdin.buffer.read()
+    os._exit(0)

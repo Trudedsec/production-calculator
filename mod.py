@@ -4,7 +4,8 @@ import sys
 import threading
 
 from Core.errors import run
-from Core.Gui.Bridge import PORT, install, remove, serve
+from Core.Gui.Bridge import PORT, Bridge, follow_parent, install, remove, serve
+from Core.Gui.Updater import TAKE_OVER, VERSION
 
 
 # INFO: Installs the calculator into the game and runs its server; "remove" uninstalls it.
@@ -12,7 +13,13 @@ def main():
     if sys.argv[1:] == ["remove"]:
         print(f"The game is back to how it was: {remove()}")
         return
+    Bridge.updater.Clean()
     print(f"The calculator is in the game: {install()}")
+    if sys.argv[1:] == [TAKE_OVER]:
+        print(f"Updated to version {VERSION}.")
+        threading.Thread(target=follow_parent, daemon=True).start()
+        serve()
+        return
     if sys.argv[1:]:
         play(sys.argv[1:])
         return

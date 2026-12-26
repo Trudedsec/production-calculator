@@ -4,7 +4,7 @@
 	const STORE = 'production-calculator';
 	const DEFAULTS = {
 		sync: true, mode: 'game', base: 'macro', tiers: {}, rate: 200, power: 'coal', headroom: 5,
-		off: [], hotkey: 'C', corner: 'right', button: true, theme: 'game', product: 'drone',
+		off: [], hotkey: 'C', corner: 'right', button: true, theme: 'game', update: true, product: 'drone',
 		look: 'want', item: 'quartz', have: 256, recent: { want: [], have: [], both: [] },
 	};
 	// CODE_INTERACT: Mode colours, copied from the game's mode picker.
@@ -31,6 +31,10 @@
 	let save = null;
 	let choices = null;
 	let job = null;
+	let news = null;
+	let updating = false;
+	const before = window.productionCalculator;
+	const life = new AbortController();
 	const keep = () => localStorage.setItem(STORE, JSON.stringify(settings));
 
 	const host = document.createElement('div');
@@ -49,6 +53,7 @@
 	.primary { background: var(--accent); border-color: var(--accent); color: #171717; font-weight: 600; }
 	#open { position: fixed; bottom: 12px; right: 12px; z-index: 2147483000; background: var(--ground); border-color: var(--accent);
 		transition: opacity .2s, transform .2s; }
+	#update[hidden] { display: none; }
 	#open.left { right: auto; left: 12px; }
 	#open[hidden] { display: none; }
 	:host(.shown) #open { opacity: 0; transform: translateY(8px); pointer-events: none; }
@@ -140,6 +145,7 @@
 		<h2>Production Calculator</h2>
 		<span id="where"></span>
 		<span class="end">
+			<button id="update" class="primary" type="button" hidden></button>
 			<button id="sync" type="button" title="Read the save again">Sync</button>
 			<button id="gear" type="button" aria-expanded="false">Settings</button>
 			<button id="close" type="button">Close</button>
@@ -186,6 +192,10 @@
 				<label>Open with Alt + <input name="hotkey" maxlength="1" size="2"></label>
 				<label class="box"><input type="checkbox" name="button">Show the Calculator button</label>
 				<label>Button corner <select name="corner"><option value="right">Bottom right</option><option value="left">Bottom left</option></select></label>
+			</fieldset>
+			<fieldset><legend>Updates</legend>
+				<label class="box"><input type="checkbox" name="update">Install new versions by itself</label>
+				<span id="version"></span>
 			</fieldset>
 			<button type="button" id="reset">Back to defaults</button>
 		</form>
@@ -408,7 +418,7 @@
 
 		field('mode').replaceChildren(new Option(`Follow the game (${choices.modes.find((one) => one.id === gameMode())?.name ?? gameMode()})`, 'game'),
 			...choices.modes.map((one) => new Option(one.name, one.id)));
-		for (const name of ['sync', 'button']) field(name).checked = settings[name];
+		for (const name of ['sync', 'button', 'update']) field(name).checked = settings[name];
 		field('sync').disabled = mode() === 'custom';
 		for (const name of ['mode', 'theme', 'base', 'rate', 'headroom', 'hotkey', 'corner']) field(name).value = settings[name];
 		$('custom').hidden = mode() !== 'custom';
@@ -435,7 +445,8 @@
 		dress();
 		choices = await (await ask(`/choices?${query()}`)).json();
 		fill();
-		note(settings.sync && !save && mode() !== 'custom' ? 'No save found yet, so every research counts.' : '');
+		note(before && !welcomed ? `Updated to version ${news?.version ?? ''}.` : settings.sync && !save && mode() !== 'custom' ? 'No save found yet, so every research counts.' : '');
+		welcomed = true;
 	}
 
 	// INFO: Switches the form between the planner, the supply check, item uses and the analyzer.
@@ -584,6 +595,7 @@
 
 	// CODE_INTERACT: On Ctrl+C, briefly watches which parcels and links the game copies and keeps the same copy for the calculator.
 	let clipboard = null;
+	let welcomed = false;
 	const isParcel = (found) => found !== null && typeof found === 'object' && typeof found.id === 'string' && typeof found.parcelType === 'string' && 'maxBuildings' in found;
 	const isLink = (found) => found !== null && typeof found === 'object' && 'source' in found && 'target' in found && 'sourceHandle' in found;
 	function watchCopy(event) {
@@ -652,7 +664,7 @@
 			outside,
 		};
 	}
-	addEventListener('keydown', watchCopy, true);
+	addEventListener('keydown', watchCopy, { capture: true, signal: life.signal });
 
 	function change(event) {
 		const input = event.target;
@@ -668,6 +680,60 @@
 		if (['tier', 'use', 'headroom'].includes(kind) && Object.values(frames).some((frame) => frame.classList.contains('ready'))) note('Settings changed. Plan again to use them.');
 	}
 
+	// CODE_INTERACT: Looks for a newer version; it installs by itself while the panel is unused, otherwise the button waits.
+	const unused = () => !shown() && !job && !clipboard && !Object.values(frames).some((frame) => frame.classList.contains('ready'));
+	async function lookForUpdate() {
+		if (updating) return;
+		news = await fetch(`${SERVER}/update`).then((reply) => reply.json()).catch(() => null);
+		$('version').textContent = news ? `Version ${news.version}` : '';
+		$('update').hidden = !news?.latest;
+		$('update').textContent = news?.can ? `Update to ${news.latest}` : `Version ${news?.latest} is out`;
+		if (settings.update && news?.latest && news.can && !news.failed && unused()) update(true).catch(() => {});
+	}
+
+	async function update(alone = false) {
+		if (updating || !news?.latest) return;
+		if (!news.can) return note('This calculator runs from its code. Get the new version with git pull, then start mod.py again.');
+		if (job) return note('Wait until this is done, or press Stop, then update.');
+		updating = true;
+		$('update').disabled = true;
+		try {
+			note(`Downloading version ${news.latest}...`);
+			await send('/update/download');
+			if (job || (alone && !unused())) return note(`Version ${news.latest} is ready. Press Update to use it.`);
+			note(`Starting version ${news.latest}...`);
+			$('plan').disabled = true;
+			await send('/update/install');
+			await swap(news.latest);
+		} catch (error) {
+			fail(error);
+		} finally {
+			updating = false;
+			$('update').disabled = $('plan').disabled = false;
+		}
+	}
+
+	async function send(path) {
+		const reply = await fetch(SERVER + path, { method: 'POST' });
+		if (!reply.ok) throw new Error((await reply.json()).error);
+	}
+
+	// CODE_INTERACT: Waits for the new version to answer, then loads its panel in place of this one; the game keeps running.
+	async function swap(version) {
+		for (const until = Date.now() + 120000; Date.now() < until;) {
+			await new Promise((resolve) => setTimeout(resolve, 500));
+			const now = await fetch(`${SERVER}/update`).then((reply) => reply.json()).catch(() => null);
+			if (now?.failed) throw new Error(`Version ${version} didn't start, so you still have version ${now.version}.`);
+			if (now?.version !== version) continue;
+			return new Promise((resolve, reject) => {
+				const script = make('script', { src: `/mods/production-calculator.js?v=${version}-${Date.now()}`, onload: resolve });
+				script.onerror = () => reject(new Error('The new version is installed. It opens the next time the game starts.'));
+				document.head.append(script);
+			});
+		}
+		throw new Error('The update took too long. Quit the game and press Play again.');
+	}
+
 	const shown = () => host.classList.contains('shown');
 	function toggle(open = !shown()) {
 		host.classList.toggle('shown', open);
@@ -681,6 +747,7 @@
 
 	$('open').onclick = () => toggle(true);
 	$('close').onclick = () => toggle(false);
+	$('update').onclick = () => update();
 	$('sync').onclick = () => load(true).catch(fail);
 	$('gear').onclick = () => {
 		const open = $('settings').classList.toggle('shown');
@@ -716,7 +783,7 @@
 		product.value = event.data.product;
 		$('rate').value = Math.round(event.data.rate * 1000) / 1000;
 		plan();
-	});
+	}, { signal: life.signal });
 	$('settings').addEventListener('change', change);
 	$('settings').onsubmit = (event) => event.preventDefault();
 	root.addEventListener('keydown', (event) => {
@@ -733,12 +800,26 @@
 			event.preventDefault();
 			toggle();
 		}
-	}, true);
-	new MutationObserver(dress).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+	}, { capture: true, signal: life.signal });
+	const watchTheme = new MutationObserver(dress);
+	watchTheme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+	// CODE_INTERACT: Takes this panel out of the game, so a new version's panel can replace it.
+	const leave = () => {
+		life.abort();
+		watchTheme.disconnect();
+		clearInterval(looking);
+		host.remove();
+	};
+	const looking = setInterval(lookForUpdate, 3600000);
 
 	const attach = () => {
+		const reopen = before?.shown();
+		before?.leave();
+		window.productionCalculator = { leave, shown };
 		document.body.append(host);
 		dress();
+		lookForUpdate().then(() => reopen && toggle(true));
 	};
 	if (document.body) attach();
 	else addEventListener('DOMContentLoaded', attach);

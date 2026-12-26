@@ -121,6 +121,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 | `Page.py` + `shared.html` | `fill` puts a page's data in it, with the colours and helpers every page shares |
 | `TreeView.py` + `tree.html` | The plan page. Works in a browser on its own and inside the game. Follows a light or dark `data-theme`. |
 | `Bridge.py` | `install` / `remove` (patch and unpatch the game), `Bridge` (the local server the game talks to), `serve` |
+| `Updater.py` | `VERSION`, and `Updater`: finds a newer release, checks the download, and hands the server over to it (`HandOver`) |
 | `mod.js` | The in-game panel. Copied into the game as `mods/production-calculator.js`. |
 
 ## The mod
@@ -147,6 +148,7 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
   - which beacons, parcels and links may be used
   - hotkey letter
   - button on or off, and its corner
+- Updates without reloading the game: `lookForUpdate` asks the server, `update` installs, and `swap` loads the new panel, which removes the old one (`leave`).
 - Follows the game's light or dark theme live. Each mode has its colour from the game's mode picker: amber Empire, blue Infinite, purple Custom.
 
 **`Bridge.py`, on the computer (port 8765, only reachable from this computer):**
@@ -157,7 +159,12 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
 | `/plan?mode=&product=&rate=&power=&off=&headroom=&research=` | The tree page with the 4 plans and Most output. `job=` names it for the two below |
 | `/progress?job=` | The plan's steps, and the ones that are done |
 | `/stop?job=` | The same, and ends the plan at its next step |
+| `/version` | The version that is running |
+| `/update` | That, the newest release if it is newer, and whether it can be installed |
+| `POST /update/download`, `POST /update/install` | Downloads the release, or stops this server so the new version takes over |
 | Custom adds `base=macro\|infinite&tiers=beacon:2,...` | Every research, with a dial for each tier |
+
+**Updates** only install in the packaged program; from the code the panel just says a version is out. The program renames itself to `.old`, gives its name to the new one and starts it with `take-over`. It then only waits for the game, because Steam started it. The new version stops when the old one does (`follow_parent`). If the new one doesn't answer, the old one takes its name back. Every release needs its `VERSION` raised, a tag `v<version>` and a zip holding `Production Calculator.exe`.
 
 **Custom** is the game's third mode, still "Coming soon" in 9.0.1. Until it has rules of its own, the calculator plans it on Factory Empire or Infinite rules and lets you set each tier.
 
