@@ -48,7 +48,7 @@ The **Factory Analyzer** works on your real factory. Select parcels in the game,
 
 ## Just playing?
 
-Download **Production Calculator.exe** from the [latest release](https://github.com/Trudedsec/production-calculator/releases/latest) and follow [INSTALL.md](INSTALL.md). It needs nothing but the game: you add one line to the game's Launch Options in Steam, and the calculator starts and stops with the game. It updates itself from the GitHub releases while the game runs.
+Download **Production Calculator.exe** from the [latest release](https://github.com/Trudedsec/production-calculator/releases/latest) and follow [INSTALL.md](INSTALL.md). It needs nothing but the game: you add one line to the game's Launch Options in Steam, and the calculator starts and stops with the game. It updates itself from the GitHub releases while the game runs. The version is next to the panel's title and at the bottom of every page, and the calculator's own window says what it's doing: what it plans, when it asks GitHub, and each step of an update.
 
 ## Setup
 

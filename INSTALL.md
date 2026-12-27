@@ -11,7 +11,7 @@ The calculator opens as a panel inside the game. Pick a product and how many you
 2. Make a folder you won't delete, for example **Documents\Production Calculator**.
 3. Move **Production Calculator.exe** into it. Steam will start it from there every time.
 4. Double-click it once. Windows may say "Windows protected your PC", because the calculator isn't from a known publisher. Click **More info**, then **Run anyway**.
-   A black window opens and says "The calculator is in the game". That means it found your game. Close the window.
+   A black window opens. When it says "Put the panel in the game", it found your game. Close the window.
 
 
 ## 2. Tell Steam to start it with the game
@@ -34,7 +34,7 @@ The calculator opens as a panel inside the game. Pick a product and how many you
 ## 3. Play
 
 1. Press **Play** in Steam, as you always do.
-2. The black calculator window opens first, then the game. Leave the window open. It closes by itself when you quit the game.
+2. The black calculator window opens first, then the game. Leave the window open. It closes by itself when you quit the game. Everything the calculator does is written there, if you're curious.
 3. In the game, click **Calculator**, or press **Alt+C**.
 
 The panel reads your save, so it already knows your mode and your research. Products you can't make yet are listed with the research they need. The **Sync** button reads the save again, and **Settings** keeps your choices.
@@ -53,7 +53,9 @@ The panel reads your save, so it already knows your mode and your research. Prod
 
 From version 1.6 on, the calculator updates itself while the game runs. It looks for a new version when the game starts and once an hour. If you haven't used the panel yet, it installs by itself in a few seconds. If you have, an **Update** button waits at the top of the panel, so you don't lose what you have open. Your settings and recent plans stay, and the game doesn't restart.
 
-If a new version doesn't start, the old one goes on. To choose for yourself when to update, turn off **Install new versions by itself** in the panel's **Settings**.
+The version you have is next to the panel's title. Click it for the **Updates** settings: the version you have and the newest one, what's new in it, and a **Check for updates** button. To choose for yourself when to update, turn off **Install new versions by itself** there.
+
+Every download is checked against GitHub's fingerprint of the file before it's used. If a new version doesn't start, the old one goes on. The black window shows each step.
 
 **From 1.5 or older**, update by hand one last time: quit the game, download the new version and put its **Production Calculator.exe** in place of the old one, in the same folder. The Launch Options stay as they are.
 

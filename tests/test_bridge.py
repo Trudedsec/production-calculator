@@ -8,6 +8,7 @@ from Core.Data import GAME_FOLDERS, INFINITE, ITEM_GROUPS, RESEARCH, research_na
 from Core.errors import InvalidInput, RecipeNotFound
 from Core.Gui.Bridge import BACKUP, INSTALLED, STEPS, TAG, Bridge, install, remove
 from Core.Gui.Page import fill
+from Core.Gui.Updater import VERSION
 from Core.Logic.Factory import Factory
 from Core.Logic.Selector import Selector
 
@@ -27,7 +28,8 @@ def test_install_twice_then_remove_gives_the_game_back(game):
     install(game)
     page = (game / "index.html").read_bytes().decode()
     assert page.count(TAG) == 1 and "\r" not in page and page.index(TAG) < page.index("</body>")
-    assert "fetch" in (game / INSTALLED).read_text(encoding="utf-8")
+    panel = (game / INSTALLED).read_text(encoding="utf-8")
+    assert "fetch" in panel and f"const VERSION = '{VERSION}';" in panel
     remove(game)
     assert (game / "index.html").read_bytes() == PAGE.encode()
     assert not (game / INSTALLED).exists() and not (game / BACKUP).exists()
@@ -116,6 +118,7 @@ def test_steams_launch_option_starts_the_game_with_the_calculator(monkeypatch, g
 def test_every_page_gets_the_shared_part_and_its_data(page):
     text = fill(page, {"names": {"a": "</script>"}})
     assert text.count("--ground: #eef1f3") == 1 and "const esc" in text
+    assert f"Production Calculator {VERSION} for game" in text
     assert "<!--SHARED-->" not in text and "/*DATA*/" not in text and '"</script>"' not in text
     packed = Path("calculator.spec").read_text(encoding="utf-8")
     assert f"Core/Gui/{page}" in packed and "Core/Gui/shared.html" in packed

@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -13,13 +14,14 @@ from Core.Data import (
     EMPIRE, INFINITE, OWN_POWER, POWER_SOURCES, game_folder, icon_file, in_order, item_group,
     mode_from_game, progress, shown_name,
 )
-from Core.errors import TEMP, CalcError, InvalidInput, log, require_number, require_whole
+from Core.errors import TEMP, CalcError, InvalidInput, require_number, require_whole
+from Core.errors import log as main_log
 from Core.Gui.AnalyzeView import AnalyzeView
 from Core.Gui.ReachView import ReachView
 from Core.Gui.TreeView import TreeView
 from Core.Gui.Updater import VERSION, Updater
 from Core.Logic.Analyzer import FactoryPlan
-from Core.Logic.Factory import MOST_OUTPUT, Factory
+from Core.Logic.Factory import MOST_OUTPUT, Blueprint, Factory
 from Core.Logic.Optimizer import GOALS
 from Core.Logic.Selector import Selector
 from Core.Logic.Unlocks import Unlocks
@@ -36,6 +38,9 @@ RESEARCH_TIPS = "Research that helps"
 STEPS = (*GOALS, COMPARE, MOST_OUTPUT, RESEARCH_TIPS)
 LARGEST_PLAN = 32 * 1024 * 1024
 LAST_PLAN = TEMP / "last_plan.json"
+VERSION_SPOT = "/*VERSION*/''"
+
+log, plans_log, game_log = main_log, main_log.getChild("plan"), main_log.getChild("game")
 
 
 # CODE_INTERACT: Installs the mod and keeps a copy of the game's start page.
@@ -45,7 +50,7 @@ def install(game: Path | None = None) -> Path:
     if not (game / BACKUP).exists():
         shutil.copyfile(page, game / BACKUP)
     (game / INSTALLED).parent.mkdir(exist_ok=True)
-    (game / INSTALLED).write_text(SCRIPT.read_text(encoding="utf-8").replace("/*PORT*/8765", str(PORT)), encoding="utf-8")
+    (game / INSTALLED).write_text(SCRIPT.read_text(encoding="utf-8").replace("/*PORT*/8765", str(PORT)).replace(VERSION_SPOT, f"'{VERSION}'"), encoding="utf-8")
     text = page.read_bytes().decode("utf-8")
     if TAG not in text:
         page.write_bytes(text.replace("</body>", f"\t{TAG}\n\t</body>").encode("utf-8"))
@@ -85,12 +90,15 @@ class Bridge(BaseHTTPRequestHandler):
             elif url.path == "/version":
                 self._reply(200, json.dumps({"version": VERSION}).encode(), "application/json")
             elif url.path == "/update":
-                self._reply(200, json.dumps(self.updater.News()).encode(), "application/json")
+                self._reply(200, json.dumps(self.updater.News("now" in ask)).encode(), "application/json")
+            elif url.path == "/update/status":
+                self._reply(200, json.dumps(self.updater.Status()).encode(), "application/json")
             elif url.path == "/reach":
                 self._reply(200, self.Reach(ask).encode(), "text/html; charset=utf-8")
             else:
                 self._reply(404, b'{"error": "Nothing here."}', "application/json")
         except CalcError as error:
+            game_log.info("Told the panel: %s", error)
             self._reply(400, json.dumps({"error": str(error)}).encode(), "application/json")
 
     def do_POST(self):
@@ -112,6 +120,7 @@ class Bridge(BaseHTTPRequestHandler):
             else:
                 self._reply(200, json.dumps(self.Rerun(body, ask)).encode(), "application/json")
         except CalcError as error:
+            game_log.info("Told the panel: %s", error)
             self._reply(400, json.dumps({"error": str(error)}).encode(), "application/json")
 
     # CODE_INTERACT: Downloads the new version, or stops this server so the new version can take over; web pages may not ask for it.
@@ -121,6 +130,7 @@ class Bridge(BaseHTTPRequestHandler):
         self.updater.Download()
         self._reply(200, b"{}", "application/json")
         if install:
+            log.info("Version %s stops listening, so the new one can start.", VERSION)
             Bridge.updating = True
             threading.Thread(target=self.server.shutdown, daemon=True).start()
 
@@ -129,6 +139,7 @@ class Bridge(BaseHTTPRequestHandler):
     def Analyze(cls, body: bytes, ask: dict[str, str] | None = None) -> str:
         data = cls._read(body)
         plan = FactoryPlan(data)
+        game_log.info("Analyzing the parcels you copied")
         LAST_PLAN.parent.mkdir(parents=True, exist_ok=True)
         LAST_PLAN.write_text(json.dumps(data, indent=1), encoding="utf-8")
         switch, planner = cls._switches(plan, ask)
@@ -163,6 +174,10 @@ class Bridge(BaseHTTPRequestHandler):
     @classmethod
     def Choices(cls, ask: dict[str, str]) -> dict:
         switch, synced = cls._switch({**ask, "power": "coal", "tiers": ""})
+        game_log.info(
+            "The panel is open: %s, %s", switch.mode.name,
+            "every research" if synced["research"] is None else f"{synced['research']} research read from your save",
+        )
         items = [
             {"id": item, "name": shown_name(item), "group": item_group(item), "icon": icon_file(item), "raw": item in switch.supply,
              "needs": "" if item in switch.supply else next(iter(switch.missing(item).values()), "")}
@@ -193,20 +208,30 @@ class Bridge(BaseHTTPRequestHandler):
         factory, job = cls.factories[key], ask.get("job", "")
         done = cls.jobs[job] = []
 
-        def step(name: str, *_: object) -> None:
+        began = time.monotonic()
+        plans_log.info("%s %s per tick, %s, power: %s", f"{asked:,.10g}", shown_name(product), switch.mode.name, switch.power)
+        if ahead:
+            plans_log.info("  Not researched yet, so planned as if it were: %s", ", ".join(ahead))
+
+        def step(name: str, *built: Blueprint) -> None:
             if job in cls.stopped:
                 raise InvalidInput("Stopped.")
             if name not in done:
                 done.append(name)
+                found = "".join(f": {one.layout.total_parcels:,} parcels and nodes, {one.run.output:,.1f}/t in {one.run.ticks:,} simulated ticks" for one in built)
+                plans_log.info("  %5.1f s  %s%s", time.monotonic() - began, name, found)
 
         try:
             plans = factory.Projected(product, factory.Within(product, asked), done=step)
             step(COMPARE)
             most = factory.Most(plans["Fewest parcels"])
-            step(MOST_OUTPUT)
+            step(MOST_OUTPUT, most)
             first = plans["Fewest parcels"]
             unlocks = Unlocks(first.layout.switch).For(product, asked / first.copies)
             step(RESEARCH_TIPS)
+            if first.copies > 1:
+                plans_log.info("  One block of it, to build %s times", first.copies)
+            plans_log.info("Done in %.1f s", time.monotonic() - began)
             return TreeView({**plans, MOST_OUTPUT: most}, asked, ahead, unlocks).Page()
         finally:
             cls.jobs.pop(job, None)
@@ -224,6 +249,7 @@ class Bridge(BaseHTTPRequestHandler):
     @classmethod
     def Reach(cls, ask: dict[str, str]) -> str:
         have = require_number("Rate you have", ask.get("have"), above=0)
+        game_log.info("Working out what %s %s per tick can make", f"{have:,.10g}", ask.get("item", ""))
         product = ask.get("product") or None
         want = require_number("Rate you want", ask.get("rate"), above=0) if product else None
         return ReachView(cls._switch(ask)[0], ask.get("item", ""), have, product, want).Page()
@@ -269,15 +295,16 @@ class Bridge(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         except ConnectionError:
-            log.info("The game stopped waiting for %s", urlparse(self.path).path)
+            game_log.info("The game stopped waiting for %s", urlparse(self.path).path)
 
+    # INFO: Every answer has its own line where the work is done, so the plain list of requests is left out.
     def log_message(self, format, *args):
-        log.info("game asked %s", self.path)
+        pass
 
 
 # INFO: Answers the game until it closes; after an update it waits for the new version, or goes on itself if that didn't start.
 def serve(port: int = PORT) -> None:
-    log.info("The calculator is listening for the game on port %s. Ctrl+C stops it.", port)
+    log.info("Version %s is ready and waits for the game on 127.0.0.1:%s. Ctrl+C stops it.", VERSION, port)
     try:
         while True:
             Bridge.updating = False

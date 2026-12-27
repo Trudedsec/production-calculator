@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import re
 import zipfile
 
 import pytest
@@ -56,16 +57,48 @@ def test_versions_compare_as_numbers():
 def test_it_looks_once_an_hour_and_ignores_its_own_version(github, program):
     asked = github(version=VERSION)
     updater = Updater(program)
-    assert updater.News() == {"version": VERSION, "latest": "", "can": True, "failed": False}
+    news = updater.News()
+    assert (news["version"], news["latest"], news["newest"], news["can"], news["failed"]) == (VERSION, "", VERSION, True, False)
+    assert news["phase"] == "current" and news["checked"]
+    updater.News()
+    updater.News(now=True)
+    assert len(asked) == 1
+    updater.checked -= updates.ASK_AGAIN + 1
     updater.News()
     assert len(asked) == 1
+    updater.News(now=True)
+    assert len(asked) == 2
+
+
+def test_the_panels_hourly_question_always_gets_a_fresh_answer():
+    assert updates.CHECK_AGAIN < 3600
+
+
+def test_the_release_notes_become_a_plain_list():
+    notes = "Intro.\r\n\r\n**New in this version**\r\n- **Bigger.** See [the guide](https://x.y) or `mod.py`.\r\n- Faster.\r\n\r\n**Good to know**\r\n- Not this."
+    assert updates.whats_new(notes) == ["Bigger. See the guide or mod.py.", "Faster."]
+    assert updates.whats_new("") == []
+
+
+def test_the_window_says_what_an_update_does(github, program, caplog):
+    github()
+    updater = Updater(program)
+    with caplog.at_level("INFO", logger="calculator"):
+        updater.News()
+        updater.Download()
+    said = "\n".join(caplog.messages)
+    for part in ("Asking GitHub", f"Version {NEWER} is out", "Downloading https://github.com/", "It matches: sha256:", "Unpacked it as"):
+        assert part in said
+    status = updater.Status()
+    assert status["phase"] == "ready" and status["got"] > 0
 
 
 def test_no_internet_is_no_problem(monkeypatch, program):
     def offline(url, timeout):
         raise OSError("offline")
     monkeypatch.setattr(updates, "urlopen", offline)
-    assert Updater(program).News()["latest"] == ""
+    news = Updater(program).News()
+    assert news["latest"] == "" and news["phase"] == "offline" and "internet" in news["error"]
 
 
 def test_the_new_version_takes_the_old_ones_place(github, program, monkeypatch):
@@ -103,6 +136,7 @@ def test_a_wrong_download_is_never_installed(github, program, changes, reason):
     updater.News()
     with pytest.raises(UpdateError, match=reason):
         updater.Download()
+    assert updater.Status()["phase"] == "failed" and re.search(reason, updater.Status()["error"])
     assert [file.name for file in program.parent.iterdir()] == [program.name]
 
 

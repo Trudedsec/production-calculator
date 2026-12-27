@@ -129,9 +129,21 @@ def describe(error: BaseException) -> str:
     return "\n".join([f"{type(error).__name__}: {error}", *where])
 
 
+# INFO: One line in the calculator's window: the time, the part that's working, and what it does.
+class Line(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        part = record.name.rpartition(".")[2] if "." in record.name else "calculator"
+        level = "" if record.levelno < logging.WARNING else f"{record.levelname}: "
+        record.message = record.getMessage()
+        text = f"{self.formatTime(record, '%H:%M:%S')}  {part.capitalize():<10}  {level}{record.message}"
+        return f"{text}\n{self.formatException(record.exc_info)}" if record.exc_info else text
+
+
 # INFO: Starts the program and explains any error that stops it.
 def run(main: Callable[[], Any]) -> int:
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    handler = logging.StreamHandler()
+    handler.setFormatter(Line())
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
     try:
         main()
     except CalcError as error:

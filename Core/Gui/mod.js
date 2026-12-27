@@ -1,5 +1,6 @@
 // INFO: The Calculator panel inside Incremental Factory; it reads the current save and matches the game's theme.
 (() => {
+	const VERSION = /*VERSION*/'';
 	const SERVER = `http://127.0.0.1:${/*PORT*/8765}`;
 	const STORE = 'production-calculator';
 	const DEFAULTS = {
@@ -66,6 +67,24 @@
 	header h2 { margin: 0; font-size: 15px; font-weight: 600; }
 	#where { color: var(--soft); }
 	#where b { color: var(--accent); font-weight: 600; transition: color .3s; }
+	#badge { padding: 1px 7px; border-radius: 9px; background: none; color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+	#badge:empty { display: none; }
+	#badge.out { border-color: var(--accent); color: var(--accent); }
+	#updates dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
+	#updates dt { color: var(--soft); }
+	#updates dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+	#state { padding: 6px 8px; border-left: 3px solid var(--line); background: var(--ground); border-radius: 0 4px 4px 0; line-height: 1.4; }
+	#state.good { border-color: #4caf7d; }
+	#state.out { border-color: var(--accent); }
+	#state.bad { border-color: #ff8a7a; }
+	#load { height: 6px; border-radius: 3px; background: var(--ground); overflow: hidden; }
+	#load[hidden], #new[hidden], #install[hidden] { display: none; }
+	#load i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--accent); transition: width .2s; }
+	#updates .row { display: flex; gap: 6px; }
+	#updates .row button { flex: 1; }
+	#new summary { cursor: pointer; color: var(--soft); }
+	#new ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; line-height: 1.4; }
+	#releases { justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; }
 	header .end { margin-left: auto; display: flex; gap: 6px; }
 	#look { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); }
 	#look button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--soft); }
@@ -143,6 +162,7 @@
 <div id="panel" role="dialog" aria-label="Production Calculator">
 	<header>
 		<h2>Production Calculator</h2>
+		<button id="badge" type="button" title="Version and updates"></button>
 		<span id="where"></span>
 		<span class="end">
 			<button id="update" class="primary" type="button" hidden></button>
@@ -193,9 +213,14 @@
 				<label class="box"><input type="checkbox" name="button">Show the Calculator button</label>
 				<label>Button corner <select name="corner"><option value="right">Bottom right</option><option value="left">Bottom left</option></select></label>
 			</fieldset>
-			<fieldset><legend>Updates</legend>
-				<label class="box"><input type="checkbox" name="update">Install new versions by itself</label>
-				<span id="version"></span>
+			<fieldset id="updates"><legend>Updates</legend>
+				<dl><dt>Installed</dt><dd id="version"></dd><dt>Newest on GitHub</dt><dd id="newest"></dd><dt>Last checked</dt><dd id="checked"></dd></dl>
+				<div id="state" role="status"></div>
+				<div id="load" hidden><i></i></div>
+				<div class="row"><button type="button" id="check">Check for updates</button><button type="button" id="install" class="primary" hidden></button></div>
+				<details id="new" hidden><summary></summary><ul></ul></details>
+				<button type="button" id="releases">All versions on GitHub</button>
+				<label class="box" title="Only while the panel is unused, so it never closes a plan you have open"><input type="checkbox" name="update">Install new versions by itself</label>
 			</fieldset>
 			<button type="button" id="reset">Back to defaults</button>
 		</form>
@@ -366,6 +391,7 @@
 		const theme = settings.theme === 'game' ? (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') : settings.theme;
 		const colours = { ...GROUND[theme], accent: ACCENT[mode()]?.[theme] ?? ACCENT.macro[theme] };
 		const pages = Object.values(frames).map((frame) => frame.contentDocument?.documentElement).filter(Boolean);
+		host.style.colorScheme = theme;
 		for (const page of pages) page.setAttribute('data-theme', theme);
 		for (const [name, value] of Object.entries(colours)) {
 			for (const { style } of [host, ...pages]) style.setProperty(`--${name}`, value);
@@ -682,34 +708,92 @@
 
 	// CODE_INTERACT: Looks for a newer version; it installs by itself while the panel is unused, otherwise the button waits.
 	const unused = () => !shown() && !job && !clipboard && !Object.values(frames).some((frame) => frame.classList.contains('ready'));
-	async function lookForUpdate() {
+	async function lookForUpdate(now = false) {
 		if (updating) return;
-		news = await fetch(`${SERVER}/update`).then((reply) => reply.json()).catch(() => null);
-		$('version').textContent = news ? `Version ${news.version}` : '';
-		$('update').hidden = !news?.latest;
-		$('update').textContent = news?.can ? `Update to ${news.latest}` : `Version ${news?.latest} is out`;
+		$('check').disabled = true;
+		$('state').textContent = 'Asking GitHub for the newest version...';
+		news = await fetch(`${SERVER}/update${now ? '?now=1' : ''}`).then((reply) => reply.json()).catch(() => null);
+		$('check').disabled = false;
+		tell();
 		if (settings.update && news?.latest && news.can && !news.failed && unused()) update(true).catch(() => {});
 	}
 
+	const megabytes = (bytes) => (bytes / 1048576).toFixed(1);
+
+	// INFO: Shows which version runs, which is the newest, and what the updater is doing.
+	function tell(doing = '') {
+		const { version = VERSION, latest = '', newest = '', can, failed, phase, error, got = 0, size = 0, checked, notes = [] } = news ?? {};
+		const [text, look] = doing ? [doing, 'out']
+			: !news ? ["The calculator's window isn't answering, so updates can't be checked.", 'bad']
+				: phase === 'downloading' ? [size ? `Downloading version ${latest}: ${megabytes(got)} of ${megabytes(size)} MB` : `Downloading version ${latest}...`, 'out']
+					: phase === 'verifying' ? [`Checking that version ${latest} is exactly the file on GitHub...`, 'out']
+						: failed || phase === 'failed' || phase === 'offline' ? [error || `Version ${latest} didn't start here, so you still have version ${version}.`, 'bad']
+							: latest && !can ? [`Version ${latest} is out. This calculator runs from its code: get it with git pull, then start mod.py again.`, 'out']
+								: latest ? [`Version ${latest} is out. It takes a few seconds, and the game keeps running.`, 'out']
+									: ['You have the newest version.', 'good'];
+		$('state').textContent = text;
+		$('state').className = look;
+		$('version').textContent = version;
+		$('newest').textContent = newest || '-';
+		$('checked').textContent = checked ? new Date(checked * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
+		$('badge').textContent = version ? `v${version}` : '';
+		$('badge').className = latest ? 'out' : '';
+		$('badge').title = latest ? `Version ${latest} is out` : 'Version and updates';
+		$('open').title = `Production Calculator ${version}`.trim();
+		$('load').hidden = !updating;
+		$('load').firstChild.style.width = phase === 'downloading' && size ? `${got / size * 100}%` : phase === 'downloading' ? '0' : '100%';
+		$('update').hidden = !latest;
+		$('update').textContent = can ? `Update to ${latest}` : `Version ${latest} is out`;
+		$('install').hidden = !latest || !can;
+		$('install').textContent = failed || phase === 'failed' ? `Try ${latest} again` : `Update to ${latest}`;
+		$('new').hidden = !notes.length;
+		$('new').firstChild.textContent = `What's new in ${newest}`;
+		$('new').lastChild.replaceChildren(...notes.map((line) => make('li', { textContent: line })));
+	}
+
+	// CODE_INTERACT: Downloads and starts the new version; the bar follows what the calculator says it has.
 	async function update(alone = false) {
 		if (updating || !news?.latest) return;
 		if (!news.can) return note('This calculator runs from its code. Get the new version with git pull, then start mod.py again.');
 		if (job) return note('Wait until this is done, or press Stop, then update.');
+		const { latest } = news;
 		updating = true;
-		$('update').disabled = true;
+		$('update').disabled = $('install').disabled = $('check').disabled = true;
+		let loading = true;
+		const watch = async () => {
+			while (loading) {
+				const status = await fetch(`${SERVER}/update/status`).then((reply) => reply.json()).catch(() => null);
+				if (!loading) return;
+				if (status) news = status;
+				tell();
+				await new Promise((resolve) => setTimeout(resolve, 200));
+			}
+		};
+		let said = '';
 		try {
-			note(`Downloading version ${news.latest}...`);
+			console.info(`[Production Calculator ${VERSION}] Downloading version ${latest}`);
+			note(`Downloading version ${latest}...`);
+			watch();
 			await send('/update/download');
-			if (job || (alone && !unused())) return note(`Version ${news.latest} is ready. Press Update to use it.`);
-			note(`Starting version ${news.latest}...`);
+			loading = false;
+			if (job || (alone && !unused())) {
+				said = `Version ${latest} is downloaded. Press Update to start using it.`;
+				return note(said);
+			}
+			tell(`Starting version ${latest}...`);
+			note(`Starting version ${latest}...`);
 			$('plan').disabled = true;
 			await send('/update/install');
-			await swap(news.latest);
+			console.info(`[Production Calculator ${VERSION}] Handing over to version ${latest}`);
+			await swap(latest);
 		} catch (error) {
+			console.warn(`[Production Calculator ${VERSION}] ${error.message}`);
+			news = await fetch(`${SERVER}/update/status`).then((reply) => reply.json()).catch(() => news);
 			fail(error);
 		} finally {
-			updating = false;
-			$('update').disabled = $('plan').disabled = false;
+			loading = updating = false;
+			$('update').disabled = $('install').disabled = $('check').disabled = $('plan').disabled = false;
+			tell(said);
 		}
 	}
 
@@ -747,7 +831,13 @@
 
 	$('open').onclick = () => toggle(true);
 	$('close').onclick = () => toggle(false);
-	$('update').onclick = () => update();
+	$('update').onclick = $('install').onclick = () => update();
+	$('check').onclick = () => lookForUpdate(true);
+	$('releases').onclick = () => window.open(news?.page ?? 'https://github.com/Trudedsec/production-calculator/releases');
+	$('badge').onclick = () => {
+		if (!$('settings').classList.contains('shown')) $('gear').click();
+		$('updates').scrollIntoView({ block: 'nearest' });
+	};
 	$('sync').onclick = () => load(true).catch(fail);
 	$('gear').onclick = () => {
 		const open = $('settings').classList.toggle('shown');
@@ -811,7 +901,7 @@
 		clearInterval(looking);
 		host.remove();
 	};
-	const looking = setInterval(lookForUpdate, 3600000);
+	const looking = setInterval(() => lookForUpdate(), 3600000);
 
 	const attach = () => {
 		const reopen = before?.shown();
@@ -819,6 +909,7 @@
 		window.productionCalculator = { leave, shown };
 		document.body.append(host);
 		dress();
+		console.info(`[Production Calculator ${VERSION}] The panel is in the game. Alt+${settings.hotkey} opens it.`);
 		lookForUpdate().then(() => reopen && toggle(true));
 	};
 	if (document.body) attach();

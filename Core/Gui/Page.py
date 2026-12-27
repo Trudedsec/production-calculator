@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from Core.Data import find_icon, shown_name
+from Core.Gui.Updater import GAME_VERSION, VERSION
 
 FOLDER = Path(__file__).parent
 
@@ -14,6 +15,7 @@ FOLDER = Path(__file__).parent
 def fill(page: str, data: Mapping) -> str:
     text = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
     shared = (FOLDER / "shared.html").read_text(encoding="utf-8").rstrip("\n")
+    shared = shared.replace("/*VERSION*/", f"Production Calculator {VERSION} for game {GAME_VERSION}")
     return (FOLDER / page).read_text(encoding="utf-8").replace("<!--SHARED-->", shared).replace("/*DATA*/null", text)
 
 

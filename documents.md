@@ -150,7 +150,8 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
   - which beacons, parcels and links may be used
   - hotkey letter
   - button on or off, and its corner
-- Updates without reloading the game: `lookForUpdate` asks the server, `update` installs, and `swap` loads the new panel, which removes the old one (`leave`).
+- Shows its version beside the title (`#badge`), which opens the Updates settings. `install` fills it in.
+- Updates without reloading the game: `lookForUpdate` asks the server, `update` installs and shows `/update/status`, and `swap` loads the new panel, which removes the old one (`leave`).
 - Follows the game's light or dark theme live. Each mode has its colour from the game's mode picker: amber Empire, blue Infinite, purple Custom.
 
 **`Bridge.py`, on the computer (port 8765, only reachable from this computer):**
@@ -162,11 +163,14 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
 | `/progress?job=` | The plan's steps, and the ones that are done |
 | `/stop?job=` | The same, and ends the plan at its next step |
 | `/version` | The version that is running |
-| `/update` | That, the newest release if it is newer, and whether it can be installed |
+| `/update/status` | How far an update is: its phase, bytes downloaded, when GitHub was last asked, what's new. Never waits for GitHub |
+| `/update` | The version, the newest release if it is newer, and whether it can be installed. `now=1` asks GitHub again, at most every 10 seconds |
 | `POST /update/download`, `POST /update/install` | Downloads the release, or stops this server so the new version takes over |
 | Custom adds `base=macro\|infinite&tiers=beacon:2,...` | Every research, with a dial for each tier |
 
-**Updates** only install in the packaged program; from the code the panel just says a version is out. The program renames itself to `.old`, gives its name to the new one and starts it with `take-over`. It then only waits for the game, because Steam started it. The new version stops when the old one does (`follow_parent`). If the new one doesn't answer, the old one takes its name back. Every release needs its `VERSION` raised, a tag `v<version>` and a zip holding `Production Calculator.exe`.
+**Updates** only install in the packaged program; from the code the panel just says a version is out. The program renames itself to `.old`, gives its name to the new one and starts it with `take-over`. It then only waits for the game, because Steam started it. The new version stops when the old one does (`follow_parent`). If the new one doesn't answer, the old one takes its name back. Every release needs its `VERSION` raised, a tag `v<version>` and a zip holding `Production Calculator.exe`. The first list in the release notes is what the panel and the window show as new.
+
+**The window** gets a line for each thing the server does, written with `logging` in one format (`Line` in `Core/errors.py`): plans and how long each step took, the game opening the panel, asking GitHub, and every step of an update.
 
 **Custom** is the game's third mode, still "Coming soon" in 9.0.1. Until it has rules of its own, the calculator plans it on Factory Empire or Infinite rules and lets you set each tier.
 
