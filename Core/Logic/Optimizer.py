@@ -65,8 +65,8 @@ class Priced:
         return self.parcels(ask) * self.per_parcel + ask.needed * self.own_per_item
 
     def rank(self, ask: Ask) -> tuple:
-        option = self.option
-        return round(self.cost(ask), 9), self.parcels(ask), self.slots, option.buildings + option.beacons
+        option, parcels = self.option, self.parcels(ask)
+        return round(parcels * self.per_parcel + ask.needed * self.per_item, 9), parcels, self.slots, option.buildings + option.beacons
 
 
 Choice = tuple[Priced, Ask]
@@ -292,13 +292,21 @@ class Optimizer:
         needs: defaultdict[str, float] = defaultdict(float, {case.product: case.rate})
         spent = 0.0
 
+        # EFFICIENCY_TUNING: Works like _ask and own_cost, but reads what stays the same for an item once, as this runs for every setup tried.
+        rooms = {item: self._room(item, case.product) for item in made}
+        fixed = {item: (room, draft.byproducts.get(item, 0.0) / room, self.at_least.get(item, 0.0)) for item, room in rooms.items()}
+
         def add(item: str, entry: Priced, needs: defaultdict[str, float]) -> float:
-            ask = self._ask(item, case.product, needs[item], draft.byproducts)
-            if ask.needed <= TOLERANCE:
+            room, on_the_side, least = fixed[item]
+            need = needs[item]
+            if need < least:
+                need = least
+            needed = need - on_the_side if on_the_side < need else 0.0
+            if needed <= TOLERANCE:
                 return 0.0
             for name, qty in entry.takes:
-                needs[name] += qty * ask.needed
-            return entry.own_cost(ask)
+                needs[name] += qty * needed
+            return max(1, math.ceil(needed * room / entry.option.output - TOLERANCE)) * entry.per_parcel + needed * entry.own_per_item
 
         def whole_factory(number: int, needs: defaultdict[str, float], cost: float, limit: float) -> float:
             for item in made[number:]:
@@ -373,10 +381,13 @@ class Optimizer:
         return chosen, needs, {item: amount for item, amount in used.items() if amount > TOLERANCE}
 
     def _ask(self, item: str, product: str, need: float, byproducts: Mapping[str, float]) -> Ask:
-        room = self.boost.get(item, 1.0) if item == product else self._headroom(item)
+        room = self._room(item, product)
         need = max(need, self.at_least.get(item, 0.0))
         needed = need - min(byproducts.get(item, 0.0) / room, need)
         return Ask(needed, needed * room)
+
+    def _room(self, item: str, product: str) -> float:
+        return self.boost.get(item, 1.0) if item == product else self._headroom(item)
 
     def _headroom(self, name: str) -> float:
         return (1 + self.switch.headroom) * self.boost.get(name, 1.0)

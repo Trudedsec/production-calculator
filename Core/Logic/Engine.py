@@ -23,10 +23,11 @@ class Engine[Result]:
 
     def __init__(
         self, works: Mapping[str, Sequence[Work]], storage: Mapping[str, float], wires: Mapping[str, Iterable[Wire]],
-        multiplier: float, quirks: bool = True, beacon_energy: float = 0.0,
+        multiplier: float, quirks: bool = True, beacon_energy: float = 0.0, sizes: Mapping[str, int] | None = None,
     ):
         self.works, self.storage, self.multiplier, self.quirks = works, storage, multiplier, quirks
         self.beacon_energy = beacon_energy
+        self.sizes = sizes or dict.fromkeys(works, 1)
         self.stocks: dict[str, dict[str, float]] = {name: {} for name in storage}
         self.networks = {item: Network(item, links, storage) for item, links in wires.items()}
         self.tick = 0
@@ -40,11 +41,12 @@ class Engine[Result]:
         demand, coal_power = self.beacon_energy * self.multiplier, 0.0
         overdrawn = set()
         for name, works in self.works.items():
+            size = self.sizes[name]
             for place, (work, made) in enumerate(
                 zip(works, run_parcel(works, stocks[name], self.power_share, coal_share, self.quirks))
             ):
-                demand += (made.wanted + work.beacon_energy) * self.multiplier
-                coal_power += made.coal_power
+                demand += (made.wanted + work.beacon_energy) * self.multiplier * size
+                coal_power += made.coal_power * size
                 if made.overdrawn:
                     overdrawn.add(name)
                 self._count(name, place, work, made)
