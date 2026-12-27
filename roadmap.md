@@ -112,3 +112,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-26 | Faster plans: one parcel of each kind runs for all the equal ones | 934ee2a |
 | 2026-12-26 | Any size: a huge factory is planned as equal blocks | 1e0f73a |
 | 2026-12-27 | Research that helps: what to research next, and plans ahead of it | ee6d683 |
+| 2026-12-27 | Updates you can follow, and the version on every page | 40a053f |
