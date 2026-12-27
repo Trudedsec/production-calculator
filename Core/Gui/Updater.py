@@ -16,7 +16,7 @@ from urllib.request import urlopen
 from Core.errors import CalcError
 from Core.errors import log as main_log
 
-VERSION = "1.7"
+VERSION = "1.8"
 GAME_VERSION = "9.0.1"
 RELEASES = "https://api.github.com/repos/Trudedsec/production-calculator/releases/latest"
 DOWNLOADS = "https://github.com/Trudedsec/production-calculator/releases/download/"
