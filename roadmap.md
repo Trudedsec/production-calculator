@@ -108,3 +108,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-26 | Panel: closing it gives the map back its mouse and keyboard | 48855b1 |
 | 2026-12-26 | Updates itself while the game runs | ca0f57c |
 | 2026-12-26 | Most output: the limit of the raw materials, and a factory close to it | 7b23dc6 |
+| 2026-12-26 | Faster plans: one parcel of each kind runs for all the equal ones | 934ee2a |
