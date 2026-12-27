@@ -10,6 +10,7 @@ Read from Incremental Factory 9.0.1 (`_app/immutable/chunks/DZ8eSRlJ.js` and the
 A parcel holds any mix of buildings (`activeBuildings`, a count per building). Every tick the game runs each kind in the order it was first added, one after another on the parcel's one stock, so what one kind makes feeds the next kind in the same parcel without a link. The parcel's beacons boost every kind in it.
 Limits: all buildings together fit in the slots (a Connection Extender takes 4), links follow the number of active buildings, and every item shares the parcel's storage.
 Why it matters: an item made and used inside one parcel needs no links and no nodes.
+Tried on 2026-12-27 (Infinite, no beacons, a maker with one user in the biggest parcel, run on the game-matching tick): the run matches the math for every pair that fits. With 32 per link, 1 mixed parcel does the work of up to 1.38 separate ones in a workshop (14 copper cables + 2 green science), 1.35 in an assembly (24 sulfur + 6 yellow science) and 1.23 in a foundry (42 gears + 21 drones). It helps where links run out before slots; where separate parcels already fill their slots it only saves nodes.
 
 ### 2. How links split flow
 Every parcel has a `splitPolicy`: `equal-share` (the default and the only one the calculator models), `demand-weighted` or `priority`. The other two change how a row of takers starves.
@@ -110,3 +111,4 @@ Analyze a player's own factory: select parcels in the game and copy them (Ctrl+C
 | 2026-12-26 | Most output: the limit of the raw materials, and a factory close to it | 7b23dc6 |
 | 2026-12-26 | Faster plans: one parcel of each kind runs for all the equal ones | 934ee2a |
 | 2026-12-26 | Any size: a huge factory is planned as equal blocks | 1e0f73a |
+| 2026-12-27 | Research that helps: what to research next, and plans ahead of it | ee6d683 |
