@@ -183,7 +183,7 @@ class Bridge(BaseHTTPRequestHandler):
         key = tuple(sorted((name, value) for name, value in ask.items() if name not in ("product", "rate", "job")))
         if key not in cls.factories:
             cls.factories[key] = Factory(cls._switch(ask)[0])
-        rate = require_number("Amount", ask.get("rate"), above=0)
+        product, asked = ask.get("product", ""), require_number("Amount", ask.get("rate"), above=0)
         factory, job = cls.factories[key], ask.get("job", "")
         done = cls.jobs[job] = []
 
@@ -194,11 +194,11 @@ class Bridge(BaseHTTPRequestHandler):
                 done.append(name)
 
         try:
-            plans = factory.Projected(ask.get("product", ""), rate, done=step)
+            plans = factory.Projected(product, factory.Within(product, asked), done=step)
             step(COMPARE)
             most = factory.Most(plans["Fewest parcels"])
             step(MOST_OUTPUT)
-            return TreeView({**plans, MOST_OUTPUT: most}).Page()
+            return TreeView({**plans, MOST_OUTPUT: most}, asked).Page()
         finally:
             cls.jobs.pop(job, None)
             cls.stopped.discard(job)

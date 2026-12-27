@@ -432,8 +432,12 @@ class Optimizer:
         return [entry.option for entry in ranked[:ALTERNATIVES]]
 
     def _problems(self, needs: Mapping[str, float], caps: Mapping[str, float], supply: Mapping[str, SupplyOption]) -> list[Problem]:
+        copies = self.switch.copies
         problems = [
-            Problem("supply", f"Needs {needs[item]:g} {item}, but only {cap:g} is available.", needs[item], cap, item)
+            Problem(
+                "supply", f"Needs {needs[item] * copies:,.10g} {item}, but only {cap * copies:,.10g} is available.",
+                needs[item], cap, item,
+            )
             for item, cap in caps.items()
             if item in needs and needs[item] > cap + TOLERANCE
         ]

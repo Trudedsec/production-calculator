@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import copy
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
@@ -56,6 +57,7 @@ class Selector:
         weights: Weights | None = None,
         headroom: float = 0.05,
     ):
+        self.copies = 1
         self.mode = find_mode(mode)
         self.weights = weights or Weights()
         self.headroom = require_number("Headroom", headroom, minimum=0)
@@ -87,6 +89,12 @@ class Selector:
         self.lanes = min(self.tiers["patch_cable"] + 1, len(self.mode.patch_cables)) if self.will("patch_cable") else 1
         self.limits = self._limits()
         self.ports = HUB_PORTS[self.tiers["hub_ports"]] if self.mode.name == EMPIRE else None
+
+    # INFO: The same settings for one of several equal blocks; the blocks share each Source.
+    def Split(self, copies: int) -> Selector:
+        block = copy(self)
+        block.copies = require_whole("Copies", copies, minimum=1)
+        return block
 
     def part(self, name: str) -> Part:
         self._in_this_mode(name)

@@ -62,10 +62,16 @@ def main():
     factory = Factory(switch)
 
     print(f"\nPlanning and simulating {len(GOALS)} factories for {amount:,.10g} {product} per tick...")
-    plans = factory.Projected(product, amount, done=lambda goal, plan: print(
+    reached = factory.Within(product, amount)
+    if reached < amount:
+        print(f"  Your raw materials are enough for {reached:,.10g} per tick, so that's what gets planned.")
+    plans = factory.Projected(product, reached, done=lambda goal, plan: print(
         f"  {goal}: {plan.layout.total_parcels} parcels, {plan.run.output:.1f} per tick"))
     plans[MOST_OUTPUT] = factory.Most(plans["Fewest parcels"])
     print(f"  {MOST_OUTPUT} from the same raw materials: {plans[MOST_OUTPUT].run.output:.1f} per tick")
+    copies = plans["Fewest parcels"].copies
+    if copies > 1:
+        print(f"\nThis is one block. Build it {copies} times for the whole amount.")
     print(f"\n{factory.Compare(plans).to_string()}")
     for note in factory.Same(plans):
         print(f"\nNote: {note}")

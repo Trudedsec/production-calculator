@@ -132,9 +132,10 @@ class Layout:
             stars = self._stars(makers, takers)
             for star in stars:
                 self._build(item, star)
-            if item == self.plan.product and len(stars) > WAREHOUSE_CONNECTIONS:
+            ends = len(stars) * self.switch.copies
+            if item == self.plan.product and ends > WAREHOUSE_CONNECTIONS:
                 self.notes.append(
-                    f"This takes {math.ceil(len(stars) / WAREHOUSE_CONNECTIONS)} warehouses, "
+                    f"This takes {math.ceil(ends / WAREHOUSE_CONNECTIONS)} warehouses, "
                     f"one has {WAREHOUSE_CONNECTIONS} connections."
                 )
 

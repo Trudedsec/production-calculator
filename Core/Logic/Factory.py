@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -11,7 +12,7 @@ from Core.errors import InvalidInput, lookup
 from Core.Logic.FactorySim import FactoryRun, FactorySim
 from Core.Logic.Layout import Layout
 from Core.Logic.BuildCost import BuildCost
-from Core.Logic.Nodes import TOLERANCE
+from Core.Logic.Nodes import MAX_CONNECTIONS, TOLERANCE
 from Core.Logic.Optimizer import GOALS, RATE_BAND, Optimizer
 from Core.Logic.Plan import Plan
 from Core.Logic.Selector import Selector, Weights
@@ -31,6 +32,11 @@ class Blueprint:
     run: FactoryRun
     remarks: tuple[str, ...] = ()
     limit: float | None = None
+
+    # INFO: How many times to build this plan for the whole amount asked for.
+    @property
+    def copies(self) -> int:
+        return self.layout.switch.copies
 
     @property
     def works(self) -> bool:
@@ -205,6 +211,8 @@ class Factory:
     TRIES = 8
     MORE = 1.15
     BIGGEST = 5000
+    # RESOURCE_LIMIT: One last node takes a full ring of nodes, each with a full ring of parcels; a bigger factory is planned as equal blocks.
+    BLOCK = (MAX_CONNECTIONS - 1) ** 2
     BEST_AT: Mapping[str, Callable[[Blueprint], float]] = {
         "Fewest parcels": lambda blueprint: blueprint.layout.total_parcels,
         "Least power": lambda blueprint: blueprint.run.power_used,
@@ -227,12 +235,39 @@ class Factory:
     def __init__(self, switch: Selector | None = None):
         self.switch = switch or Selector()
         self.optimizer = Optimizer(self.switch)
+        self._blocks: dict[int, Factory] = {}
+
+    def Copies(self, product: str, rate: float, supply_limits: Mapping[str, float] | None = None) -> int:
+        parcels = self.optimizer.plan(product, rate, supply_limits, GOALS["Fewest parcels"]).parcels
+        return math.ceil(parcels / self.BLOCK)
+
+    # CALC_MATH: The rate itself, or the most the Sources can keep going when they give too little for it.
+    def Within(self, product: str, rate: float) -> float:
+        for _ in range(self.MOST_PLANS):
+            problems = self.optimizer.plan(product, rate, weights=GOALS["Fewest parcels"]).problems
+            short = max((problem.severity for problem in problems if problem.kind == "supply"), default=1.0)
+            if short <= 1:
+                break
+            rate /= short * (1 + TOLERANCE)
+        return rate
+
+    # INFO: This factory's planner for one of its equal blocks.
+    def Block(self, copies: int) -> Factory:
+        if copies == self.switch.copies:
+            return self
+        if copies not in self._blocks:
+            self._blocks[copies] = Factory(self.switch.Split(copies))
+        return self._blocks[copies]
 
     # INFO: Builds one plan per goal and checks each one wins at its own goal.
     def Projected(
         self, product: str = PRODUCT, rate: float = RATE, supply_limits: Mapping[str, float] | None = None,
         done: Callable[[str, Blueprint], object] = lambda goal, blueprint: None,
     ) -> dict[str, Blueprint]:
+        copies = self.Copies(product, rate, supply_limits) if self.switch.copies == 1 else 1
+        if copies > 1:
+            limits = {item: limit / copies for item, limit in (supply_limits or {}).items()}
+            return self.Block(copies).Projected(product, rate / copies, limits, done)
         plans = {}
         ran: list[Blueprint] = []
         for goal, weights in GOALS.items():
@@ -256,6 +291,8 @@ class Factory:
     def Most(self, base: Blueprint, supply_limits: Mapping[str, float] | None = None) -> Blueprint:
         if not base.works:
             return base
+        if base.copies != self.switch.copies:
+            return self.Block(base.copies).Most(base, supply_limits)
         found = [(self._stretch(base, weights, supply_limits), weights) for weights in self.MOST_WEIGHTS]
         limit = max(plan.rate for plan, _ in found)
         fits = [(plan, weights) for plan, weights in found if plan.is_valid() and plan.parcels <= self.MOST_PARCELS]
@@ -272,7 +309,8 @@ class Factory:
                 if tried.works and more >= 1 - TOLERANCE:
                     return replace(tried, limit=max(limit, rate))
                 rate *= more if more < 1 - TOLERANCE else 0.97
-        return base
+        # SPECIAL_CASE: The limit is still worth showing when only a factory too big to plan comes near it.
+        return replace(base, limit=limit) if limit > base.plan.rate * self.WORTH_IT else base
 
     @staticmethod
     def _room(base: Plan, tried: Plan) -> float:

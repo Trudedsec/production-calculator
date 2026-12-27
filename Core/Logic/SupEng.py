@@ -33,6 +33,8 @@ class SupEng:
         self.switch = config["switch"]
         self.kind = self.switch.mode.raw_from
         self.one_each = ONE_PER_ITEM[self.switch.mode.name]
+        # CALC_MATH: Equal blocks share one Source, so each block gets its part of the rate and of the upgrade cost.
+        self.shared_by = self.switch.copies if self.one_each else 1
 
     def Levels(self, item: str) -> list[SupplyLevel]:
         if item not in self.switch.supply:
@@ -49,14 +51,14 @@ class SupEng:
         level = require_whole("Level", level)
         if level >= len(levels):
             raise InvalidInput(f"The {item} {self.kind} goes up to level {len(levels) - 1}, got {level}.")
-        rate = levels[level].rate
+        rate = levels[level].rate / self.shared_by
         count = max(1, math.ceil(needed / rate - TOLERANCE))
         if self.one_each and count > 1:
-            raise NoUsableOption(f"The {item} {self.kind} gives {rate:g} per tick at level {level}, not {needed:g}.")
+            raise NoUsableOption(f"The {item} {self.kind} gives {rate * self.shared_by:g} per tick at level {level}, not {needed * self.shared_by:g}.")
         cost: dict[str, float] = {}
         for step in levels[:level + 1]:
             for name, qty in step.cost.items():
-                cost[name] = cost.get(name, 0) + qty * count
+                cost[name] = cost.get(name, 0) + qty * count / self.shared_by
         return SupplyOption(item, self.kind, level, count, rate * count, needed, cost)
 
     def Setups(self, item: str, needed: float) -> list[SupplyOption]:
@@ -69,12 +71,12 @@ class SupEng:
         if not found:
             best = self.Levels(item)[-1]
             raise NoUsableOption(
-                f"The factory needs {needed:g} {item} per tick, but its {self.kind} stops at {best.rate:g} (level {best.level})."
+                f"The factory needs {needed * self.shared_by:g} {item} per tick, but its {self.kind} stops at {best.rate:g} (level {best.level})."
             )
         return found
 
     def Most(self, item: str) -> float:
-        return self.Levels(item)[-1].rate if self.one_each else math.inf
+        return self.Levels(item)[-1].rate / self.shared_by if self.one_each else math.inf
 
     def Best(self, item: str, needed: float) -> SupplyOption:
         return min(self.Setups(item, needed), key=lambda option: (option.count, option.level))

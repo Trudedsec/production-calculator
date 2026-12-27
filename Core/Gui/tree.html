@@ -22,6 +22,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #most { margin-bottom: 12px; }
 #most .lines { grid-template-columns: auto minmax(120px, 1fr) auto auto auto auto; column-gap: 16px; }
 #most .line { min-height: 38px; }
+#whole p { margin: 0 0 6px; }
+#whole .feeds { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
 #most .gauge { height: 12px; }
 #most [aria-pressed=true] .who { font-weight: 600; }
 #most [aria-pressed=true] .who::before { background: var(--accent); }
@@ -30,7 +32,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #most .more { color: var(--good); font-weight: 600; }
 #most p { margin: 4px 0 0; }
 #most .feeds { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; }
-#most .fed { display: inline-flex; align-items: center; gap: 5px; }
+#most .fed, #whole .fed { display: inline-flex; align-items: center; gap: 5px; }
 @media (max-width: 600px) { #most .line .soft { display: none; } .tabs { overflow-x: auto; } .tabs button { white-space: nowrap; } }
 .compare { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; color: var(--soft); font-size: 13px; }
 .compare .num { color: var(--ink); }
@@ -208,6 +210,7 @@ button.box:hover { border-color: var(--accent); }
 <main>
   <h1 id="title"></h1>
   <p class="sub" id="sub"></p>
+  <section class="board" id="whole" aria-label="Whole factory" hidden></section>
   <section class="board" id="most" aria-label="Maximum production"></section>
   <div class="plans" id="plans" role="group" aria-label="Plans"></div>
   <div id="notes"></div>
@@ -416,12 +419,29 @@ function drawMost() {
   $("most").innerHTML = `<h2>${MOST}</h2><p class="feeds"><span class="soft">From</span>${fed}${other && coal > 1 ? `<span class="soft">plus ${unit(coal, 0)} coal for the extra power</span>` : ""}</p>${other
     ? `<div class="lines">${row(base, 0, base.goal)}${row(best, index, MOST)}<div class="line" title="Every parcel with as many productivity beacons as fit. No factory makes more from these raw materials.">
       <span class="who">Limit</span>${gauge(limit, limit)}<span class="num now">${unit(limit, 1)}</span>${gain(limit)}<span class="num soft">${percent(best.rate / limit)} reached</span><span></span></div></div>`
-    : `<p>${base.works ? `<b>${unit(makes(base), 1)}.</b> No other mix of makers and beacons tried makes more from these raw materials.` : "The plan has to reach its target first."}</p>`}${
+    : `<p>${base.works && best.limit ? `The limit is <b>${unit(limit, 1)}</b> (+${percent(limit / base.rate - 1)}) with productivity beacons, but a factory near it is too big to plan.` : base.works ? `<b>${unit(makes(base), 1)}.</b> No other mix of makers and beacons tried makes more from these raw materials.` : "The plan has to reach its target first."}</p>`}${
     best.beacons || !base.works ? "" : `<p class="soft">${noBeacons(best)}</p>`}`;
+}
+
+// INFO: Above everything: how often to build this block, what all of them take together.
+function drawWhole() {
+  const p = plan(), all = p.rate * DATA.copies, planned = DATA.rate * DATA.copies, short = planned < DATA.asked * .999;
+  const lines = [];
+  if (short) lines.push(`<p><b>Not enough raw material for ${unit(DATA.asked)}.</b> Your biggest ${DATA.mode === "Infinite" ? "Source" : "hub"} level is enough for ${unit(planned)}, so that is what this plans.</p>`);
+  if (DATA.copies > 1) {
+    const raw = Object.entries(p.items).filter(([, branch]) => branch.kind === "raw").sort((a, b) => b[1].needed - a[1].needed);
+    lines.push(`<h2><span>Build this block ${fmt(DATA.copies)} times <small>for ${unit(all)} in all</small></span></h2>
+      <p class="feeds"><span class="soft">All blocks</span><span class="fed"><b>${fmt(p.total * DATA.copies)}</b> parcels + nodes</span><span class="fed"><b>${fmt(p.power * DATA.copies, 0)}</b> power</span>${
+      raw.map(([item, branch]) => `<span class="fed">${picture(item)}${esc(name(item))} <b>${unit(branch.needed * DATA.copies)}</b> <span class="soft">${DATA.mode === "Infinite" ? esc(level(branch.used)) : ""}</span></span>`).join("")}</p>
+      <p class="soft">Everything below is for one block of ${unit(p.rate)}. Build it once, copy and paste it, then link each copy to the same ${DATA.mode === "Infinite" ? "Sources" : "supply"}.</p>`);
+  }
+  $("whole").hidden = !lines.length;
+  $("whole").innerHTML = lines.join("");
 }
 
 // INFO: One card per different plan: what it makes, and bars that compare it with the others.
 function drawPlans() {
+  drawWhole();
   drawMost();
   const all = shownPlans();
   const line = (p, key, label, shown, title = "") => {
@@ -1017,9 +1037,9 @@ $("csv").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
-$("title").innerHTML = `${icon(DATA.product)}${esc(name(DATA.product))} ${unit(DATA.rate)}`;
+$("title").innerHTML = `${icon(DATA.product)}${esc(name(DATA.product))} ${unit(DATA.rate * DATA.copies)}`;
 $("sub").textContent = DATA.mode;
-document.title = `${name(DATA.product)} ${unit(DATA.rate)}`;
+document.title = `${name(DATA.product)} ${unit(DATA.rate * DATA.copies)}`;
 drawPlans();
 draw();
 </script>

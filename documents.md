@@ -112,7 +112,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 | `FactorySim.py` | `FactorySim`, `FactoryRun`: the engine on a planned layout |
 | `Analyzer.py` | `CopySim`: the engine on a pasted copy. `FactoryPlan`, `improve`, `edit` |
 | `Tree.py` | `FactoryTree`: a finished plan from the product down to raw materials |
-| `Factory.py` | `Factory`, `Blueprint`. The whole calculator in one place. |
+| `Factory.py` | `Factory`, `Blueprint`. The whole calculator in one place. A factory over 576 parcels is planned as equal blocks (`Copies`, `Block`), and `Within` lowers a rate the Sources can't reach. |
 | `BuildCost.py` | `BuildCost`, `Bill`: what a finished plan costs to build. `raw_worth`, `setup_cost` |
 
 ## Core/Gui: what people see

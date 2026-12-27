@@ -18,7 +18,7 @@ from Core.Logic.Tree import FactoryTree
 
 # INFO: Turns the plans into one web page you can click through.
 class TreeView:
-    def __init__(self, blueprints: Mapping[str, Blueprint]):
+    def __init__(self, blueprints: Mapping[str, Blueprint], asked: float | None = None):
         if not blueprints:
             raise InvalidInput("There is no plan to show.")
         self.trees = {goal: FactoryTree(blueprint) for goal, blueprint in blueprints.items()}
@@ -26,6 +26,8 @@ class TreeView:
         first = next(iter(self.trees.values()))
         self.product, self.rate, self.mode = first.plan.product, first.plan.rate, first.switch.mode.name
         self.switch = first.switch
+        self.copies = first.blueprint.copies
+        self.asked = asked or self.rate * self.copies
         self.chain = first.switch.chain.production_chain
 
     def Data(self) -> dict:
@@ -34,6 +36,8 @@ class TreeView:
         return {
             "product": self.product,
             "rate": self.rate,
+            "copies": self.copies,
+            "asked": self.asked,
             "mode": self.mode,
             "names": shown_names(items | set(self.chain)),
             "icons": icons(items),
