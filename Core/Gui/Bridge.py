@@ -22,6 +22,7 @@ from Core.Logic.Analyzer import FactoryPlan
 from Core.Logic.Factory import MOST_OUTPUT, Factory
 from Core.Logic.Optimizer import GOALS
 from Core.Logic.Selector import Selector
+from Core.Logic.Unlocks import Unlocks
 
 PORT = 8765
 SCRIPT = Path(__file__).with_name("mod.js")
@@ -31,7 +32,8 @@ BACKUP = "index.html.before-mod"
 SWITCHES = ("beacon", "parcel", "link")
 GAME_MODES = {"macro": EMPIRE, "infinite": INFINITE, "custom": "Custom"}
 COMPARE = "Compare plans"
-STEPS = (*GOALS, COMPARE, MOST_OUTPUT)
+RESEARCH_TIPS = "Research that helps"
+STEPS = (*GOALS, COMPARE, MOST_OUTPUT, RESEARCH_TIPS)
 LARGEST_PLAN = 32 * 1024 * 1024
 LAST_PLAN = TEMP / "last_plan.json"
 
@@ -180,10 +182,14 @@ class Bridge(BaseHTTPRequestHandler):
 
     @classmethod
     def Plan(cls, ask: dict[str, str]) -> str:
-        key = tuple(sorted((name, value) for name, value in ask.items() if name not in ("product", "rate", "job")))
+        product = ask.get("product", "")
+        asked = require_number("Amount", ask.get("rate"), above=0)
+        switch = cls._switch(ask)[0]
+        # INFO: A product that isn't researched yet is planned as if it were, and the page says what it needs.
+        ahead = switch.Ahead(product)
+        key = tuple(ahead), *sorted((name, value) for name, value in ask.items() if name not in ("product", "rate", "job"))
         if key not in cls.factories:
-            cls.factories[key] = Factory(cls._switch(ask)[0])
-        product, asked = ask.get("product", ""), require_number("Amount", ask.get("rate"), above=0)
+            cls.factories[key] = Factory(switch.With(ahead) if ahead else switch)
         factory, job = cls.factories[key], ask.get("job", "")
         done = cls.jobs[job] = []
 
@@ -198,7 +204,10 @@ class Bridge(BaseHTTPRequestHandler):
             step(COMPARE)
             most = factory.Most(plans["Fewest parcels"])
             step(MOST_OUTPUT)
-            return TreeView({**plans, MOST_OUTPUT: most}, asked).Page()
+            first = plans["Fewest parcels"]
+            unlocks = Unlocks(first.layout.switch).For(product, asked / first.copies)
+            step(RESEARCH_TIPS)
+            return TreeView({**plans, MOST_OUTPUT: most}, asked, ahead, unlocks).Page()
         finally:
             cls.jobs.pop(job, None)
             cls.stopped.discard(job)

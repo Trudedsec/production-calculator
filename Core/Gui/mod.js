@@ -88,7 +88,7 @@
 	.pick li img { width: 20px; height: 20px; }
 	.pick li.group { position: sticky; top: -4px; padding: 8px 8px 3px; background: var(--raised); color: var(--soft); font-size: 11px; font-weight: 600; cursor: default; }
 	.pick li[aria-selected=true] { background: var(--line); }
-	.pick li[aria-disabled=true] { opacity: .55; cursor: not-allowed; }
+	.pick li.ahead { opacity: .65; }
 	.pick li small { margin-left: auto; color: var(--soft); text-align: right; }
 	.step { display: inline-flex; }
 	.step button { padding: 4px 7px; color: var(--soft); }
@@ -217,7 +217,7 @@
 		return made;
 	};
 
-	// INFO: An item picker you can type in: it lists items by group, finds them by any part of the name, and shows what research a locked one needs.
+	// INFO: An item picker you can type in: it lists items by group, finds them by any part of the name, and says what research an item still needs.
 	function picker(id) {
 		const box = $(id);
 		box.innerHTML = `<img alt="" hidden><input role="combobox" autocomplete="off" spellcheck="false" aria-expanded="false" aria-controls="${id}-list" aria-autocomplete="list" placeholder="Type an item"><ul id="${id}-list" role="listbox" hidden></ul>`;
@@ -260,7 +260,7 @@
 				const row = document.createElement('li');
 				Object.assign(row, { id: `${id}-${item.id}`, role: 'option' });
 				row.dataset.id = item.id;
-				row.setAttribute('aria-disabled', Boolean(item.needs));
+				row.classList.toggle('ahead', Boolean(item.needs));
 				const img = Object.assign(document.createElement('img'), { alt: '' });
 				picture(img, item);
 				row.append(img, item.name);
@@ -272,11 +272,11 @@
 			if (!found.length) list.append(Object.assign(document.createElement('li'), { className: 'group', textContent: 'No item with that name' }));
 			list.hidden = false;
 			input.setAttribute('aria-expanded', true);
-			mark(words.length ? Math.max(0, found.findIndex((item) => !item.needs)) : Math.max(0, found.indexOf(chosen)));
+			mark(words.length ? 0 : Math.max(0, found.indexOf(chosen)));
 		};
 		const take = (option) => {
 			const item = items.find((one) => one.id === option?.dataset.id);
-			if (!item || item.needs) return;
+			if (!item) return;
 			show(item);
 			close();
 		};
@@ -285,7 +285,7 @@
 		input.oninput = () => open(input.value);
 		input.onblur = () => {
 			const typed = input.value.trim().toLowerCase();
-			show(items.find((item) => !item.needs && item.name.toLowerCase() === typed) ?? chosen);
+			show(items.find((item) => item.name.toLowerCase() === typed) ?? chosen);
 			close();
 		};
 		input.onkeydown = (event) => {
@@ -314,7 +314,7 @@
 			fill(all, wanted) {
 				items = all;
 				const ready = all.filter((item) => !item.needs);
-				show(ready.find((item) => item.id === wanted) ?? ready[0]);
+				show(all.find((item) => item.id === wanted) ?? ready[0] ?? all[0]);
 			},
 		};
 	}

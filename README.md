@@ -19,6 +19,8 @@ Every plan covers each parcel, building, beacon, hub and link, for anything from
 
 **Any size works.** A factory of more than 576 parcels, as many as fit behind one last node, is planned as one block to build several times. The page shows how many copies, and what all of them take together. When your biggest Source level is too little for the rate, it plans the most that level can make.
 
+**Research that helps** lists the research you don't have yet that would make the plan smaller or let it reach its rate, and what to research first. You can also plan a product you haven't researched yet.
+
 The plans open as one page with five tabs:
 
 | Tab | Shows |

@@ -24,6 +24,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #most .line { min-height: 38px; }
 #whole p { margin: 0 0 6px; }
 #whole .feeds { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+#unlocks { margin-top: 12px; }
+#unlocks .line { min-height: 44px; }
 #most .gauge { height: 12px; }
 #most [aria-pressed=true] .who { font-weight: 600; }
 #most [aria-pressed=true] .who::before { background: var(--accent); }
@@ -213,6 +215,7 @@ button.box:hover { border-color: var(--accent); }
   <section class="board" id="whole" aria-label="Whole factory" hidden></section>
   <section class="board" id="most" aria-label="Maximum production"></section>
   <div class="plans" id="plans" role="group" aria-label="Plans"></div>
+  <section class="board" id="unlocks" aria-label="Research that helps" hidden></section>
   <div id="notes"></div>
   <div class="tabs" role="tablist" aria-label="View">
     <button role="tab" data-view="overview">Overview</button><button role="tab" data-view="graph">Map</button><button role="tab" data-view="tree">Production Line</button><button role="tab" data-view="items">Items</button><button role="tab" data-view="cost">Build Cost</button>
@@ -423,10 +426,11 @@ function drawMost() {
     best.beacons || !base.works ? "" : `<p class="soft">${noBeacons(best)}</p>`}`;
 }
 
-// INFO: Above everything: how often to build this block, what all of them take together.
+// INFO: Above everything: how often to build this block, what all of them take together, and what the plan needs that isn't there yet.
 function drawWhole() {
   const p = plan(), all = p.rate * DATA.copies, planned = DATA.rate * DATA.copies, short = planned < DATA.asked * .999;
   const lines = [];
+  if (DATA.ahead.length) lines.push(`<p><b>Not researched yet.</b> Do this first: ${DATA.ahead.map(esc).join(" → ")}</p>`);
   if (short) lines.push(`<p><b>Not enough raw material for ${unit(DATA.asked)}.</b> Your biggest ${DATA.mode === "Infinite" ? "Source" : "hub"} level is enough for ${unit(planned)}, so that is what this plans.</p>`);
   if (DATA.copies > 1) {
     const raw = Object.entries(p.items).filter(([, branch]) => branch.kind === "raw").sort((a, b) => b[1].needed - a[1].needed);
@@ -439,10 +443,21 @@ function drawWhole() {
   $("whole").innerHTML = lines.join("");
 }
 
+// INFO: Research the player doesn't have yet that would make this plan smaller, or let it reach its rate.
+function drawUnlocks() {
+  const found = DATA.unlocks;
+  $("unlocks").hidden = !found.length;
+  if (!found.length) return;
+  $("unlocks").innerHTML = `<h2><span>Research that helps <small>parcels + nodes for ${unit(DATA.asked)}</small></span></h2><div class="lines">${found.map(one => `<div class="line" title="${esc(one.steps.join(" → "))}">
+    <span class="who"><span class="label"><span><b>${esc(one.research)}</b></span><small>${one.steps.length > 1 ? one.steps.length > 6 ? `${one.steps.length} to research` : one.steps.slice(0, -1).map(esc).join(" → ") + " first" : "Ready to research"}</small></span></span>
+    ${gauge(one.after, Math.max(one.now, one.after), { cls: "good" })}<span class="num">${one.reaches ? "Reaches the rate" : `−${percent(1 - one.after / one.now)}`}</span><span class="num soft">${one.reaches ? fmt(one.after) : `${fmt(one.now)} → ${fmt(one.after)}`}</span></div>`).join("")}</div>`;
+}
+
 // INFO: One card per different plan: what it makes, and bars that compare it with the others.
 function drawPlans() {
   drawWhole();
   drawMost();
+  drawUnlocks();
   const all = shownPlans();
   const line = (p, key, label, shown, title = "") => {
     const values = all.map(([other]) => other[key]), least = all.length > 1 && p[key] <= Math.min(...values);

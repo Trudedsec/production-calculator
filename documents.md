@@ -113,6 +113,7 @@ Selector ──> Optimizer ──> Plan ──> Layout ──> FactorySim ──
 | `Analyzer.py` | `CopySim`: the engine on a pasted copy. `FactoryPlan`, `improve`, `edit` |
 | `Tree.py` | `FactoryTree`: a finished plan from the product down to raw materials |
 | `Factory.py` | `Factory`, `Blueprint`. The whole calculator in one place. A factory over 576 parcels is planned as equal blocks (`Copies`, `Block`), and `Within` lowers a rate the Sources can't reach. |
+| `Unlocks.py` | `Unlocks`: what research the player doesn't have yet would do for a plan |
 | `BuildCost.py` | `BuildCost`, `Bill`: what a finished plan costs to build. `raw_worth`, `setup_cost` |
 
 ## Core/Gui: what people see
@@ -157,7 +158,7 @@ It keeps the original as `index.html.before-mod`. A Steam update or a file check
 | Address | Answer |
 |---|---|
 | `/choices?mode=&research=` | Modes, products (with what research each still needs), power, switches, tiers, how much research was synced |
-| `/plan?mode=&product=&rate=&power=&off=&headroom=&research=` | The tree page with the 4 plans and Most output. `job=` names it for the two below |
+| `/plan?mode=&product=&rate=&power=&off=&headroom=&research=` | The tree page with the 4 plans, Most output and the research that helps. A product that isn't researched yet is planned as if it were. `job=` names it for the two below |
 | `/progress?job=` | The plan's steps, and the ones that are done |
 | `/stop?job=` | The same, and ends the plan at its next step |
 | `/version` | The version that is running |

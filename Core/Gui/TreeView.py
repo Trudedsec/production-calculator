@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
 
@@ -14,11 +14,15 @@ from Core.Logic.BuildCost import BuildCost
 from Core.Logic.Factory import Blueprint
 from Core.Logic.Tick import UNLIMITED
 from Core.Logic.Tree import FactoryTree
+from Core.Logic.Unlocks import Unlock
 
 
 # INFO: Turns the plans into one web page you can click through.
 class TreeView:
-    def __init__(self, blueprints: Mapping[str, Blueprint], asked: float | None = None):
+    def __init__(
+        self, blueprints: Mapping[str, Blueprint], asked: float | None = None, ahead: Sequence[str] = (),
+        unlocks: Sequence[Unlock] = (),
+    ):
         if not blueprints:
             raise InvalidInput("There is no plan to show.")
         self.trees = {goal: FactoryTree(blueprint) for goal, blueprint in blueprints.items()}
@@ -27,7 +31,7 @@ class TreeView:
         self.product, self.rate, self.mode = first.plan.product, first.plan.rate, first.switch.mode.name
         self.switch = first.switch
         self.copies = first.blueprint.copies
-        self.asked = asked or self.rate * self.copies
+        self.asked, self.ahead, self.unlocks = asked or self.rate * self.copies, ahead, unlocks
         self.chain = first.switch.chain.production_chain
 
     def Data(self) -> dict:
@@ -38,6 +42,8 @@ class TreeView:
             "rate": self.rate,
             "copies": self.copies,
             "asked": self.asked,
+            "ahead": list(self.ahead),
+            "unlocks": [asdict(unlock) for unlock in self.unlocks],
             "mode": self.mode,
             "names": shown_names(items | set(self.chain)),
             "icons": icons(items),

@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import copy
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import pandas as pd
 
@@ -57,6 +58,7 @@ class Selector:
         weights: Weights | None = None,
         headroom: float = 0.05,
     ):
+        self.asked: dict[str, Any] = {"off": off, "tiers": dict(tiers or {}), "power": power, "weights": weights, "headroom": headroom}
         self.copies = 1
         self.mode = find_mode(mode)
         self.weights = weights or Weights()
@@ -95,6 +97,32 @@ class Selector:
         block = copy(self)
         block.copies = require_whole("Copies", copies, minimum=1)
         return block
+
+    # INFO: The same settings with more research done.
+    def With(self, research: Iterable[str]) -> Selector:
+        more = Selector(self.mode.name, self.research | set(research), **self.asked)
+        more.copies = self.copies
+        return more
+
+    # INFO: The research an item still needs, in the order to do it.
+    def Ahead(self, product: str) -> list[str]:
+        self._in_this_mode(product)
+        needed = {self.unlocks[item] for item in self.missing(product) if not self.can(item) and item in self.unlocks}
+        return self.Steps(needed)
+
+    def Steps(self, research: Iterable[str]) -> list[str]:
+        order: dict[str, None] = {}
+
+        def add(name: str) -> None:
+            for before in RESEARCH[name].needs:
+                add(before)
+            if name not in self.research:
+                order[name] = None
+
+        for name in RESEARCH:
+            if name in set(research):
+                add(name)
+        return list(order)
 
     def part(self, name: str) -> Part:
         self._in_this_mode(name)

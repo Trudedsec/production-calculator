@@ -4,11 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from Core.Data import GAME_FOLDERS, ITEM_GROUPS, RESEARCH, research_names
+from Core.Data import GAME_FOLDERS, INFINITE, ITEM_GROUPS, RESEARCH, research_names
 from Core.errors import InvalidInput, RecipeNotFound
 from Core.Gui.Bridge import BACKUP, INSTALLED, STEPS, TAG, Bridge, install, remove
 from Core.Gui.Page import fill
 from Core.Logic.Factory import Factory
+from Core.Logic.Selector import Selector
 
 PAGE = "<html><body>\n\t\t<div>game</div>\n\t</body>\n</html>\n"
 
@@ -67,6 +68,13 @@ def test_plan_is_the_tree_page():
     assert page.startswith("<!DOCTYPE html>") and '"product":"gears"' in page
     with pytest.raises(RecipeNotFound, match="Did you mean 'gears'"):
         Bridge.Plan({"mode": "macro", "product": "gear", "rate": "10"})
+
+
+def test_a_product_that_is_not_researched_yet_is_planned_with_what_it_needs(monkeypatch):
+    monkeypatch.setattr(Bridge, "_switch", staticmethod(lambda ask: (Selector(INFINITE, ["Steel Making"]), {})))
+    page = Bridge.Plan({"mode": "infinite", "product": "gen1_chip", "rate": "200", "research": "early"})
+    assert '"ahead":["Copper Production Tech","Silicon Production Tech","Basic Electronics"]' in page
+    assert '"research":"Assembly Parcel"' in page
 
 
 def test_the_panel_can_follow_a_plan_and_stop_it(monkeypatch):
