@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from Core.Data import COAL
 from Core.Logic.Nodes import TOLERANCE, Problem
 from Core.Logic.Options import ParcelOption
 from Core.Logic.SupEng import SupplyOption
@@ -69,6 +70,12 @@ class Plan:
     @property
     def raw(self) -> float:
         return sum(option.needed for option in self.supply.values())
+
+    # CALC_MATH: The raw materials a steady run takes for the product; coal burned for power is left out.
+    @property
+    def feed(self) -> dict[str, float]:
+        taken = {item: option.needed - (self.power.coal if item == COAL else 0.0) for item, option in self.supply.items()}
+        return {item: amount for item, amount in taken.items() if amount > TOLERANCE}
 
     # CALC_MATH: How many times over each item covers what the plan needs of it.
     @property

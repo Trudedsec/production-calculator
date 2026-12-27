@@ -21,7 +21,6 @@ from Core.Logic.SupEng import SupEng, SupplyOption
 ENERGY_UNIT = 512.0
 RAW_UNIT = 128.0
 BUILD_UNIT = 1024.0
-TIE_BREAK = 0.01
 
 # EFFICIENCY_TUNING: What each plan saves on.
 GOALS = {
@@ -203,13 +202,13 @@ class Optimizer:
         self, product: str, rate: float, order: list[str], options: dict[str, list[ParcelOption]],
         scarcity: dict[str, float], weights: Weights,
     ) -> Case:
-        per_parcel = max(weights.parcels, TIE_BREAK)
-        per_raw = max(weights.raw_material, TIE_BREAK) / RAW_UNIT
-        per_energy = max(weights.energy, TIE_BREAK) / ENERGY_UNIT
+        per_parcel = max(weights.parcels, weights.tie_break)
+        per_raw = max(weights.raw_material, weights.tie_break) / RAW_UNIT
+        per_energy = max(weights.energy, weights.tie_break) / ENERGY_UNIT
         if self.power_source is not None:
             per_energy += per_parcel / self.power_source.parcel_energy(self.power_parcel)
         if self.burns_coal:
-            per_energy += COAL_PER_ENERGY * per_raw * scarcity[COAL]
+            per_energy += COAL_PER_ENERGY * per_raw * scarcity[COAL] * weights.fuel
         per_build = weights.build / BUILD_UNIT
         if per_build and self.power_source is not None:
             generator = worth_of(self.power_source.cost, self.worth) / self.power_source.energy

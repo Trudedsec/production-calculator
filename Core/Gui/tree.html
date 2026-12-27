@@ -29,6 +29,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #most .now { font-size: 17px; font-weight: 600; }
 #most .more { color: var(--good); font-weight: 600; }
 #most p { margin: 4px 0 0; }
+#most .feeds { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; }
+#most .fed { display: inline-flex; align-items: center; gap: 5px; }
 @media (max-width: 600px) { #most .line .soft { display: none; } .tabs { overflow-x: auto; } .tabs button { white-space: nowrap; } }
 .compare { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; color: var(--soft); font-size: 13px; }
 .compare .num { color: var(--ink); }
@@ -399,18 +401,21 @@ function noBeacons(p) {
   return `Tier ${tier} beacons (${gives} each) aren't worth a maker's slot ${p.goal === MOST ? "here" : "for this goal"}`;
 }
 
-// INFO: Above the plans: the most the same raw materials can make, next to the plan that takes them.
+// INFO: Above the plans: the limit of what the plan's raw materials can make, and the factory that comes closest to it.
 function drawMost() {
   const index = DATA.plans.findIndex(p => p.goal === MOST), best = DATA.plans[index], base = DATA.plans[0];
   $("most").hidden = !best;
   if (!best) return;
-  const other = best.twins[0] === MOST, top = Math.max(makes(best), makes(base));
+  const other = best.twins[0] === MOST, limit = Math.max(best.limit ?? 0, best.rate), coal = best.burnt - base.burnt;
+  const gain = rate => `<span class="num more">+${percent(rate / base.rate - 1)}</span>`;
   const row = (p, place, label) => `<button class="line" data-plan="${place}" aria-pressed="${place === state.plan}"><span class="who">${label}</span>
-    ${gauge(makes(p), top, { cls: p === best ? "good" : "" })}<span class="num now">${unit(makes(p), 1)}</span>
-    <span class="num more">${p === best ? `+${percent(makes(best) / makes(base) - 1)}` : ""}</span>
+    ${gauge(p.rate, limit, { cls: p === best ? "good" : "" })}<span class="num now">${unit(p.rate, 1)}</span>
+    ${p === best ? gain(p.rate) : "<span></span>"}
     <span class="num soft">${fmt(p.total)} parcels + nodes</span><span class="num soft">${fmt(p.power, 0)} power</span></button>`;
-  $("most").innerHTML = `<h2>${MOST} <small>${other ? `same raw materials${best.items.coal?.goes_to?.power > (base.items.coal?.goes_to?.power ?? 0) ? ", plus coal for the extra power" : ""}` : ""}</small></h2>${other
-    ? `<div class="lines">${row(base, 0, base.goal)}${row(best, index, MOST)}</div>`
+  const fed = Object.entries(base.feed).sort(([, a], [, b]) => b - a).map(([item, amount]) => `<span class="fed">${picture(item)}${esc(name(item))} <b>${unit(amount, 1)}</b></span>`).join("");
+  $("most").innerHTML = `<h2>${MOST}</h2><p class="feeds"><span class="soft">From</span>${fed}${other && coal > 1 ? `<span class="soft">plus ${unit(coal, 0)} coal for the extra power</span>` : ""}</p>${other
+    ? `<div class="lines">${row(base, 0, base.goal)}${row(best, index, MOST)}<div class="line" title="Every parcel with as many productivity beacons as fit. No factory makes more from these raw materials.">
+      <span class="who">Limit</span>${gauge(limit, limit)}<span class="num now">${unit(limit, 1)}</span>${gain(limit)}<span class="num soft">${percent(best.rate / limit)} reached</span><span></span></div></div>`
     : `<p>${base.works ? `<b>${unit(makes(base), 1)}.</b> No other mix of makers and beacons tried makes more from these raw materials.` : "The plan has to reach its target first."}</p>`}${
     best.beacons || !base.works ? "" : `<p class="soft">${noBeacons(best)}</p>`}`;
 }

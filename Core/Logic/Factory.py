@@ -7,7 +7,6 @@ from functools import cache, cached_property
 
 import pandas as pd
 
-from Core.Data import COAL
 from Core.errors import InvalidInput, lookup
 from Core.Logic.FactorySim import FactoryRun, FactorySim
 from Core.Logic.Layout import Layout
@@ -31,6 +30,7 @@ class Blueprint:
     layout: Layout
     run: FactoryRun
     remarks: tuple[str, ...] = ()
+    limit: float | None = None
 
     @property
     def works(self) -> bool:
@@ -55,13 +55,6 @@ class Blueprint:
     @property
     def raw_used(self) -> float:
         return sum(self.raw.values())
-
-    # CALC_MATH: The raw materials that go into the product; coal burned for power is left out.
-    @property
-    def feed(self) -> dict[str, float]:
-        power, taken = self.plan.power, self.raw
-        burnt = power.coal * max(1.0, self.run.power_used / power.energy) if power.energy else 0.0
-        return {item: max(0.0, amount - (burnt if item == COAL else 0.0)) for item, amount in taken.items()}
 
     # CALC_MATH: The most each link has to carry, worked back from what the parcels take at the speed they run.
     # SPECIAL_CASE: The game takes no inputs while a byproduct is full, so the sim alone would show those links at 0.
@@ -219,10 +212,16 @@ class Factory:
         "Least build cost": lambda blueprint: BuildCost(blueprint).worth,
     }
     STRICTER = (0.3, 0.1)
-    # EFFICIENCY_TUNING: How little a parcel counts against raw material when output comes first; lower fits more beacons and costs far more parcels.
-    MOST_WEIGHTS = (Weights(parcels=0.1, energy=0, raw_material=1), Weights(parcels=0.07, energy=0, raw_material=1))
+    # EFFICIENCY_TUNING: From the most output there can be to fewer parcels; the coal that powers the beacons doesn't count as raw material here.
+    MOST_WEIGHTS = tuple(
+        Weights(parcels=parcels, energy=0, raw_material=1, fuel=0, tie_break=1e-7)
+        for parcels in (0, 0.00003, 0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03, 0.1)
+    )
+    NEAR_LIMIT = 0.98
+    MOST_PARCELS = 1500
     MOST_PLANS = 6
     MOST_RUNS = 6
+    MOST_BUILDS = 3
     WORTH_IT = 1.01
 
     def __init__(self, switch: Selector | None = None):
@@ -253,42 +252,43 @@ class Factory:
                 done(goal, winner)
         return winners
 
-    # INFO: The most of a product from the raw materials a plan already takes, with any mix of makers and beacons.
+    # INFO: The limit of what a plan's raw materials can make, and the smallest factory that comes close to it.
     def Most(self, base: Blueprint, supply_limits: Mapping[str, float] | None = None) -> Blueprint:
-        plan, budget = base.plan, base.feed
         if not base.works:
             return base
+        found = [(self._stretch(base, weights, supply_limits), weights) for weights in self.MOST_WEIGHTS]
+        limit = max(plan.rate for plan, _ in found)
+        fits = [(plan, weights) for plan, weights in found if plan.is_valid() and plan.parcels <= self.MOST_PARCELS]
+        near = sorted((one for one in fits if one[0].rate >= limit * self.NEAR_LIMIT), key=lambda one: one[0].parcels)
+        rest = sorted((one for one in fits if one[0].rate < limit * self.NEAR_LIMIT), key=lambda one: -one[0].rate)
 
-        def room(takes: Mapping[str, float]) -> float:
-            return min((budget.get(item, 0.0) / amount for item, amount in takes.items() if amount > TOLERANCE), default=1.0)
-
-        found: list[tuple[float, float, Weights]] = []
-        for weights in self.MOST_WEIGHTS:
+        for plan, weights in [*near, *rest][:self.MOST_BUILDS]:
             rate = plan.rate
-            for _ in range(self.MOST_PLANS):
-                tried = self.optimizer.plan(plan.product, rate, supply_limits, weights)
-                takes = {item: option.needed - (tried.power.coal if item == COAL else 0.0) for item, option in tried.supply.items()}
-                more = room(takes)
-                if tried.parcels <= self.BIGGEST and tried.is_valid() and more >= 1 - TOLERANCE:
-                    found.append((rate, tried.estimate, weights))
-                if not more or 1 <= more < 1.001:
+            for _ in range(self.MOST_RUNS):
+                if rate <= base.plan.rate * self.WORTH_IT:
                     break
-                rate *= more
-        if not found:
-            return base
+                tried = self.Build(base.plan.product, rate, weights, supply_limits)
+                more = self._room(base.plan, tried.plan)
+                if tried.works and more >= 1 - TOLERANCE:
+                    return replace(tried, limit=max(limit, rate))
+                rate *= more if more < 1 - TOLERANCE else 0.97
+        return base
 
-        rate, _, weights = max(found, key=lambda one: one[1])
-        best = base
-        for run in range(1, self.MOST_RUNS + 1):
-            if rate <= plan.rate:
+    @staticmethod
+    def _room(base: Plan, tried: Plan) -> float:
+        have = base.feed
+        return min((have.get(item, 0.0) / amount for item, amount in tried.feed.items()), default=1.0)
+
+    # CALC_MATH: Raises the rate until the plan takes all of the raw material that runs out first.
+    def _stretch(self, base: Blueprint, weights: Weights, supply_limits: Mapping[str, float] | None) -> Plan:
+        rate = base.plan.rate
+        for _ in range(self.MOST_PLANS):
+            plan = self.optimizer.plan(base.plan.product, rate, supply_limits, weights)
+            more = self._room(base.plan, plan)
+            if not more or 1 - TOLERANCE <= more < 1.001:
                 break
-            tried = self.Build(plan.product, rate, weights, supply_limits)
-            more = room(tried.feed)
-            if tried.works and more >= 0.995:
-                best = tried
-                break
-            rate *= min(more, 1 - run ** 2 / 100)
-        return best if best.run.output > base.run.output * self.WORTH_IT else base
+            rate *= more
+        return plan
 
     # SPECIAL_CASE: Only a goal with a band may win with a plan that makes less than asked.
     def _winner(self, goal: str, plans: Mapping[str, Blueprint], rate: float) -> Blueprint:

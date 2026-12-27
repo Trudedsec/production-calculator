@@ -21,6 +21,8 @@ class Weights:
     energy: float = 1.0
     raw_material: float = 0.25
     build: float = 0.0
+    fuel: float = 1.0
+    tie_break: float = 0.01
 
     def __post_init__(self):
         for name, value in vars(self).items():

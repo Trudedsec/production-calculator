@@ -15,7 +15,7 @@ Made for game version **9.0.1**: Factory Empire, Infinite, and the upcoming Cust
 
 ## What you get
 
-Every plan covers each parcel, building, beacon, hub and link, for anything from gears to science packs and drones. Each plan card shows the most it makes per tick, with bars that compare its parcels, power, raw materials and build cost with the other plans. Above the cards, **Most output** shows how much more the raw materials of the Fewest parcels plan can make with the best mix of makers and beacons and what that costs in parcels and power. It's a full plan with its own parcels to build and its own map. It stops adding beacons once they cost far more parcels than they give.
+Every plan covers each parcel, building, beacon, hub and link, for anything from gears to science packs and drones. Each plan card shows the most it makes per tick, with bars that compare its parcels, power, raw materials and build cost with the other plans. Above the cards, **Most output** shows the raw materials of the Fewest parcels plan, the limit of what they can make with your beacons, and the smallest factory that gets within 2% of it. It's a full plan with its own parcels to build and its own map. It saves on nothing but raw material, so expect many parcels and a lot of power. Very long chains stop at 1,500 parcels, and the page says how much of the limit they reach.
 
 The plans open as one page with five tabs:
 

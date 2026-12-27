@@ -158,10 +158,20 @@ def most(request):
 
 def test_most_output_makes_more_from_the_same_raw_materials(most):
     base, best = most
-    assert best.works and best.run.output > base.run.output * 1.1
+    assert best.works and best.run.output >= best.plan.rate * 0.995 and best.plan.rate <= best.limit
+    assert best.plan.rate >= best.limit * 0.85 and best.plan.parcels <= Factory.MOST_PARCELS
     assert sum(option.beacons for option in best.layout.parcels.values()) > 0
-    for item, taken in best.feed.items():
-        assert taken <= base.feed.get(item, 0.0) / 0.995 + 1e-6, item
+    for item, taken in best.plan.feed.items():
+        assert taken <= base.plan.feed.get(item, 0.0) + 1e-3, item
+
+
+# CALC_MATH: 1 smelter turns 2 ore into 1 plate; 31 Tier 1 beacons add 2% each, so 1024 ore can't give more than 512 x 1.62.
+def test_most_output_comes_close_to_the_limit_worked_out_by_hand():
+    factory = Factory(Selector(INFINITE, tiers={"beacon": 1, "patch_cable": 0}, off=("foundry",)))
+    base = factory.Build("iron_plates", 512, GOALS["Fewest parcels"])
+    best = factory.Most(base)
+    assert base.plan.feed["iron_ore"] == pytest.approx(1024)
+    assert best.limit == pytest.approx(512 * 1.62) and best.plan.rate >= best.limit * 0.98
 
 
 def test_most_output_is_the_same_plan_when_nothing_beats_it():
