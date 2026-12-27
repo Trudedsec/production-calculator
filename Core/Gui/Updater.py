@@ -14,7 +14,7 @@ from urllib.request import urlopen
 
 from Core.errors import CalcError, log
 
-VERSION = "1.6"
+VERSION = "1.7"
 RELEASES = "https://api.github.com/repos/Trudedsec/production-calculator/releases/latest"
 DOWNLOADS = "https://github.com/Trudedsec/production-calculator/releases/download/"
 PROGRAM = "Production Calculator.exe"
